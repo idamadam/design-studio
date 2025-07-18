@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense } from "react";
+import { Suspense, useState } from "react";
 import PrototypeLayout from "@/components/PrototypeLayout";
 import DesignNotesComponent from "./components/DesignNotes";
 import { DesignNotes } from "@/lib/notes";
@@ -34,11 +34,25 @@ export default function IterationPageClient({
   version 
 }: IterationPageClientProps) {
   const { viewport, setViewport, isInitialized } = useViewportPersistence();
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  const handleFullscreenToggle = () => {
+    setIsFullscreen(!isFullscreen);
+  };
+
+  const handleExitFullscreen = () => {
+    setIsFullscreen(false);
+  };
 
   // Show loading state until viewport is initialized from localStorage
   if (!isInitialized) {
     return (
-      <PrototypeLayout onViewportChange={setViewport} currentViewport="desktop">
+      <PrototypeLayout 
+        onViewportChange={setViewport} 
+        currentViewport="desktop"
+        onFullscreenToggle={handleFullscreenToggle}
+        isFullscreen={isFullscreen}
+      >
         <div className="space-y-6">
           <div className="flex items-center justify-center min-h-[400px]">
             <div className="animate-spin h-8 w-8 border-2 border-neutral-300 border-t-neutral-900 rounded-full"></div>
@@ -49,7 +63,12 @@ export default function IterationPageClient({
   }
 
   return (
-    <PrototypeLayout onViewportChange={setViewport} currentViewport={viewport}>
+    <PrototypeLayout 
+      onViewportChange={setViewport} 
+      currentViewport={viewport}
+      onFullscreenToggle={handleFullscreenToggle}
+      isFullscreen={isFullscreen}
+    >
       <div className="space-y-6">
         {/* Navigation */}
         <nav className="flex items-center justify-between">
@@ -85,6 +104,9 @@ export default function IterationPageClient({
               viewport={viewport}
               isResponsive={prototype.viewport.responsive}
               defaultSize={prototype.viewport.defaultSize}
+              isFullscreen={isFullscreen}
+              onFullscreenChange={setIsFullscreen}
+              onExitFullscreen={handleExitFullscreen}
             >
               <DynamicPrototype conceptId={conceptId} version={version} />
             </PrototypeFrame>

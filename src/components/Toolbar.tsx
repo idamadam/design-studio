@@ -4,16 +4,18 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Button } from "./ui/button";
 import { Badge } from "./ui/badge";
-import { ChevronRight, Home, Palette } from "lucide-react";
+import { ChevronRight, Home, Palette, Maximize, Minimize } from "lucide-react";
 import { getPrototype } from "@/lib/prototypes";
 import ViewportControls, { ViewportSize } from "./ViewportControls";
 
 interface ToolbarProps {
   onViewportChange?: (viewport: ViewportSize) => void;
   currentViewport?: ViewportSize;
+  onFullscreenToggle?: () => void;
+  isFullscreen?: boolean;
 }
 
-export default function Toolbar({ onViewportChange, currentViewport }: ToolbarProps) {
+export default function Toolbar({ onViewportChange, currentViewport, onFullscreenToggle, isFullscreen }: ToolbarProps) {
   const pathname = usePathname();
   const isPrototypePage = pathname.startsWith("/prototype/");
   const isIterationPage = pathname.split("/").length === 4 && pathname.split("/")[3] !== "compare";
@@ -50,7 +52,20 @@ export default function Toolbar({ onViewportChange, currentViewport }: ToolbarPr
 
         <div className="ml-auto flex items-center space-x-4">
           {isIterationPage && currentPrototype?.viewport.responsive && onViewportChange && (
-            <ViewportControls onViewportChange={onViewportChange} currentViewport={currentViewport} />
+            <div className="flex items-center space-x-2">
+              <ViewportControls onViewportChange={onViewportChange} currentViewport={currentViewport} />
+              {onFullscreenToggle && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={onFullscreenToggle}
+                  className="p-2 h-8 w-8"
+                  title={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+                >
+                  {isFullscreen ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}
+                </Button>
+              )}
+            </div>
           )}
           
           {isPrototypePage && (
