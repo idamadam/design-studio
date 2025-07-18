@@ -20,14 +20,14 @@ export default function PrototypeLayout({
   isFullscreen 
 }: PrototypeLayoutProps) {
   return (
-    <div className="min-h-screen bg-neutral-50">
+    <div className="min-h-screen bg-neutral-50 flex flex-col">
       <Toolbar 
         onViewportChange={onViewportChange} 
         currentViewport={currentViewport}
         onFullscreenToggle={onFullscreenToggle}
         isFullscreen={isFullscreen}
       />
-      <main className="mx-auto max-w-7xl px-4 py-8">
+      <main className="flex-1 mx-auto max-w-7xl px-4 py-8">
         {children}
       </main>
     </div>

@@ -69,7 +69,7 @@ export default function IterationPageClient({
       onFullscreenToggle={handleFullscreenToggle}
       isFullscreen={isFullscreen}
     >
-      <div className="space-y-6">
+      <div className="space-y-6 pr-80">
         {/* Navigation */}
         <nav className="flex items-center justify-between">
           <div className="flex items-center space-x-2 text-sm text-neutral-600">
@@ -113,9 +113,6 @@ export default function IterationPageClient({
           </Suspense>
         </div>
 
-        {/* Design Notes */}
-        <DesignNotesComponent notes={designNotes} version={version} />
-
         {/* Iteration Info */}
         <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-4">
           <div className="flex items-start justify-between">
@@ -149,6 +146,11 @@ export default function IterationPageClient({
             </Button>
           </div>
         </div>
+      </div>
+
+      {/* Right Panel - Design Notes - Fixed to viewport */}
+      <div className="w-80 border-l border-neutral-200 bg-white fixed right-0 top-14 bottom-0 overflow-hidden">
+        <DesignNotesComponent notes={designNotes} version={version} />
       </div>
     </PrototypeLayout>
   );
