@@ -1,103 +1,71 @@
-import Image from "next/image";
+import PrototypeLayout from "@/components/PrototypeLayout";
+import PrototypeCard from "@/components/PrototypeCard";
+import { getAllConcepts } from "../../lib/prototypes";
+import { Sparkles, Terminal } from "lucide-react";
 
 export default function Home() {
-  return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+  const concepts = getAllConcepts();
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+  return (
+    <PrototypeLayout>
+      <div className="space-y-8">
+        <div className="text-center">
+          <div className="flex items-center justify-center mb-4">
+            <Sparkles className="h-8 w-8 text-neutral-400 mr-2" />
+            <h1 className="text-4xl font-bold text-neutral-900">Design Studio</h1>
+          </div>
+          <p className="text-lg text-neutral-600 max-w-2xl mx-auto">
+            A collection of interactive prototypes and design experiments. 
+            Explore different UI patterns, interactions, and design concepts.
+          </p>
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
-    </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {concepts.map((concept) => (
+            <PrototypeCard key={concept.id} prototype={concept} />
+          ))}
+        </div>
+
+        {concepts.length === 0 && (
+          <div className="text-center py-12">
+            <div className="text-neutral-400 mb-4">
+              <Sparkles className="h-12 w-12 mx-auto" />
+            </div>
+            <h3 className="text-lg font-semibold text-neutral-700 mb-2">
+              No prototypes yet
+            </h3>
+            <p className="text-neutral-500 mb-6">
+              Create your first prototype to get started with Design Studio.
+            </p>
+            <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-4 max-w-md mx-auto">
+              <div className="flex items-center text-sm text-neutral-600 mb-2">
+                <Terminal className="h-4 w-4 mr-2" />
+                Claude Code Commands
+              </div>
+              <p className="text-sm text-neutral-600">
+                💡 Create new prototype: <code className="bg-neutral-100 px-2 py-1 rounded text-xs font-mono">/prototype &quot;your idea&quot;</code>
+              </p>
+            </div>
+          </div>
+        )}
+
+        {concepts.length > 0 && (
+          <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-4">
+            <div className="flex items-center text-sm text-neutral-600 mb-2">
+              <Terminal className="h-4 w-4 mr-2" />
+              Claude Code Commands
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm text-neutral-600">
+              <p>
+                💡 Create new prototype: <code className="bg-neutral-100 px-2 py-1 rounded text-xs font-mono">/prototype &quot;idea&quot;</code>
+              </p>
+              <p>
+                🔄 Add iteration: <code className="bg-neutral-100 px-2 py-1 rounded text-xs font-mono">/iteration concept-id &quot;idea&quot;</code>
+              </p>
+            </div>
+          </div>
+        )}
+      </div>
+    </PrototypeLayout>
   );
 }
