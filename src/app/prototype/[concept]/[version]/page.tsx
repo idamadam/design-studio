@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
-import { getConcept, getIteration, getAllIterations } from "../../../../../lib/prototypes";
-import { getIterationNotes } from "../../../../../lib/notes";
+import { getPrototype, getIteration, getAllIterations } from "@/lib/prototypes";
+import { getIterationNotes } from "@/lib/notes";
 import IterationPageClient from "./IterationPageClient";
 
 interface IterationPageProps {
@@ -9,10 +9,10 @@ interface IterationPageProps {
 
 export default async function IterationPage({ params }: IterationPageProps) {
   const { concept: conceptId, version } = await params;
-  const concept = getConcept(conceptId);
+  const prototype = getPrototype(conceptId);
   const iteration = getIteration(conceptId, version);
 
-  if (!concept || !iteration) {
+  if (!prototype || !iteration) {
     notFound();
   }
 
@@ -24,7 +24,7 @@ export default async function IterationPage({ params }: IterationPageProps) {
 
   return (
     <IterationPageClient 
-      concept={concept} 
+      prototype={prototype} 
       iteration={iteration} 
       currentIndex={currentIndex} 
       allIterations={allIterations} 

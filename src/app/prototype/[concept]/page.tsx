@@ -1,21 +1,21 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import PrototypeLayout from "@/components/PrototypeLayout";
-import { getConcept, getAllIterations } from "../../../../lib/prototypes";
+import { getPrototype, getAllIterations } from "@/lib/prototypes";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ChevronRight, Eye, GitBranch, Calendar } from "lucide-react";
 
-interface ConceptPageProps {
+interface PrototypePageProps {
   params: Promise<{ concept: string }>;
 }
 
-export default async function ConceptPage({ params }: ConceptPageProps) {
+export default async function PrototypePage({ params }: PrototypePageProps) {
   const { concept: conceptId } = await params;
-  const concept = getConcept(conceptId);
+  const prototype = getPrototype(conceptId);
 
-  if (!concept) {
+  if (!prototype) {
     notFound();
   }
 
@@ -31,15 +31,15 @@ export default async function ConceptPage({ params }: ConceptPageProps) {
             Home
           </Link>
           <ChevronRight className="h-4 w-4" />
-          <span className="text-neutral-900 font-medium">{concept.title}</span>
+          <span className="text-neutral-900 font-medium">{prototype.title}</span>
         </nav>
 
         {/* Concept Header */}
         <div className="space-y-4">
           <div className="flex items-start justify-between">
             <div className="space-y-2">
-              <h1 className="text-3xl font-bold text-neutral-900">{concept.title}</h1>
-              <p className="text-lg text-neutral-600 max-w-2xl">{concept.description}</p>
+              <h1 className="text-3xl font-bold text-neutral-900">{prototype.title}</h1>
+              <p className="text-lg text-neutral-600 max-w-2xl">{prototype.description}</p>
             </div>
             {latestIteration && (
               <Button asChild className="shrink-0">
@@ -53,7 +53,7 @@ export default async function ConceptPage({ params }: ConceptPageProps) {
 
           {/* Tags */}
           <div className="flex flex-wrap gap-2">
-            {concept.tags.map((tag) => (
+            {prototype.tags.map((tag) => (
               <Badge key={tag} variant="secondary">
                 {tag}
               </Badge>

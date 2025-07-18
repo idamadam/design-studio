@@ -2,81 +2,81 @@ import { promises as fs } from 'fs';
 import { join } from 'path';
 
 export interface DesignNotes {
-  conceptId: string;
+  prototypeId: string;
   version: string;
   content: string;
   lastModified: Date;
 }
 
-export interface ConceptDocumentation {
-  conceptId: string;
+export interface PrototypeDocumentation {
+  prototypeId: string;
   content: string;
   lastModified: Date;
 }
 
 const PROTOTYPES_DIR = join(process.cwd(), 'prototypes');
 
-export async function getIterationNotes(conceptId: string, version: string): Promise<DesignNotes | null> {
+export async function getIterationNotes(prototypeId: string, version: string): Promise<DesignNotes | null> {
   try {
-    const notesPath = join(PROTOTYPES_DIR, conceptId, `${version}.notes.md`);
+    const notesPath = join(PROTOTYPES_DIR, prototypeId, `${version}.notes.md`);
     const content = await fs.readFile(notesPath, 'utf-8');
     const stats = await fs.stat(notesPath);
     
     return {
-      conceptId,
+      prototypeId,
       version,
       content,
       lastModified: stats.mtime
     };
   } catch (error) {
-    console.warn(`Notes not found for ${conceptId}/${version}:`, error);
+    console.warn(`Notes not found for ${prototypeId}/${version}:`, error);
     return null;
   }
 }
 
-export async function getConceptDocumentation(conceptId: string): Promise<ConceptDocumentation | null> {
+export async function getPrototypeDocumentation(prototypeId: string): Promise<PrototypeDocumentation | null> {
   try {
-    const conceptPath = join(PROTOTYPES_DIR, conceptId, 'concept.md');
+    const conceptPath = join(PROTOTYPES_DIR, prototypeId, 'concept.md');
     const content = await fs.readFile(conceptPath, 'utf-8');
     const stats = await fs.stat(conceptPath);
     
     return {
-      conceptId,
+      prototypeId,
       content,
       lastModified: stats.mtime
     };
   } catch (error) {
-    console.warn(`Concept documentation not found for ${conceptId}:`, error);
+    console.warn(`Prototype documentation not found for ${prototypeId}:`, error);
     return null;
   }
 }
 
-export async function saveIterationNotes(conceptId: string, version: string, content: string): Promise<void> {
-  const notesPath = join(PROTOTYPES_DIR, conceptId, `${version}.notes.md`);
+export async function saveIterationNotes(prototypeId: string, version: string, content: string): Promise<void> {
+  const notesPath = join(PROTOTYPES_DIR, prototypeId, `${version}.notes.md`);
   await fs.writeFile(notesPath, content, 'utf-8');
 }
 
-export async function saveConceptDocumentation(conceptId: string, content: string): Promise<void> {
-  const conceptPath = join(PROTOTYPES_DIR, conceptId, 'concept.md');
+export async function savePrototypeDocumentation(prototypeId: string, content: string): Promise<void> {
+  const conceptPath = join(PROTOTYPES_DIR, prototypeId, 'concept.md');
   await fs.writeFile(conceptPath, content, 'utf-8');
 }
 
-export async function getAllIterationNotes(conceptId: string): Promise<DesignNotes[]> {
+export async function getAllIterationNotes(prototypeId: string): Promise<DesignNotes[]> {
   try {
-    const conceptDir = join(PROTOTYPES_DIR, conceptId);
+    const conceptDir = join(PROTOTYPES_DIR, prototypeId);
     const files = await fs.readdir(conceptDir);
     const noteFiles = files.filter(file => file.endsWith('.notes.md'));
     
     const notes = await Promise.all(
       noteFiles.map(async (file) => {
         const version = file.replace('.notes.md', '');
-        return await getIterationNotes(conceptId, version);
+        return await getIterationNotes(prototypeId, version);
       })
     );
     
     return notes.filter((note): note is DesignNotes => note !== null);
   } catch (error) {
-    console.warn(`Could not read notes for concept ${conceptId}:`, error);
+    console.warn(`Could not read notes for prototype ${prototypeId}:`, error);
     return [];
   }
 }

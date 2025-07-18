@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import PrototypeLayout from "@/components/PrototypeLayout";
-import { getConcept, getAllIterations } from "../../../../../lib/prototypes";
+import { getPrototype, getAllIterations } from "@/lib/prototypes";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -51,9 +51,9 @@ export default function ComparePage({ params }: ComparePageProps) {
   const v1 = searchParams.get('v1');
   const v2 = searchParams.get('v2');
   
-  const concept = getConcept(conceptId);
+  const prototype = getPrototype(conceptId);
 
-  if (!concept) {
+  if (!prototype) {
     notFound();
   }
 
@@ -70,7 +70,7 @@ export default function ComparePage({ params }: ComparePageProps) {
             </Link>
             <ChevronRight className="h-4 w-4" />
             <Link href={`/prototype/${conceptId}`} className="hover:text-neutral-900 transition-colors">
-              {concept.title}
+              {prototype.title}
             </Link>
             <ChevronRight className="h-4 w-4" />
             <span className="text-neutral-900 font-medium">Compare</span>
@@ -133,7 +133,7 @@ export default function ComparePage({ params }: ComparePageProps) {
             </Link>
             <ChevronRight className="h-4 w-4" />
             <Link href={`/prototype/${conceptId}`} className="hover:text-neutral-900 transition-colors">
-              {concept.title}
+              {prototype.title}
             </Link>
             <ChevronRight className="h-4 w-4" />
             <span className="text-neutral-900 font-medium">Compare</span>
@@ -150,7 +150,7 @@ export default function ComparePage({ params }: ComparePageProps) {
         {/* Header */}
         <div className="text-center space-y-2">
           <h1 className="text-2xl font-bold text-neutral-900">Compare Iterations</h1>
-          <p className="text-neutral-600">{concept.title}</p>
+          <p className="text-neutral-600">{prototype.title}</p>
         </div>
 
         {/* Version Selectors */}

@@ -6,10 +6,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { ExternalLink, Calendar, GitBranch } from "lucide-react";
-import { DesignConcept } from "../../lib/prototypes";
+import { Prototype } from "@/lib/prototypes";
 
 interface PrototypeCardProps {
-  prototype: DesignConcept;
+  prototype: Prototype;
 }
 
 export default function PrototypeCard({ prototype }: PrototypeCardProps) {

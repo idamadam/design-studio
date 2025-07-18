@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { Button } from "./ui/button";
 import { Badge } from "./ui/badge";
 import { ChevronRight, Home, Palette } from "lucide-react";
-import { getPrototype } from "../../lib/prototypes";
+import { getPrototype } from "@/lib/prototypes";
 import ViewportControls, { ViewportSize } from "./ViewportControls";
 
 interface ToolbarProps {

@@ -17,12 +17,7 @@ import {
   Calendar
 } from "lucide-react";
 
-export interface DesignNotes {
-  conceptId: string;
-  version: string;
-  content: string;
-  lastModified: Date;
-}
+import type { DesignNotes } from "@/lib/notes";
 
 export interface ParsedNotes {
   designGoals?: string[];

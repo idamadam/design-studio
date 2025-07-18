@@ -3,19 +3,19 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import PrototypeLayout from "@/components/PrototypeLayout";
-import DesignNotesComponent, { DesignNotes } from "./components/DesignNotes";
+import DesignNotesComponent from "./components/DesignNotes";
+import { DesignNotes } from "@/lib/notes";
 import DynamicPrototype from "./components/DynamicPrototype";
 import PrototypeFrame from "./components/PrototypeFrame";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ChevronRight, GitBranch, Calendar, Eye } from "lucide-react";
-import { ViewportSize } from "@/components/ViewportControls";
-import { DesignConcept, Iteration } from "../../../../../lib/prototypes";
+import { Prototype, Iteration } from "@/lib/prototypes";
 import { useViewportPersistence } from "@/hooks/useViewportPersistence";
 import VersionSelector from "./components/VersionSelector";
 
 interface IterationPageClientProps {
-  concept: DesignConcept;
+  prototype: Prototype;
   iteration: Iteration;
   currentIndex: number;
   allIterations: Iteration[];
@@ -25,7 +25,7 @@ interface IterationPageClientProps {
 }
 
 export default function IterationPageClient({ 
-  concept, 
+  prototype, 
   iteration, 
   currentIndex, 
   allIterations, 
@@ -59,7 +59,7 @@ export default function IterationPageClient({
             </Link>
             <ChevronRight className="h-4 w-4" />
             <Link href={`/prototype/${conceptId}`} className="hover:text-neutral-900 transition-colors">
-              {concept.title}
+              {prototype.title}
             </Link>
             <ChevronRight className="h-4 w-4" />
             <span className="text-neutral-900 font-medium">{version}</span>
@@ -83,8 +83,8 @@ export default function IterationPageClient({
           }>
             <PrototypeFrame 
               viewport={viewport}
-              isResponsive={concept.viewport.responsive}
-              defaultSize={concept.viewport.defaultSize}
+              isResponsive={prototype.viewport.responsive}
+              defaultSize={prototype.viewport.defaultSize}
             >
               <DynamicPrototype conceptId={conceptId} version={version} />
             </PrototypeFrame>

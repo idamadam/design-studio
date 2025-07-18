@@ -9,7 +9,7 @@ interface DynamicPrototypeProps {
 
 export default function DynamicPrototype({ conceptId, version }: DynamicPrototypeProps) {
   const PrototypeComponent = dynamic(
-    () => import(`../../../../../../../prototypes/${conceptId}/${version}.tsx`)
+    () => import(`../../../../../../prototypes/${conceptId}/${version}.tsx`)
       .then(mod => mod.default)
       .catch(() => {
         // Return a fallback component if the import fails

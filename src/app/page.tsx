@@ -1,10 +1,10 @@
 import PrototypeLayout from "@/components/PrototypeLayout";
 import PrototypeCard from "@/components/PrototypeCard";
-import { getAllConcepts } from "../../lib/prototypes";
+import { getAllPrototypes } from "@/lib/prototypes";
 import { Sparkles, Terminal } from "lucide-react";
 
 export default function Home() {
-  const concepts = getAllConcepts();
+  const prototypes = getAllPrototypes();
 
   return (
     <PrototypeLayout>
@@ -21,12 +21,12 @@ export default function Home() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {concepts.map((concept) => (
-            <PrototypeCard key={concept.id} prototype={concept} />
+          {prototypes.map((prototype) => (
+            <PrototypeCard key={prototype.id} prototype={prototype} />
           ))}
         </div>
 
-        {concepts.length === 0 && (
+        {prototypes.length === 0 && (
           <div className="text-center py-12">
             <div className="text-neutral-400 mb-4">
               <Sparkles className="h-12 w-12 mx-auto" />
@@ -49,7 +49,7 @@ export default function Home() {
           </div>
         )}
 
-        {concepts.length > 0 && (
+        {prototypes.length > 0 && (
           <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-4">
             <div className="flex items-center text-sm text-neutral-600 mb-2">
               <Terminal className="h-4 w-4 mr-2" />
@@ -60,7 +60,7 @@ export default function Home() {
                 💡 Create new prototype: <code className="bg-neutral-100 px-2 py-1 rounded text-xs font-mono">/prototype &quot;idea&quot;</code>
               </p>
               <p>
-                🔄 Add iteration: <code className="bg-neutral-100 px-2 py-1 rounded text-xs font-mono">/iteration concept-id &quot;idea&quot;</code>
+                🔄 Add iteration: <code className="bg-neutral-100 px-2 py-1 rounded text-xs font-mono">/iteration prototype-id &quot;idea&quot;</code>
               </p>
             </div>
           </div>

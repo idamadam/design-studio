@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ChevronDown, GitBranch, Check } from "lucide-react";
-import { Iteration } from "../../../../../../lib/prototypes";
+import { Iteration } from "@/lib/prototypes";
 
 interface VersionSelectorProps {
   conceptId: string;

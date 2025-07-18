@@ -12,7 +12,7 @@ export interface PrototypeViewport {
   targetPlatform: 'web' | 'mobile' | 'desktop' | 'tablet';
 }
 
-export interface DesignConcept {
+export interface Prototype {
   id: string;
   title: string;
   description: string;
@@ -24,10 +24,7 @@ export interface DesignConcept {
   updatedAt: string;
 }
 
-// Backwards compatibility
-export type Prototype = DesignConcept;
-
-export const concepts: DesignConcept[] = [
+export const prototypes: Prototype[] = [
   {
     id: "starter-form",
     title: "Starter Form",
@@ -91,38 +88,35 @@ export const concepts: DesignConcept[] = [
   }
 ];
 
-// Backwards compatibility
-export const prototypes: Prototype[] = concepts;
-
-// Concept functions
-export function getConcept(id: string): DesignConcept | undefined {
-  return concepts.find(c => c.id === id);
+// Prototype functions
+export function getPrototype(id: string): Prototype | undefined {
+  return prototypes.find(p => p.id === id);
 }
 
-export function getAllConcepts(): DesignConcept[] {
-  return concepts.sort((a, b) => 
+export function getAllPrototypes(): Prototype[] {
+  return prototypes.sort((a, b) => 
     new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
   );
 }
 
-export function getConceptsByTag(tag: string): DesignConcept[] {
-  return concepts.filter(c => c.tags.includes(tag));
+export function getPrototypesByTag(tag: string): Prototype[] {
+  return prototypes.filter(p => p.tags.includes(tag));
 }
 
-export function addConcept(concept: Omit<DesignConcept, 'createdAt' | 'updatedAt'>): void {
+export function addPrototype(prototype: Omit<Prototype, 'createdAt' | 'updatedAt'>): void {
   const now = new Date().toISOString().split('T')[0];
-  concepts.push({
-    ...concept,
+  prototypes.push({
+    ...prototype,
     createdAt: now,
     updatedAt: now
   });
 }
 
-export function updateConcept(id: string, updates: Partial<DesignConcept>): void {
-  const index = concepts.findIndex(c => c.id === id);
+export function updatePrototype(id: string, updates: Partial<Prototype>): void {
+  const index = prototypes.findIndex(p => p.id === id);
   if (index !== -1) {
-    concepts[index] = {
-      ...concepts[index],
+    prototypes[index] = {
+      ...prototypes[index],
       ...updates,
       updatedAt: new Date().toISOString().split('T')[0]
     };
@@ -130,56 +124,35 @@ export function updateConcept(id: string, updates: Partial<DesignConcept>): void
 }
 
 // Iteration functions
-export function getIteration(conceptId: string, version: string): Iteration | undefined {
-  const concept = getConcept(conceptId);
-  return concept?.iterations.find(i => i.version === version);
+export function getIteration(prototypeId: string, version: string): Iteration | undefined {
+  const prototype = getPrototype(prototypeId);
+  return prototype?.iterations.find(i => i.version === version);
 }
 
-export function addIteration(conceptId: string, iteration: Omit<Iteration, 'createdAt'>): void {
-  const conceptIndex = concepts.findIndex(c => c.id === conceptId);
-  if (conceptIndex !== -1) {
+export function addIteration(prototypeId: string, iteration: Omit<Iteration, 'createdAt'>): void {
+  const prototypeIndex = prototypes.findIndex(p => p.id === prototypeId);
+  if (prototypeIndex !== -1) {
     const now = new Date().toISOString().split('T')[0];
-    concepts[conceptIndex].iterations.push({
+    prototypes[prototypeIndex].iterations.push({
       ...iteration,
       createdAt: now
     });
-    concepts[conceptIndex].updatedAt = now;
+    prototypes[prototypeIndex].updatedAt = now;
   }
 }
 
-export function getLatestIteration(conceptId: string): Iteration | undefined {
-  const concept = getConcept(conceptId);
-  if (!concept || concept.iterations.length === 0) return undefined;
+export function getLatestIteration(prototypeId: string): Iteration | undefined {
+  const prototype = getPrototype(prototypeId);
+  if (!prototype || prototype.iterations.length === 0) return undefined;
   
-  return concept.iterations.sort((a, b) => 
+  return prototype.iterations.sort((a, b) => 
     new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
   )[0];
 }
 
-export function getAllIterations(conceptId: string): Iteration[] {
-  const concept = getConcept(conceptId);
-  return concept?.iterations.sort((a, b) => 
+export function getAllIterations(prototypeId: string): Iteration[] {
+  const prototype = getPrototype(prototypeId);
+  return prototype?.iterations.sort((a, b) => 
     new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
   ) || [];
-}
-
-// Backwards compatibility functions
-export function getPrototype(id: string): Prototype | undefined {
-  return getConcept(id);
-}
-
-export function getAllPrototypes(): Prototype[] {
-  return getAllConcepts();
-}
-
-export function getPrototypesByTag(tag: string): Prototype[] {
-  return getConceptsByTag(tag);
-}
-
-export function addPrototype(prototype: Omit<Prototype, 'createdAt' | 'updatedAt'>): void {
-  addConcept(prototype);
-}
-
-export function updatePrototype(id: string, updates: Partial<Prototype>): void {
-  updateConcept(id, updates);
 }
