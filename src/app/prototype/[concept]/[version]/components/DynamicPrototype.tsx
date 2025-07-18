@@ -1,16 +1,23 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import { ViewportSize } from '@/components/ViewportControls';
+import { ComponentType } from 'react';
 
 interface DynamicPrototypeProps {
   conceptId: string;
   version: string;
+  viewport?: ViewportSize;
 }
 
-export default function DynamicPrototype({ conceptId, version }: DynamicPrototypeProps) {
+interface PrototypeComponentProps {
+  viewport?: ViewportSize;
+}
+
+export default function DynamicPrototype({ conceptId, version, viewport }: DynamicPrototypeProps) {
   const PrototypeComponent = dynamic(
     () => import(`../../../../../../prototypes/${conceptId}/${version}.tsx`)
-      .then(mod => mod.default)
+      .then(mod => mod.default as ComponentType<PrototypeComponentProps>)
       .catch(() => {
         // Return a fallback component if the import fails
         const FallbackComponent = () => (
@@ -24,7 +31,7 @@ export default function DynamicPrototype({ conceptId, version }: DynamicPrototyp
           </div>
         );
         FallbackComponent.displayName = 'PrototypeFallback';
-        return FallbackComponent;
+        return FallbackComponent as ComponentType<PrototypeComponentProps>;
       }),
     {
       loading: () => (
@@ -36,5 +43,5 @@ export default function DynamicPrototype({ conceptId, version }: DynamicPrototyp
     }
   );
 
-  return <PrototypeComponent />;
+  return <PrototypeComponent viewport={viewport} />;
 }

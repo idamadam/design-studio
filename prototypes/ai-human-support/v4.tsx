@@ -35,7 +35,7 @@ const mockMessages: CustomerMessage[] = [
     message: 'Hi, I ordered a laptop 3 days ago but haven\'t received any shipping updates. Can you help me track my order #LP-2024-891?',
     timestamp: '2 min ago',
     priority: 'medium',
-    category: 'Order Tracking',
+    category: 'Order Tracking',   
     status: 'pending',
     aiTriage: 'auto',
     aiReasoning: 'I can handle this because I have access to order tracking systems and the customer provided their order number.',

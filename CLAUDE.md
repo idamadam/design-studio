@@ -58,6 +58,45 @@ design-studio/
 5. Register in `/lib/prototypes.ts`
 6. Add thumbnail to `/public/thumbnails/`
 
+### Viewport Controls Integration
+
+For prototypes that need to be responsive to viewport controls:
+
+1. **Configure as responsive** in `/lib/prototypes.ts`:
+   ```typescript
+   viewport: {
+     responsive: true,
+     targetPlatform: 'web'
+   }
+   ```
+
+2. **Add viewport prop to your prototype component**:
+   ```typescript
+   interface YourPrototypeProps {
+     viewport?: 'mobile' | 'desktop' | 'large';
+   }
+   
+   export default function YourPrototype({ viewport = 'desktop' }: YourPrototypeProps) {
+     const isMobile = viewport === 'mobile';
+     // Use viewport-based logic instead of CSS media queries
+     return isMobile ? <MobileView /> : <DesktopView />;
+   }
+   ```
+
+3. **IMPORTANT**: Use viewport prop logic instead of CSS media queries (like `md:hidden`) for responsive behavior within the prototype frame.
+
+### Fixed-Size Prototypes
+
+For prototypes with fixed dimensions:
+
+```typescript
+viewport: {
+  responsive: false,
+  defaultSize: { width: 400, height: 600 },
+  targetPlatform: 'mobile'
+}
+```
+
 ## Design Principles
 
 - **Minimal**: Clean, uncluttered interface focusing on the prototypes
@@ -74,3 +113,57 @@ This project is structured to work seamlessly with AI assistants for:
 - Rapid iteration on concepts
 
 The consistent folder structure and naming conventions make it easy for LLMs to understand and extend the codebase.
+
+## Viewport Controls System
+
+The Design Studio includes a sophisticated viewport controls system for responsive design testing:
+
+### Architecture
+
+- **ViewportControls Component**: Provides mobile (375px), desktop (1024px), and large (2560px) viewport options
+- **PrototypeFrame Component**: Applies viewport constraints to prototype containers
+- **DynamicPrototype Component**: Passes viewport state to prototype components
+- **useViewportPersistence Hook**: Persists viewport preferences across sessions
+
+### Key Components
+
+1. **ViewportControls** (`/src/components/ViewportControls.tsx`): Interactive controls with emoji buttons
+2. **PrototypeFrame** (`/src/app/prototype/[concept]/[version]/components/PrototypeFrame.tsx`): Applies viewport dimensions
+3. **DynamicPrototype** (`/src/app/prototype/[concept]/[version]/components/DynamicPrototype.tsx`): Passes viewport prop to prototypes
+
+### Best Practices
+
+- **Responsive Prototypes**: Use viewport prop instead of CSS media queries
+- **Fixed Prototypes**: Use defaultSize for consistent dimensions
+- **Mobile-First**: Consider mobile experience when designing responsive prototypes
+- **Viewport Testing**: Test prototypes at all viewport sizes during development
+
+### Viewport-Aware Hooks
+
+Use the `useViewportAware` hook for easier viewport-based logic:
+
+```typescript
+import { useViewportAware } from '@/hooks/useViewportAware';
+
+export default function YourPrototype({ viewport }: { viewport?: ViewportSize }) {
+  const { isMobile, isDesktop, viewportWidth } = useViewportAware(viewport);
+  
+  return (
+    <div className={`p-4 ${isMobile ? 'flex-col' : 'flex-row'}`}>
+      {isMobile ? <MobileLayout /> : <DesktopLayout />}
+    </div>
+  );
+}
+```
+
+For responsive classes:
+
+```typescript
+import { useViewportClasses } from '@/hooks/useViewportAware';
+
+const containerClasses = useViewportClasses(viewport, {
+  mobile: 'p-4 flex-col',
+  desktop: 'p-8 flex-row gap-6',
+  large: 'p-12 flex-row gap-8'
+});
+```

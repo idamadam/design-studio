@@ -32,6 +32,12 @@ interface DesignNotesProps {
   notes: DesignNotes | null;
   version: string;
   compact?: boolean;
+  iteration?: {
+    title: string;
+    description: string;
+    createdAt: string;
+    notes?: string;
+  };
 }
 
 // Simple markdown parser for notes
@@ -93,24 +99,49 @@ function parseNotes(content: string): ParsedNotes {
   return sections;
 }
 
-export default function DesignNotes({ notes, version, compact = false }: DesignNotesProps) {
+export default function DesignNotes({ notes, version, compact = false, iteration }: DesignNotesProps) {
   const [isExpanded, setIsExpanded] = useState(!compact);
   
   if (!notes) {
     return (
       <div className="h-full flex flex-col">
-        <div className="p-4 border-b border-neutral-200">
-          <div className="flex items-center space-x-2">
-            <FileText className="h-4 w-4 text-neutral-600" />
-            <h2 className="font-medium text-sm">Design Notes</h2>
-            <Badge variant="outline" className="text-xs">{version}</Badge>
+        {/* Iteration Context Header */}
+        <div className="p-4 border-b border-neutral-200 bg-neutral-50">
+          <div className="space-y-3">
+            <div className="flex items-center space-x-2">
+              <FileText className="h-4 w-4 text-neutral-600" />
+              <h2 className="font-medium text-base">Design Notes</h2>
+            </div>
+            
+            {iteration && (
+              <div className="space-y-2">
+                <div className="flex items-center space-x-2">
+                  <span className="text-sm font-medium text-neutral-900">{version}</span>
+                  <span className="text-sm text-neutral-500">•</span>
+                  <span className="text-sm text-neutral-700">{iteration.title}</span>
+                </div>
+                <p className="text-sm text-neutral-600">{iteration.description}</p>
+                <div className="flex items-center text-sm text-neutral-500">
+                  <Calendar className="h-3 w-3 mr-1" />
+                  Created {new Date(iteration.createdAt).toLocaleDateString()}
+                </div>
+                {iteration.notes && (
+                  <div className="bg-white border border-neutral-200 rounded p-2 mt-2">
+                    <p className="text-sm text-neutral-700">
+                      <strong>Notes:</strong> {iteration.notes}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
+        
         <div className="flex-1 p-4 flex items-center justify-center">
           <div className="text-center">
             <FileText className="h-8 w-8 text-neutral-400 mx-auto mb-2" />
-            <p className="text-sm text-neutral-500 mb-2">No design notes found for {version}</p>
-            <p className="text-xs text-neutral-400">
+            <p className="text-base text-neutral-500 mb-2">No design notes found for {version}</p>
+            <p className="text-sm text-neutral-400">
               💡 Add notes: Create <code className="bg-neutral-100 px-1 rounded">{version}.notes.md</code>
             </p>
           </div>
@@ -131,7 +162,7 @@ export default function DesignNotes({ notes, version, compact = false }: DesignN
                 <div className="flex items-center space-x-2">
                   <FileText className="h-4 w-4 text-neutral-600" />
                   <CardTitle className="text-sm">Design Notes</CardTitle>
-                  <Badge variant="outline" className="text-xs">{version}</Badge>
+                  <Badge variant="outline" className="text-sm">{version}</Badge>
                 </div>
                 <Button variant="ghost" size="sm">
                   {isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
@@ -154,15 +185,40 @@ export default function DesignNotes({ notes, version, compact = false }: DesignN
 
   return (
     <div className="h-full flex flex-col">
-      <div className="p-4 border-b border-neutral-200">
-        <div className="flex items-center space-x-2 mb-2">
-          <FileText className="h-4 w-4 text-neutral-600" />
-          <h2 className="font-medium text-sm">Design Notes</h2>
-          <Badge variant="outline" className="text-xs">{version}</Badge>
-        </div>
-        <div className="flex items-center text-xs text-neutral-500">
-          <Calendar className="h-3 w-3 mr-1" />
-          {notes.lastModified.toLocaleDateString('en-US')}
+      {/* Enhanced Iteration Context Header */}
+      <div className="p-4 border-b border-neutral-200 bg-neutral-50">
+        <div className="space-y-3">
+          <div className="flex items-center space-x-2">
+            <FileText className="h-4 w-4 text-neutral-600" />
+            <h2 className="font-medium text-base">Design Notes</h2>
+          </div>
+          
+          {iteration && (
+            <div className="space-y-2">
+              <div className="flex items-center space-x-2">
+                <span className="text-sm font-medium text-neutral-900">{version}</span>
+                <span className="text-sm text-neutral-500">•</span>
+                <span className="text-sm text-neutral-700">{iteration.title}</span>
+              </div>
+              <p className="text-sm text-neutral-600">{iteration.description}</p>
+              <div className="flex items-center text-sm text-neutral-500">
+                <Calendar className="h-3 w-3 mr-1" />
+                Created {new Date(iteration.createdAt).toLocaleDateString()}
+              </div>
+              {iteration.notes && (
+                <div className="bg-white border border-neutral-200 rounded p-2 mt-2">
+                  <p className="text-sm text-neutral-700">
+                    <strong>Notes:</strong> {iteration.notes}
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+          
+          <div className="flex items-center text-sm text-neutral-500 pt-2 border-t border-neutral-200">
+            <Calendar className="h-3 w-3 mr-1" />
+            Notes updated {notes.lastModified.toLocaleDateString('en-US')}
+          </div>
         </div>
       </div>
       <div className="flex-1 p-4 overflow-y-auto">
@@ -172,21 +228,21 @@ export default function DesignNotes({ notes, version, compact = false }: DesignN
               // Parse headings
               if (line.startsWith('### ')) {
                 return (
-                  <h3 key={index} className="text-sm font-semibold text-gray-800 mt-4 mb-2">
+                  <h3 key={index} className="text-base font-semibold text-gray-800 mt-4 mb-2">
                     {line.substring(4)}
                   </h3>
                 );
               }
               if (line.startsWith('## ')) {
                 return (
-                  <h2 key={index} className="text-base font-semibold text-gray-900 mt-6 mb-3">
+                  <h2 key={index} className="text-lg font-semibold text-gray-900 mt-6 mb-3">
                     {line.substring(3)}
                   </h2>
                 );
               }
               if (line.startsWith('# ')) {
                 return (
-                  <h1 key={index} className="text-lg font-bold text-gray-900 mt-6 mb-4">
+                  <h1 key={index} className="text-xl font-bold text-gray-900 mt-6 mb-4">
                     {line.substring(2)}
                   </h1>
                 );
@@ -195,7 +251,7 @@ export default function DesignNotes({ notes, version, compact = false }: DesignN
               if (line.includes('**')) {
                 const parts = line.split(/(\*\*.*?\*\*)/);
                 return (
-                  <p key={index} className="text-xs text-gray-700 leading-relaxed">
+                  <p key={index} className="text-sm text-gray-700 leading-relaxed">
                     {parts.map((part, i) => 
                       part.startsWith('**') && part.endsWith('**') ? (
                         <strong key={i}>{part.slice(2, -2)}</strong>
@@ -209,7 +265,7 @@ export default function DesignNotes({ notes, version, compact = false }: DesignN
               // Parse bullet points
               if (line.trim().startsWith('- ')) {
                 return (
-                  <div key={index} className="flex items-start text-xs text-gray-700 leading-relaxed">
+                  <div key={index} className="flex items-start text-sm text-gray-700 leading-relaxed">
                     <span className="w-1 h-1 rounded-full bg-gray-400 mt-1.5 mr-2 flex-shrink-0" />
                     <span>{line.trim().substring(2)}</span>
                   </div>
@@ -218,7 +274,7 @@ export default function DesignNotes({ notes, version, compact = false }: DesignN
               // Regular paragraphs
               if (line.trim()) {
                 return (
-                  <p key={index} className="text-xs text-gray-700 leading-relaxed">
+                  <p key={index} className="text-sm text-gray-700 leading-relaxed">
                     {line}
                   </p>
                 );
@@ -278,8 +334,8 @@ function DesignNotesContent({ parsed }: { parsed: ParsedNotes }) {
     return (
       <div className="text-center py-4">
         <FileText className="h-8 w-8 text-neutral-400 mx-auto mb-2" />
-        <p className="text-sm text-neutral-500">No structured notes found</p>
-        <p className="text-xs text-neutral-400 mt-1">
+        <p className="text-base text-neutral-500">No structured notes found</p>
+        <p className="text-sm text-neutral-400 mt-1">
           Raw content available but not in expected format
         </p>
       </div>
@@ -294,11 +350,11 @@ function DesignNotesContent({ parsed }: { parsed: ParsedNotes }) {
           <div key={section.title} className={`rounded-lg p-3 ${section.bgColor} border border-neutral-200`}>
             <div className="flex items-center space-x-2 mb-2">
               <Icon className={`h-3 w-3 ${section.color}`} />
-              <h4 className={`font-medium text-xs ${section.color}`}>{section.title}</h4>
+              <h4 className={`font-medium text-sm ${section.color}`}>{section.title}</h4>
             </div>
             <ul className="space-y-1">
               {section.items!.map((item, index) => (
-                <li key={index} className="text-xs text-neutral-700 flex items-start leading-relaxed">
+                <li key={index} className="text-sm text-neutral-700 flex items-start leading-relaxed">
                   <span className={`w-1 h-1 rounded-full ${section.color.replace('text-', 'bg-')} mt-1.5 mr-2 flex-shrink-0`} />
                   <span>{item}</span>
                 </li>

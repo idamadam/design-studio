@@ -81,6 +81,12 @@ export const prototypes: Prototype[] = [
         title: "Swipe Cards Interface",
         description: "Tinder-style swipe experience with card stack, touch gestures, and smooth animations",
         createdAt: "2025-01-18T18:00:00Z"
+      },
+      {
+        version: "v5",
+        title: "Responsive Desktop + Edit Forms",
+        description: "Responsive design with desktop sidebar navigation and interactive forms for editing AI responses and handling human requests",
+        createdAt: "2025-01-18T20:00:00Z"
       }
     ],
     createdAt: "2025-01-17",
