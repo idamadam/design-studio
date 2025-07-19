@@ -78,7 +78,9 @@ export default function PrototypeFrame({
           className={innerClasses}
           style={isFullscreen ? {} : frameStyle}
         >
-          {children}
+          <div style={{ width: '100%', height: '100%', overflow: 'auto' }}>
+            {children}
+          </div>
         </div>
       </div>
     );
@@ -117,7 +119,7 @@ export default function PrototypeFrame({
         className={innerClasses}
         style={innerStyle}
       >
-        <div style={{ width: '100%', height: '100%' }}>
+        <div style={{ width: '100%', height: '100%', overflow: 'auto' }}>
           {children}
         </div>
       </div>
