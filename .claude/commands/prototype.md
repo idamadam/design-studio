@@ -36,7 +36,7 @@ The user wants to create a new design concept with the following idea: $ARGUMENT
    - Initial v1 iteration
    - Clear title and description
    - Relevant tags
-   - Current date stamps
+   - Current date stamps (use ISO format: "2025-07-19T14:00:00Z")
 
 5. **Create design documentation**:
    - Write comprehensive design notes for v1 including design goals, key decisions, trade-offs, and learnings

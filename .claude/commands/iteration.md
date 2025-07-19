@@ -50,7 +50,7 @@ Expected formats:
      - Auto-generated version number
      - Descriptive title based on the changes
      - Clear description of what's different
-     - Current date stamp
+     - Current date stamp (use ISO format: "2025-07-19T14:00:00Z")
    - Create comprehensive design notes including:
      - What changed from the previous iteration and why
      - New design goals and decisions

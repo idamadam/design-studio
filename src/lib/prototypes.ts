@@ -113,13 +113,13 @@ export const prototypes: Prototype[] = [
         version: "v2",
         title: "Modern UX Redesign",
         description: "Sophisticated typography, contemporary color system, and spring-based micro-interactions that reflect current design excellence standards",
-        createdAt: "2025-07-19"
+        createdAt: "2025-07-19T10:00:00Z"
       },
       {
         version: "v3",
         title: "Progressive Form Enhancement",
         description: "Watch a drab form transform step-by-step as AI applies modern design principles with progressive visual improvements",
-        createdAt: "2025-07-19"
+        createdAt: "2025-07-19T14:00:00Z"
       }
     ],
     createdAt: "2025-01-19",

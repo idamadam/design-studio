@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ChevronRight, ChevronDown, Eye } from "lucide-react";
+import { ChevronRight, ChevronDown, Eye, GitBranch } from "lucide-react";
 import { Prototype, Iteration } from "@/lib/prototypes";
 import {
   DropdownMenu,
@@ -85,13 +85,23 @@ export default function IterationHeader({
         </div>
       </div>
 
-      {/* All Iterations Link */}
-      <Button variant="outline" size="sm" asChild>
-        <Link href={`/prototype/${conceptId}`}>
-          <Eye className="h-4 w-4 mr-2" />
-          All Iterations
-        </Link>
-      </Button>
+      {/* Action Buttons */}
+      <div className="flex items-center space-x-2">
+        {allIterations.length >= 2 && (
+          <Button variant="outline" size="sm" asChild>
+            <Link href={`/prototype/${conceptId}/compare`}>
+              <GitBranch className="h-4 w-4 mr-2" />
+              Compare
+            </Link>
+          </Button>
+        )}
+        <Button variant="outline" size="sm" asChild>
+          <Link href={`/prototype/${conceptId}/iterations`}>
+            <Eye className="h-4 w-4 mr-2" />
+            All Iterations
+          </Link>
+        </Button>
+      </div>
     </div>
   );
 }

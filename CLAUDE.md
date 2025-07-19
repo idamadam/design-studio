@@ -55,7 +55,7 @@ design-studio/
 2. Add your prototype React component as `index.tsx`
 3. Add metadata in `metadata.ts`
 4. Create a `components/` folder for prototype-specific components
-5. Register in `/lib/prototypes.ts`
+5. Register in `/lib/prototypes.ts` with ISO timestamps (e.g., "2025-07-19T14:00:00Z")
 6. Add thumbnail to `/public/thumbnails/`
 
 ### Viewport Controls Integration

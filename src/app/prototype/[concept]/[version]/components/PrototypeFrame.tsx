@@ -13,6 +13,7 @@ interface PrototypeFrameProps {
   isFullscreen?: boolean;
   onFullscreenChange?: (isFullscreen: boolean) => void;
   onExitFullscreen?: () => void;
+  compareMode?: boolean;
 }
 
 export default function PrototypeFrame({ 
@@ -22,7 +23,8 @@ export default function PrototypeFrame({
   defaultSize,
   isFullscreen,
   onFullscreenChange,
-  onExitFullscreen
+  onExitFullscreen,
+  compareMode = false
 }: PrototypeFrameProps) {
   const frameRef = useRef<HTMLDivElement>(null);
 
@@ -99,6 +101,8 @@ export default function PrototypeFrame({
   
   const innerStyle = isFullscreen 
     ? { width: '100%', height: '100%' }
+    : compareMode 
+    ? { width: '100%', height: '500px' } // Fixed height for compare mode
     : { width: size.width, height: size.height };
   
   return (
@@ -119,7 +123,15 @@ export default function PrototypeFrame({
         className={innerClasses}
         style={innerStyle}
       >
-        <div style={{ width: '100%', height: '100%', overflow: 'auto' }}>
+        <div 
+          style={{ 
+            width: '100%', 
+            height: '100%', 
+            overflow: 'auto',
+            transform: compareMode ? 'scale(0.8)' : 'none',
+            transformOrigin: 'top left'
+          }}
+        >
           {children}
         </div>
       </div>
