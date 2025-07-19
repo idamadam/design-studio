@@ -91,6 +91,27 @@ export const prototypes: Prototype[] = [
     ],
     createdAt: "2025-01-17",
     updatedAt: "2025-01-19"
+  },
+  {
+    id: "ai-attention-ui",
+    title: "AI Attention UI",
+    description: "Visual feedback system showing AI focus and progressive UI transformations with live attention indicators",
+    thumbnail: "/thumbnails/ai-attention-ui.svg",
+    tags: ["ai-interface", "visual-feedback", "animations", "context-provider"],
+    viewport: {
+      responsive: true,
+      targetPlatform: 'web'
+    },
+    iterations: [
+      {
+        version: "v1",
+        title: "Initial Implementation",
+        description: "Complete AI attention system with context provider, visual feedback, and progressive UI transformations",
+        createdAt: "2025-01-19"
+      }
+    ],
+    createdAt: "2025-01-19",
+    updatedAt: "2025-01-19"
   }
 ];
 

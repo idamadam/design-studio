@@ -66,8 +66,14 @@ export default function IterationPageClient({
       onFullscreenToggle={handleFullscreenToggle}
       isFullscreen={isFullscreen}
     >
-      <div className={`space-y-6 pl-24 ${isFullscreen ? 'pr-0' : 'pr-24'}`}>
-        {/* Unified Header */}
+      {/* Fixed Header - Independent of prototype layout */}
+      <div className={`bg-white border-b border-neutral-200 px-6 py-4 ${isFullscreen ? 'hidden' : ''}`} style={{ 
+        position: 'fixed', 
+        top: '3.5rem', 
+        left: '20rem', 
+        right: isFullscreen ? '0' : '20rem',
+        zIndex: 10
+      }}>
         <IterationHeader 
           prototype={prototype}
           iteration={iteration}
@@ -75,8 +81,10 @@ export default function IterationPageClient({
           conceptId={conceptId}
           version={version}
         />
+      </div>
 
-        {/* Prototype Content */}
+      {/* Prototype Content */}
+      <div className={`pl-24 ${isFullscreen ? 'pr-0 pt-6' : 'pr-24 pt-20'}`}>
         <div className="min-h-[60vh]">
           <Suspense fallback={
             <div className="flex items-center justify-center min-h-[400px]">
