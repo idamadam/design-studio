@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useState } from "react";
-import PrototypeLayout from "@/components/PrototypeLayout";
+import Toolbar from "@/components/Toolbar";
 import DesignNotesComponent from "./components/DesignNotes";
 import { DesignNotes } from "@/lib/notes";
 import DynamicPrototype from "./components/DynamicPrototype";
@@ -44,28 +44,30 @@ export default function IterationPageClient({
   // Show loading state until viewport is initialized from localStorage
   if (!isInitialized) {
     return (
-      <PrototypeLayout 
-        onViewportChange={setViewport} 
-        currentViewport="desktop"
-        onFullscreenToggle={handleFullscreenToggle}
-        isFullscreen={isFullscreen}
-      >
+      <div className="min-h-screen bg-neutral-50">
+        <Toolbar 
+          onViewportChange={setViewport} 
+          currentViewport="desktop"
+          onFullscreenToggle={handleFullscreenToggle}
+          isFullscreen={isFullscreen}
+        />
         <div className="space-y-6">
           <div className="flex items-center justify-center min-h-[400px]">
             <div className="animate-spin h-8 w-8 border-2 border-neutral-300 border-t-neutral-900 rounded-full"></div>
           </div>
         </div>
-      </PrototypeLayout>
+      </div>
     );
   }
 
   return (
-    <PrototypeLayout 
-      onViewportChange={setViewport} 
-      currentViewport={viewport}
-      onFullscreenToggle={handleFullscreenToggle}
-      isFullscreen={isFullscreen}
-    >
+    <div className="min-h-screen bg-neutral-50">
+      <Toolbar 
+        onViewportChange={setViewport} 
+        currentViewport={viewport}
+        onFullscreenToggle={handleFullscreenToggle}
+        isFullscreen={isFullscreen}
+      />
       {/* Fixed Header - Independent of prototype layout */}
       <div className={`bg-white border-b border-neutral-200 px-6 py-4 ${isFullscreen ? 'hidden' : ''}`} style={{ 
         position: 'fixed', 
@@ -134,6 +136,6 @@ export default function IterationPageClient({
           />
         </div>
       )}
-    </PrototypeLayout>
+    </div>
   );
 }

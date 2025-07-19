@@ -93,16 +93,25 @@ export default function PrototypeFrame({
   
   const frameClasses = isFullscreen 
     ? "fixed inset-0 z-50 bg-white flex items-center justify-center"
+    : viewport === 'large' && !compareMode
+    ? "w-full h-full flex items-center justify-center"
     : "flex justify-center";
   
   const innerClasses = isFullscreen 
     ? "w-full h-full bg-white"
+    : viewport === 'large' && !compareMode
+    ? "border border-neutral-200 rounded-lg overflow-hidden bg-white shadow-sm transition-all duration-300 ease-in-out w-full h-full"
     : "border border-neutral-200 rounded-lg overflow-hidden bg-white shadow-sm transition-all duration-300 ease-in-out";
   
   const innerStyle = isFullscreen 
     ? { width: '100%', height: '100%' }
     : compareMode 
     ? { width: '100%', height: '500px' } // Fixed height for compare mode
+    : viewport === 'large'
+    ? { 
+        width: 'calc(100vw - 40rem - 12rem - 2rem)', // Full viewport width minus sidebars (40rem) + content padding (12rem) + card margin (2rem)
+        height: 'calc(100vh - 8rem)' // Full height minus combined top elements
+      }
     : { width: size.width, height: size.height };
   
   return (
