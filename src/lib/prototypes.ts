@@ -87,12 +87,6 @@ export const prototypes: Prototype[] = [
         title: "Responsive Desktop + Edit Forms",
         description: "Responsive design with desktop sidebar navigation and interactive forms for editing AI responses and handling human requests",
         createdAt: "2025-01-18T20:00:00Z"
-      },
-      {
-        version: "v6",
-        title: "Master-Detail Layout",
-        description: "Focused desktop experience with master-detail layout: compact message list with focused detail view to improve scanning and reduce cognitive load",
-        createdAt: "2025-01-19"
       }
     ],
     createdAt: "2025-01-17",

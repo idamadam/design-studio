@@ -66,7 +66,7 @@ export default function IterationPageClient({
       onFullscreenToggle={handleFullscreenToggle}
       isFullscreen={isFullscreen}
     >
-      <div className={`space-y-6 pl-24 ${isFullscreen ? 'pr-0' : 'pr-80'}`}>
+      <div className={`space-y-6 pl-24 ${isFullscreen ? 'pr-0' : 'pr-24'}`}>
         {/* Unified Header */}
         <IterationHeader 
           prototype={prototype}

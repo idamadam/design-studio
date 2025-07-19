@@ -3,6 +3,7 @@
 import dynamic from 'next/dynamic';
 import { ViewportSize } from '@/components/ViewportControls';
 import { ComponentType } from 'react';
+import PrototypeErrorBoundary from '@/components/PrototypeErrorBoundary';
 
 interface DynamicPrototypeProps {
   conceptId: string;
@@ -43,5 +44,9 @@ export default function DynamicPrototype({ conceptId, version, viewport }: Dynam
     }
   );
 
-  return <PrototypeComponent viewport={viewport} />;
+  return (
+    <PrototypeErrorBoundary conceptId={conceptId} version={version}>
+      <PrototypeComponent viewport={viewport} />
+    </PrototypeErrorBoundary>
+  );
 }
