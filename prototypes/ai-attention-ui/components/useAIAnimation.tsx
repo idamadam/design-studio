@@ -22,21 +22,21 @@ export function useAIAnimation() {
       content: 'Planning: Analyze UI structure',
       focusStatus: 'modifying',
       focusMessage: 'Analyzing UI components...',
-      delay: 1000
+      delay: 2500
     },
     {
       role: 'tool',
       content: 'Tool Call: Applying modern design patterns...',
       focusStatus: 'modifying',
       focusMessage: 'Applying modern styling...',
-      delay: 2000
+      delay: 4500
     },
     {
       role: 'plan',
       content: 'Plan Complete: UI updated successfully',
       focusStatus: 'done',
       focusMessage: 'Transformation complete!',
-      delay: 1000
+      delay: 1500
     }
   ];
 
@@ -48,7 +48,7 @@ export function useAIAnimation() {
     setIsAnimating(true);
 
     // Start the sequence
-    let currentDelay = 500;
+    let currentDelay = 1200;
 
     animationSequence.forEach((step, index) => {
       setTimeout(() => {

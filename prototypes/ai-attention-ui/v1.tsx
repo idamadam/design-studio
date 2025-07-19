@@ -78,7 +78,7 @@ function AIAttentionUIContent() {
   };
 
   return (
-    <div className="h-screen flex bg-gray-50">
+    <div className="h-full flex bg-gray-50">
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col items-center justify-center p-8">
         <div className="mb-8 text-center">

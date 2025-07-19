@@ -12,6 +12,10 @@ import {
   GitBranch,
   Edit3
 } from "lucide-react";
+import { MessageParser, ParsedClaudeMessage } from "./MessageParser";
+import { ResultMessageBubble } from "./ResultMessageBubble";
+import { ToolMessageBlock } from "./ToolMessageBlock";
+import { TodoMessageBubble } from "./TodoMessageBubble";
 
 interface IterationFeedbackProps {
   conceptId: string;
@@ -28,6 +32,8 @@ interface ChatMessage {
   status?: 'sending' | 'sent' | 'error';
 }
 
+type DisplayMessage = ChatMessage | ParsedClaudeMessage;
+
 export default function IterationFeedback({ 
   conceptId, 
   version, 
@@ -36,7 +42,7 @@ export default function IterationFeedback({
 }: IterationFeedbackProps) {
   const [currentMessage, setCurrentMessage] = useState('');
   const [createIteration, setCreateIteration] = useState(false);
-  const [messages, setMessages] = useState<ChatMessage[]>([
+  const [messages, setMessages] = useState<DisplayMessage[]>([
     {
       id: '1',
       type: 'assistant',
@@ -141,21 +147,39 @@ export default function IterationFeedback({
                 const data = JSON.parse(line.slice(6));
                 
                 const messageId = `${data.timestamp}-${data.type}`;
-                const newMessage: ChatMessage = {
-                  id: messageId,
-                  type: data.type === 'stdout' ? 'command-output' : 
-                        data.type === 'stderr' ? 'command-error' : 'assistant',
-                  content: data.content,
-                  timestamp: new Date(data.timestamp),
-                  status: 'sent'
-                };
+                
+                // Try to parse Claude Code output
+                const parsedMessage = MessageParser.parseClaudeOutput(
+                  data.content, 
+                  data.type === 'stdout' ? 'stdout' : data.type === 'stderr' ? 'stderr' : 'assistant'
+                );
+                
+                if (parsedMessage) {
+                  parsedMessage.id = messageId;
+                  setMessages(prev => {
+                    // Avoid duplicates
+                    const exists = prev.find(msg => msg.id === messageId);
+                    if (exists) return prev;
+                    return [...prev, parsedMessage];
+                  });
+                } else {
+                  // Fallback to original message format
+                  const newMessage: ChatMessage = {
+                    id: messageId,
+                    type: data.type === 'stdout' ? 'command-output' : 
+                          data.type === 'stderr' ? 'command-error' : 'assistant',
+                    content: data.content,
+                    timestamp: new Date(data.timestamp),
+                    status: 'sent'
+                  };
 
-                setMessages(prev => {
-                  // Avoid duplicates
-                  const exists = prev.find(msg => msg.id === messageId);
-                  if (exists) return prev;
-                  return [...prev, newMessage];
-                });
+                  setMessages(prev => {
+                    // Avoid duplicates
+                    const exists = prev.find(msg => msg.id === messageId);
+                    if (exists) return prev;
+                    return [...prev, newMessage];
+                  });
+                }
                 
               } catch (parseError) {
                 console.error('Error parsing SSE data:', parseError);
@@ -203,59 +227,117 @@ export default function IterationFeedback({
 
       {/* Messages */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
-        {messages.map((message) => (
-          <div
-            key={message.id}
-            className={`flex items-start space-x-3 ${
-              message.type === 'user' ? 'flex-row-reverse space-x-reverse' : ''
-            }`}
-          >
-            <div className={`flex-shrink-0 w-6 h-6 rounded-full flex items-center justify-center ${
-              message.type === 'user' 
-                ? 'bg-blue-100' 
-                : message.type === 'command-output' || message.type === 'command-error'
-                ? 'bg-gray-100'
-                : 'bg-purple-100'
-            }`}>
-              {message.type === 'user' ? (
-                <User className="h-3 w-3 text-blue-600" />
-              ) : message.type === 'command-output' || message.type === 'command-error' ? (
-                <MessageSquare className="h-3 w-3 text-gray-600" />
-              ) : (
-                <Bot className="h-3 w-3 text-purple-600" />
-              )}
-            </div>
-            <div className={`flex-1 max-w-[85%] ${
-              message.type === 'user' ? 'text-right' : ''
-            }`}>
-              <div className={`inline-block p-3 rounded-lg text-sm ${
-                message.type === 'user'
-                  ? 'bg-blue-600 text-white'
-                  : message.type === 'command-output'
-                  ? 'bg-gray-900 text-green-400 font-mono border border-gray-700'
-                  : message.type === 'command-error'
-                  ? 'bg-red-900 text-red-200 font-mono border border-red-700'
-                  : message.status === 'error'
-                  ? 'bg-red-50 text-red-900 border border-red-200'
-                  : 'bg-neutral-100 text-neutral-900'
-              }`}>
-                {message.status === 'sending' ? (
-                  <div className="flex items-center space-x-2">
-                    <Loader2 className="h-3 w-3 animate-spin" />
-                    <span>Claude is thinking...</span>
+        {messages.map((message) => {
+          // Check if this is a parsed Claude message
+          if ('type' in message && (message.type === 'claude-result' || message.type === 'claude-tool' || message.type === 'claude-assistant' || message.type === 'claude-todo')) {
+            const parsedMessage = message as ParsedClaudeMessage;
+            
+            if (parsedMessage.type === 'claude-result') {
+              return (
+                <ResultMessageBubble 
+                  key={parsedMessage.id}
+                  message={parsedMessage}
+                  formatTime={formatTime}
+                />
+              );
+            }
+            
+            if (parsedMessage.type === 'claude-tool') {
+              return (
+                <ToolMessageBlock 
+                  key={parsedMessage.id}
+                  message={parsedMessage}
+                  formatTime={formatTime}
+                />
+              );
+            }
+            
+            if (parsedMessage.type === 'claude-todo') {
+              return (
+                <TodoMessageBubble 
+                  key={parsedMessage.id}
+                  message={parsedMessage}
+                  formatTime={formatTime}
+                />
+              );
+            }
+            
+            if (parsedMessage.type === 'claude-assistant') {
+              // Render assistant messages in a clean format
+              return (
+                <div key={parsedMessage.id} className="flex items-start space-x-3">
+                  <div className="flex-shrink-0 w-6 h-6 rounded-full flex items-center justify-center bg-purple-100">
+                    <Bot className="h-3 w-3 text-purple-600" />
                   </div>
+                  <div className="flex-1 min-w-0 max-w-[calc(100%-2rem)]">
+                    <div className="p-3 rounded-lg text-sm bg-neutral-100 text-neutral-900">
+                      <p className="whitespace-pre-wrap break-words leading-relaxed overflow-wrap-anywhere">{parsedMessage.content}</p>
+                    </div>
+                    <div className="text-xs text-neutral-500 mt-1">
+                      {formatTime(parsedMessage.timestamp)}
+                    </div>
+                  </div>
+                </div>
+              );
+            }
+          }
+          
+          // Fallback to original message rendering for ChatMessage types
+          const chatMessage = message as ChatMessage;
+          return (
+            <div
+              key={chatMessage.id}
+              className={`flex items-start space-x-3 ${
+                chatMessage.type === 'user' ? 'flex-row-reverse space-x-reverse' : ''
+              }`}
+            >
+              <div className={`flex-shrink-0 w-6 h-6 rounded-full flex items-center justify-center ${
+                chatMessage.type === 'user' 
+                  ? 'bg-blue-100' 
+                  : chatMessage.type === 'command-output' || chatMessage.type === 'command-error'
+                  ? 'bg-gray-100'
+                  : 'bg-purple-100'
+              }`}>
+                {chatMessage.type === 'user' ? (
+                  <User className="h-3 w-3 text-blue-600" />
+                ) : chatMessage.type === 'command-output' || chatMessage.type === 'command-error' ? (
+                  <MessageSquare className="h-3 w-3 text-gray-600" />
                 ) : (
-                  <p className="whitespace-pre-wrap">{message.content}</p>
+                  <Bot className="h-3 w-3 text-purple-600" />
                 )}
               </div>
-              <div className={`text-xs text-neutral-500 mt-1 ${
-                message.type === 'user' ? 'text-right' : ''
+              <div className={`flex-1 min-w-0 max-w-[calc(100%-2rem)] ${
+                chatMessage.type === 'user' ? 'text-right' : ''
               }`}>
-                {formatTime(message.timestamp)}
+                <div className={`inline-block p-3 rounded-lg text-sm ${
+                  chatMessage.type === 'user'
+                    ? 'bg-blue-600 text-white'
+                    : chatMessage.type === 'command-output'
+                    ? 'bg-gray-900 text-green-400 font-mono border border-gray-700'
+                    : chatMessage.type === 'command-error'
+                    ? 'bg-red-900 text-red-200 font-mono border border-red-700'
+                    : chatMessage.status === 'error'
+                    ? 'bg-red-50 text-red-900 border border-red-200'
+                    : 'bg-neutral-100 text-neutral-900'
+                }`}>
+                  {chatMessage.status === 'sending' ? (
+                    <div className="flex items-center space-x-2">
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                      <span>Claude is thinking...</span>
+                    </div>
+                  ) : (
+                    <p className="whitespace-pre-wrap break-words">{chatMessage.content}</p>
+                  )}
+                </div>
+                <div className={`text-xs text-neutral-500 mt-1 ${
+                  chatMessage.type === 'user' ? 'text-right' : ''
+                }`}>
+                  {formatTime(chatMessage.timestamp)}
+                </div>
               </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
         <div ref={messagesEndRef} />
       </div>
 

@@ -108,10 +108,22 @@ export const prototypes: Prototype[] = [
         title: "Initial Implementation",
         description: "Complete AI attention system with context provider, visual feedback, and progressive UI transformations",
         createdAt: "2025-01-19"
+      },
+      {
+        version: "v2",
+        title: "Modern UX Redesign",
+        description: "Sophisticated typography, contemporary color system, and spring-based micro-interactions that reflect current design excellence standards",
+        createdAt: "2025-07-19"
+      },
+      {
+        version: "v3",
+        title: "Progressive Form Enhancement",
+        description: "Watch a drab form transform step-by-step as AI applies modern design principles with progressive visual improvements",
+        createdAt: "2025-07-19"
       }
     ],
     createdAt: "2025-01-19",
-    updatedAt: "2025-01-19"
+    updatedAt: "2025-07-19"
   }
 ];
 
