@@ -8,7 +8,9 @@ import {
   Send, 
   Loader2, 
   Bot,
-  User
+  User,
+  GitBranch,
+  Edit3
 } from "lucide-react";
 
 interface IterationFeedbackProps {
@@ -33,6 +35,7 @@ export default function IterationFeedback({
   onIterationComplete 
 }: IterationFeedbackProps) {
   const [currentMessage, setCurrentMessage] = useState('');
+  const [createIteration, setCreateIteration] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: '1',
@@ -102,7 +105,8 @@ export default function IterationFeedback({
           conceptId,
           version,
           feedback: userMessage.content,
-          viewport
+          viewport,
+          createIteration
         }),
         signal: abortControllerRef.current.signal,
       });
@@ -255,14 +259,52 @@ export default function IterationFeedback({
         <div ref={messagesEndRef} />
       </div>
 
+      {/* Mode Toggle */}
+      <div className="px-4 py-2 border-t border-neutral-200 bg-neutral-50">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-medium text-neutral-700">Mode:</span>
+          <div className="flex items-center space-x-2">
+            <Button
+              variant={!createIteration ? "default" : "ghost"}
+              size="sm"
+              onClick={() => setCreateIteration(false)}
+              className="h-6 text-xs px-2"
+              disabled={isSubmitting}
+            >
+              <Edit3 className="h-3 w-3 mr-1" />
+              Modify
+            </Button>
+            <Button
+              variant={createIteration ? "default" : "ghost"}
+              size="sm"
+              onClick={() => setCreateIteration(true)}
+              className="h-6 text-xs px-2"
+              disabled={isSubmitting}
+            >
+              <GitBranch className="h-3 w-3 mr-1" />
+              New Iteration
+            </Button>
+          </div>
+        </div>
+        <p className="text-xs text-neutral-500 mt-1">
+          {createIteration 
+            ? "Creates a new version with your changes" 
+            : "Modifies the current prototype in place"
+          }
+        </p>
+      </div>
+
       {/* Input */}
-      <div className="p-4 border-t border-neutral-200 bg-white">
+      <div className="p-4 bg-white">
         <form onSubmit={handleSubmit} className="flex space-x-2">
           <input
             type="text"
             value={currentMessage}
             onChange={(e) => setCurrentMessage(e.target.value)}
-            placeholder="Describe the changes you'd like to make..."
+            placeholder={createIteration 
+              ? "Describe changes for new iteration..." 
+              : "Describe the changes you'd like to make..."
+            }
             className="flex-1 px-3 py-2 text-sm border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             disabled={isSubmitting}
           />
@@ -274,6 +316,8 @@ export default function IterationFeedback({
           >
             {isSubmitting ? (
               <Loader2 className="h-3 w-3 animate-spin" />
+            ) : createIteration ? (
+              <GitBranch className="h-3 w-3" />
             ) : (
               <Send className="h-3 w-3" />
             )}

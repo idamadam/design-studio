@@ -4,12 +4,18 @@ import { spawn } from 'child_process';
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    console.log('\n🔄 Simple terminal test');
+    console.log('\n🔄 Processing feedback request');
     console.log('📥 Request body:', body);
     
-    // Test: full iteration command with correct stdio
-    const { conceptId = 'ai-human-support', version = 'v5', feedback = 'test feedback' } = body;
-    const prompt = `/iteration "${conceptId}/${version} ${feedback}"`;
+    const { conceptId = 'ai-human-support', version = 'v5', feedback = 'test feedback', createIteration = false } = body;
+    
+    // Determine the prompt based on whether we want to create a new iteration
+    const prompt = createIteration 
+      ? `/iteration "${conceptId}/${version} ${feedback}"`  // Creates new iteration
+      : `"${conceptId}/${version} ${feedback}"`;           // Modifies current prototype
+    
+    console.log(`🎯 ${createIteration ? 'Creating new iteration' : 'Modifying current prototype'}`);
+    
     const result = await runCommand('claude', [
       '-p', prompt,
       '--verbose',
@@ -19,9 +25,10 @@ export async function POST(request: NextRequest) {
     
     return NextResponse.json({
       success: true,
-      message: 'Command executed',
+      message: `${createIteration ? 'Iteration created' : 'Prototype modified'}`,
       output: result.stdout,
-      error: result.stderr
+      error: result.stderr,
+      iterationCreated: createIteration
     });
     
   } catch (error) {

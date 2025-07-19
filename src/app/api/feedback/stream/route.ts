@@ -3,13 +3,16 @@ import { spawn } from 'child_process';
 
 export async function POST(request: NextRequest) {
   const body = await request.json();
-  const { conceptId = 'ai-human-support', version = 'v5', feedback = 'test feedback' } = body;
+  const { conceptId = 'ai-human-support', version = 'v5', feedback = 'test feedback', createIteration = false } = body;
 
   const stream = new ReadableStream({
     start(controller) {
-      const prompt = `/iteration "${conceptId}/${version} ${feedback}"`;
+      // Determine the prompt based on whether we want to create a new iteration
+      const prompt = createIteration 
+        ? `/iteration "${conceptId}/${version} ${feedback}"`  // Creates new iteration
+        : `"${conceptId}/${version} ${feedback}"`;           // Modifies current prototype
       
-      console.log(`🚀 Starting streaming command: claude ${['-p', prompt, '--verbose', '--output-format', 'stream-json', '--permission-mode', 'acceptEdits'].join(' ')}`);
+      console.log(`🚀 Starting streaming command (${createIteration ? 'creating iteration' : 'modifying prototype'}): claude ${['-p', prompt, '--verbose', '--output-format', 'stream-json', '--permission-mode', 'acceptEdits'].join(' ')}`);
 
       const process = spawn('claude', [
         '-p', prompt,
