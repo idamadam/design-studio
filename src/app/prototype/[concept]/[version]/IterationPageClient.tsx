@@ -9,6 +9,7 @@ import PrototypeFrame from "./components/PrototypeFrame";
 import { Prototype, Iteration } from "@/lib/prototypes";
 import { useViewportPersistence } from "@/hooks/useViewportPersistence";
 import IterationHeader from "./components/IterationHeader";
+import IterationFeedback from "./components/IterationFeedback";
 
 interface IterationPageClientProps {
   prototype: Prototype;
@@ -65,7 +66,7 @@ export default function IterationPageClient({
       onFullscreenToggle={handleFullscreenToggle}
       isFullscreen={isFullscreen}
     >
-      <div className="space-y-6 pl-24">
+      <div className={`space-y-6 pl-24 ${isFullscreen ? 'pr-0' : 'pr-80'}`}>
         {/* Unified Header */}
         <IterationHeader 
           prototype={prototype}
@@ -97,18 +98,34 @@ export default function IterationPageClient({
       </div>
 
       {/* Left Panel - Design Notes - Fixed to viewport */}
-      <div className="w-80 border-r border-neutral-200 bg-white fixed left-0 top-14 bottom-0 overflow-hidden">
-        <DesignNotesComponent 
-          notes={designNotes} 
-          version={version}
-          iteration={{
-            title: iteration.title,
-            description: iteration.description,
-            createdAt: iteration.createdAt,
-            notes: iteration.notes
-          }}
-        />
+      <div className="w-80 border-r border-neutral-200 bg-white fixed left-0 top-14 bottom-0 overflow-hidden flex flex-col">
+        <div className="flex-1 overflow-y-auto">
+          <DesignNotesComponent 
+            notes={designNotes} 
+            version={version}
+            iteration={{
+              title: iteration.title,
+              description: iteration.description,
+              createdAt: iteration.createdAt,
+              notes: iteration.notes
+            }}
+          />
+        </div>
       </div>
+
+      {/* Right Sidebar - Chat with Claude */}
+      {!isFullscreen && (
+        <div className="w-80 border-l border-neutral-200 bg-white fixed right-0 top-14 bottom-0 overflow-hidden flex flex-col">
+          <IterationFeedback 
+            conceptId={conceptId}
+            version={version}
+            viewport={viewport}
+            onIterationComplete={(suggestions) => {
+              console.log('Iteration completed with suggestions:', suggestions);
+            }}
+          />
+        </div>
+      )}
     </PrototypeLayout>
   );
 }
