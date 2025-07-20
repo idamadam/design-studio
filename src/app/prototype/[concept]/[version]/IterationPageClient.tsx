@@ -1,18 +1,18 @@
 "use client";
 
-import Link from "next/link";
-import { Suspense } from "react";
-import PrototypeLayout from "@/components/PrototypeLayout";
-import DesignNotesComponent from "./components/DesignNotes";
+import { Suspense, useState } from "react";
+import Toolbar from "@/components/Toolbar";
+import DesignNotesSimple from "./components/DesignNotesSimple";
 import { DesignNotes } from "@/lib/notes";
 import DynamicPrototype from "./components/DynamicPrototype";
 import PrototypeFrame from "./components/PrototypeFrame";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { ChevronRight, GitBranch, Calendar, Eye } from "lucide-react";
 import { Prototype, Iteration } from "@/lib/prototypes";
 import { useViewportPersistence } from "@/hooks/useViewportPersistence";
-import VersionSelector from "./components/VersionSelector";
+import { useStatesManager } from "@/hooks/useStatesManager";
+import IterationHeader from "./components/IterationHeader";
+import IterationFeedback from "./components/IterationFeedback";
+import LeftSidebar from "./components/LeftSidebar";
+import StatesView from "./components/StatesView";
 
 interface IterationPageClientProps {
   prototype: Prototype;
@@ -27,54 +27,89 @@ interface IterationPageClientProps {
 export default function IterationPageClient({ 
   prototype, 
   iteration, 
-  currentIndex, 
+  currentIndex: _currentIndex, // eslint-disable-line @typescript-eslint/no-unused-vars 
   allIterations, 
   designNotes, 
   conceptId, 
   version 
 }: IterationPageClientProps) {
   const { viewport, setViewport, isInitialized } = useViewportPersistence();
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  
+  // States management
+  const statesManager = useStatesManager(conceptId, version, iteration.states);
 
-  // Show loading state until viewport is initialized from localStorage
-  if (!isInitialized) {
+  const handleFullscreenToggle = () => {
+    setIsFullscreen(!isFullscreen);
+  };
+
+  const handleExitFullscreen = () => {
+    setIsFullscreen(false);
+  };
+
+  // Show loading state until viewport and states are initialized from localStorage
+  if (!isInitialized || !statesManager.isInitialized) {
     return (
-      <PrototypeLayout onViewportChange={setViewport} currentViewport="desktop">
+      <div className="min-h-screen bg-neutral-50">
+        <Toolbar 
+          onViewportChange={setViewport} 
+          currentViewport="desktop"
+          onFullscreenToggle={handleFullscreenToggle}
+          isFullscreen={isFullscreen}
+        />
         <div className="space-y-6">
           <div className="flex items-center justify-center min-h-[400px]">
             <div className="animate-spin h-8 w-8 border-2 border-neutral-300 border-t-neutral-900 rounded-full"></div>
           </div>
         </div>
-      </PrototypeLayout>
+      </div>
     );
   }
 
   return (
-    <PrototypeLayout onViewportChange={setViewport} currentViewport={viewport}>
-      <div className="space-y-6">
-        {/* Navigation */}
-        <nav className="flex items-center justify-between">
-          <div className="flex items-center space-x-2 text-sm text-neutral-600">
-            <Link href="/" className="hover:text-neutral-900 transition-colors">
-              Home
-            </Link>
-            <ChevronRight className="h-4 w-4" />
-            <Link href={`/prototype/${conceptId}`} className="hover:text-neutral-900 transition-colors">
-              {prototype.title}
-            </Link>
-            <ChevronRight className="h-4 w-4" />
-            <span className="text-neutral-900 font-medium">{version}</span>
-          </div>
+    <div className="min-h-screen bg-neutral-50">
+      <Toolbar 
+        onViewportChange={setViewport} 
+        currentViewport={viewport}
+        onFullscreenToggle={handleFullscreenToggle}
+        isFullscreen={isFullscreen}
+      />
+      {/* Left Sidebar - States */}
+      <LeftSidebar 
+        isOpen={statesManager.isLeftSidebarOpen}
+        onToggle={statesManager.toggleLeftSidebar}
+        isFullscreen={isFullscreen}
+      >
+        <StatesView 
+          states={iteration.states}
+          activeState={statesManager.activeState}
+          onStateChange={statesManager.setActiveState}
+        />
+      </LeftSidebar>
 
-          {/* Version Selector */}
-          <VersionSelector 
-            conceptId={conceptId}
-            currentVersion={version}
-            iterations={allIterations}
-            currentIndex={currentIndex}
-          />
-        </nav>
+      {/* Fixed Header - Independent of prototype layout */}
+      <div className={`bg-white border-b border-neutral-200 px-6 py-4 ${isFullscreen ? 'hidden' : ''}`} style={{ 
+        position: 'fixed', 
+        top: '3.5rem', 
+        left: statesManager.isLeftSidebarOpen && !isFullscreen ? '16rem' : '0rem', 
+        right: isFullscreen ? '0' : '20rem',
+        zIndex: 10
+      }}>
+        <IterationHeader 
+          prototype={prototype}
+          iteration={iteration}
+          allIterations={allIterations}
+          conceptId={conceptId}
+          version={version}
+        />
+      </div>
 
-        {/* Prototype Content */}
+      {/* Prototype Content */}
+      <div className={`${
+        isFullscreen 
+          ? 'pr-0 pt-6 pl-6' 
+          : `pr-24 pt-20 ${statesManager.isLeftSidebarOpen ? 'pl-72' : 'pl-6'}`
+      }`}>
         <div className="min-h-[60vh]">
           <Suspense fallback={
             <div className="flex items-center justify-center min-h-[400px]">
@@ -85,49 +120,47 @@ export default function IterationPageClient({
               viewport={viewport}
               isResponsive={prototype.viewport.responsive}
               defaultSize={prototype.viewport.defaultSize}
+              isFullscreen={isFullscreen}
+              onFullscreenChange={setIsFullscreen}
+              onExitFullscreen={handleExitFullscreen}
             >
-              <DynamicPrototype conceptId={conceptId} version={version} />
+              <DynamicPrototype 
+                conceptId={conceptId} 
+                version={version} 
+                viewport={viewport}
+                activeState={statesManager.activeState}
+                stateProps={statesManager.getActiveStateProps()}
+              />
             </PrototypeFrame>
           </Suspense>
         </div>
+      </div>
 
-        {/* Design Notes */}
-        <DesignNotesComponent notes={designNotes} version={version} />
 
-        {/* Iteration Info */}
-        <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-4">
-          <div className="flex items-start justify-between">
-            <div className="space-y-2">
-              <div className="flex items-center space-x-2">
-                <GitBranch className="h-4 w-4 text-neutral-600" />
-                <h3 className="font-semibold text-neutral-900">
-                  {version}: {iteration.title}
-                </h3>
-                {currentIndex === 0 && (
-                  <Badge variant="default" className="text-xs">Latest</Badge>
-                )}
-              </div>
-              <p className="text-sm text-neutral-600">{iteration.description}</p>
-              {iteration.notes && (
-                <p className="text-xs text-neutral-500 bg-white border border-neutral-200 rounded p-2 mt-2">
-                  <strong>Notes:</strong> {iteration.notes}
-                </p>
-              )}
-              <div className="flex items-center text-xs text-neutral-500">
-                <Calendar className="h-3 w-3 mr-1" />
-                Created {new Date(iteration.createdAt).toLocaleDateString()}
-              </div>
-            </div>
-
-            <Button variant="outline" size="sm" asChild>
-              <Link href={`/prototype/${conceptId}`}>
-                <Eye className="h-4 w-4 mr-2" />
-                All Iterations
-              </Link>
-            </Button>
+      {/* Right Sidebar - Design Notes + Chat with Claude */}
+      {!isFullscreen && (
+        <div className="w-80 border-l border-neutral-200 bg-white fixed right-0 top-14 bottom-0 overflow-hidden flex flex-col">
+          {/* Design Notes Section */}
+          <div className="p-4 border-b border-neutral-100 bg-neutral-50">
+            <DesignNotesSimple 
+              notes={designNotes} 
+              version={version}
+            />
+          </div>
+          
+          {/* Chat Section */}
+          <div className="flex-1 overflow-hidden">
+            <IterationFeedback 
+              conceptId={conceptId}
+              version={version}
+              viewport={viewport}
+              onIterationComplete={(suggestions) => {
+                console.log('Iteration completed with suggestions:', suggestions);
+              }}
+            />
           </div>
         </div>
-      </div>
-    </PrototypeLayout>
+      )}
+    </div>
   );
 }

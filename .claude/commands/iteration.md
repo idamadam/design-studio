@@ -50,13 +50,15 @@ Expected formats:
      - Auto-generated version number
      - Descriptive title based on the changes
      - Clear description of what's different
-     - Current date stamp
+     - Current date stamp (use ISO format: "2025-07-19T14:00:00Z")
    - Create comprehensive design notes including:
      - What changed from the previous iteration and why
      - New design goals and decisions
      - Trade-offs made in this iteration
      - Learnings and outcomes
      - Ideas for the next iteration
+
+7. **Analyze states automatically**: After creating the iteration, run `/analyze-states [concept-id] [version]` to automatically identify UI states and add them to the iteration metadata.
 
 ## Design Guidelines
 - Use Linear/Figma/Airbnb inspired minimal aesthetic
@@ -82,44 +84,39 @@ Expected formats:
 - If version conflicts occur, suggest next available version
 
 ## Design Notes Template
-Use this structure for iteration notes:
+Use this simplified structure for iteration notes (keep to 3-4 bullet points maximum):
 
 ```markdown
 # [version]: [Iteration Title] - Design Notes
 
-## What Changed
-- Brief overview of changes from previous iteration
+- Goal: [One sentence describing the main design goal or problem being solved]
+- Decision: [Key design or technical decision made and why]
+- Trade-off: [What was sacrificed or considered but not implemented]
+- Next: [Optional: One potential improvement for future iterations]
 
-## Design Goals
-- What you wanted to achieve with this iteration
-- Specific problems being solved
-
-## Key Decisions
-- Important choices made in this iteration
-- Why certain approaches were chosen
-
-## Trade-offs
-- What was sacrificed and why
-- Alternative approaches considered
-
-## Technical Implementation
-- Key technical decisions
-- New components or patterns introduced
-
-## What Worked
-- Successful aspects of this iteration
-- Positive user feedback or observations
-
-## What Could Be Improved
-- Areas that need refinement
-- Issues discovered during development
-
-## Next Iteration Ideas
-- Potential improvements for future versions
-- New features or directions to explore
-
-## Date
 Created: [current date]
+```
+
+**Examples:**
+```markdown
+# v2: Mobile Responsive Form - Design Notes
+
+- Goal: Improve form usability on mobile devices (375px viewport)
+- Decision: Used CSS Grid instead of Flexbox for better responsive control
+- Trade-off: Simplified visual hierarchy to fit mobile constraints
+- Next: Add touch-friendly input validation feedback
+
+Created: 2025-07-20
+```
+
+```markdown
+# v3: Dark Mode Support - Design Notes
+
+- Goal: Add dark theme variant for better accessibility
+- Decision: Used CSS custom properties for easy theme switching
+- Trade-off: Removed some subtle gradients that didn't work in dark mode
+
+Created: 2025-07-20
 ```
 
 ## Smart Context Detection

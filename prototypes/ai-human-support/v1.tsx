@@ -1,6 +1,6 @@
  'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -51,7 +51,13 @@ const mockMessages: CustomerMessage[] = [
   }
 ];
 
-export default function AIHumanSupportPrototype() {
+interface AIHumanSupportV1Props {
+  viewport?: 'mobile' | 'desktop' | 'large';
+  activeState?: string | null;
+  stateProps?: Record<string, any>;
+}
+
+export default function AIHumanSupportPrototype({ viewport, activeState, stateProps }: AIHumanSupportV1Props) {
   const [messages, setMessages] = useState<CustomerMessage[]>(mockMessages);
   const [selectedMessage, setSelectedMessage] = useState<CustomerMessage | null>(null);
   const [autonomyLevel, setAutonomyLevel] = useState([50]);
@@ -60,6 +66,19 @@ export default function AIHumanSupportPrototype() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [currentView, setCurrentView] = useState<'queue' | 'response' | 'settings'>('queue');
   const [showMobileMenu, setShowMobileMenu] = useState(false);
+
+  // State override system
+  useEffect(() => {
+    if (stateProps?.currentView !== undefined) {
+      setCurrentView(stateProps.currentView);
+    }
+  }, [stateProps?.currentView]);
+
+  useEffect(() => {
+    if (stateProps?.autonomyLevel !== undefined) {
+      setAutonomyLevel([stateProps.autonomyLevel]);
+    }
+  }, [stateProps?.autonomyLevel]);
 
   const autonomyLabels = [
     { value: 0, label: 'Full Manual', desc: 'Human writes everything' },

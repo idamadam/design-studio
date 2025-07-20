@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -58,13 +58,42 @@ const mockMessages: CustomerMessage[] = [
   }
 ];
 
-export default function AIHumanSupportV2() {
+interface AIHumanSupportV2Props {
+  viewport?: 'mobile' | 'desktop' | 'large';
+  activeState?: string | null;
+  stateProps?: Record<string, any>;
+}
+
+export default function AIHumanSupportV2({ viewport, activeState, stateProps }: AIHumanSupportV2Props) {
   const [messages, setMessages] = useState<CustomerMessage[]>(mockMessages);
   const [selectedMessage, setSelectedMessage] = useState<CustomerMessage | null>(null);
   const [aiSuggestion, setAiSuggestion] = useState('');
   const [humanInput, setHumanInput] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
   const [currentView, setCurrentView] = useState<'queue' | 'response'>('queue');
+
+  // State override system
+  useEffect(() => {
+    if (stateProps?.currentView !== undefined) {
+      setCurrentView(stateProps.currentView);
+    }
+  }, [stateProps?.currentView]);
+
+  useEffect(() => {
+    if (stateProps?.selectedMessageId !== undefined) {
+      const message = mockMessages.find(m => m.id === stateProps.selectedMessageId);
+      if (message) {
+        setSelectedMessage(message);
+        setCurrentView('response');
+      }
+    }
+  }, [stateProps?.selectedMessageId]);
+
+  useEffect(() => {
+    if (stateProps?.isGenerating !== undefined) {
+      setIsGenerating(stateProps.isGenerating);
+    }
+  }, [stateProps?.isGenerating]);
 
   const generateAISuggestion = async (message: CustomerMessage) => {
     setIsGenerating(true);

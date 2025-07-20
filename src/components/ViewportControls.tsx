@@ -14,7 +14,7 @@ export type ViewportSize = 'mobile' | 'desktop' | 'large';
 const viewportSizes = {
   mobile: { width: 375, height: 667 },
   desktop: { width: 1024, height: 768 },
-  large: { width: 1440, height: 900 }
+  large: { width: 2560, height: 1080 }
 };
 
 export default function ViewportControls({ onViewportChange, initialViewport = 'desktop', currentViewport }: ViewportControlsProps) {

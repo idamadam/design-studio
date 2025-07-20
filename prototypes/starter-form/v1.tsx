@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "../../src/components/ui/button";
 import { Input } from "../../src/components/ui/input";
 import { Label } from "../../src/components/ui/label";
@@ -17,7 +17,13 @@ interface FormData {
   message: string;
 }
 
-export default function StarterFormPrototype() {
+interface StarterFormProps {
+  viewport?: 'mobile' | 'desktop' | 'large';
+  activeState?: string | null;
+  stateProps?: Record<string, any>;
+}
+
+export default function StarterFormPrototype({ viewport, activeState, stateProps }: StarterFormProps) {
   const [formData, setFormData] = useState<FormData>({
     name: "",
     email: "",
@@ -29,7 +35,29 @@ export default function StarterFormPrototype() {
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // State override system
+  useEffect(() => {
+    if (stateProps?.initialData !== undefined) {
+      setFormData({ ...formData, ...stateProps.initialData });
+    }
+  }, [stateProps?.initialData]);
+
+  useEffect(() => {
+    if (stateProps?.forceSubmitting !== undefined) {
+      setIsSubmitting(stateProps.forceSubmitting);
+    }
+  }, [stateProps?.forceSubmitting]);
+
+  useEffect(() => {
+    if (stateProps?.forceSuccess !== undefined) {
+      setIsSubmitted(stateProps.forceSuccess);
+    }
+  }, [stateProps?.forceSuccess]);
+
   const handleInputChange = (field: keyof FormData, value: string) => {
+    // Don't allow changes if form is controlled by state props
+    if (stateProps?.initialData !== undefined) return;
+    
     setFormData(prev => ({
       ...prev,
       [field]: value
@@ -38,6 +66,12 @@ export default function StarterFormPrototype() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    // Don't submit if controlled by state props
+    if (stateProps?.forceSubmitting !== undefined || stateProps?.forceSuccess !== undefined) {
+      return;
+    }
+    
     setIsSubmitting(true);
     
     // Simulate API call

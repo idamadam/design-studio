@@ -1,16 +1,28 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import { ViewportSize } from '@/components/ViewportControls';
+import { ComponentType } from 'react';
+import PrototypeErrorBoundary from '@/components/PrototypeErrorBoundary';
 
 interface DynamicPrototypeProps {
   conceptId: string;
   version: string;
+  viewport?: ViewportSize;
+  activeState?: string | null;
+  stateProps?: Record<string, any>;
 }
 
-export default function DynamicPrototype({ conceptId, version }: DynamicPrototypeProps) {
+interface PrototypeComponentProps {
+  viewport?: ViewportSize;
+  activeState?: string | null;
+  stateProps?: Record<string, any>;
+}
+
+export default function DynamicPrototype({ conceptId, version, viewport, activeState, stateProps }: DynamicPrototypeProps) {
   const PrototypeComponent = dynamic(
     () => import(`../../../../../../prototypes/${conceptId}/${version}.tsx`)
-      .then(mod => mod.default)
+      .then(mod => mod.default as ComponentType<PrototypeComponentProps>)
       .catch(() => {
         // Return a fallback component if the import fails
         const FallbackComponent = () => (
@@ -24,7 +36,7 @@ export default function DynamicPrototype({ conceptId, version }: DynamicPrototyp
           </div>
         );
         FallbackComponent.displayName = 'PrototypeFallback';
-        return FallbackComponent;
+        return FallbackComponent as ComponentType<PrototypeComponentProps>;
       }),
     {
       loading: () => (
@@ -36,5 +48,13 @@ export default function DynamicPrototype({ conceptId, version }: DynamicPrototyp
     }
   );
 
-  return <PrototypeComponent />;
+  return (
+    <PrototypeErrorBoundary conceptId={conceptId} version={version}>
+      <PrototypeComponent 
+        viewport={viewport} 
+        activeState={activeState}
+        stateProps={stateProps}
+      />
+    </PrototypeErrorBoundary>
+  );
 }
