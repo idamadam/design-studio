@@ -16,6 +16,7 @@ import { MessageParser, ParsedClaudeMessage } from "./MessageParser";
 import { ResultMessageBubble } from "./ResultMessageBubble";
 import { ToolMessageBlock } from "./ToolMessageBlock";
 import { TodoMessageBubble } from "./TodoMessageBubble";
+import { MarkdownRenderer } from "@/components/ui/MarkdownRenderer";
 
 interface IterationFeedbackProps {
   conceptId: string;
@@ -209,6 +210,38 @@ export default function IterationFeedback({
     return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   };
 
+  // Group related messages together (tool use + results, assistant + follow-ups)
+  const groupMessages = (messages: DisplayMessage[]) => {
+    const groups: DisplayMessage[][] = [];
+    let currentGroup: DisplayMessage[] = [];
+
+    for (let i = 0; i < messages.length; i++) {
+      const message = messages[i];
+      const prevMessage = i > 0 ? messages[i - 1] : null;
+      const nextMessage = i < messages.length - 1 ? messages[i + 1] : null;
+
+      // Start new group for user messages or significant gaps
+      if (message.type === 'user' || 
+          (prevMessage && Math.abs(message.timestamp.getTime() - prevMessage.timestamp.getTime()) > 30000)) {
+        if (currentGroup.length > 0) {
+          groups.push(currentGroup);
+          currentGroup = [];
+        }
+      }
+
+      currentGroup.push(message);
+
+      // End group if this is the last message or next is a user message
+      if (i === messages.length - 1 || 
+          (nextMessage && nextMessage.type === 'user')) {
+        groups.push(currentGroup);
+        currentGroup = [];
+      }
+    }
+
+    return groups;
+  };
+
   return (
     <div className="h-full flex flex-col">
       {/* Header */}
@@ -227,7 +260,9 @@ export default function IterationFeedback({
 
       {/* Messages */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
-        {messages.map((message) => {
+        {groupMessages(messages).map((group, groupIndex) => (
+          <div key={groupIndex} className={`space-y-2 ${group.length > 1 ? 'bg-neutral-50/50 p-3 rounded-lg border border-neutral-100' : ''}`}>
+            {group.map((message) => {
           // Check if this is a parsed Claude message
           if ('type' in message && (message.type === 'claude-result' || message.type === 'claude-tool' || message.type === 'claude-assistant' || message.type === 'claude-todo')) {
             const parsedMessage = message as ParsedClaudeMessage;
@@ -263,7 +298,7 @@ export default function IterationFeedback({
             }
             
             if (parsedMessage.type === 'claude-assistant') {
-              // Render assistant messages in a clean format
+              // Render assistant messages with markdown support
               return (
                 <div key={parsedMessage.id} className="flex items-start space-x-3">
                   <div className="flex-shrink-0 w-6 h-6 rounded-full flex items-center justify-center bg-purple-100">
@@ -271,7 +306,9 @@ export default function IterationFeedback({
                   </div>
                   <div className="flex-1 min-w-0 max-w-[calc(100%-2rem)]">
                     <div className="p-3 rounded-lg text-sm bg-neutral-100 text-neutral-900">
-                      <p className="whitespace-pre-wrap break-words leading-relaxed overflow-wrap-anywhere">{parsedMessage.content}</p>
+                      <MarkdownRenderer variant="compact">
+                        {parsedMessage.content}
+                      </MarkdownRenderer>
                     </div>
                     <div className="text-xs text-neutral-500 mt-1">
                       {formatTime(parsedMessage.timestamp)}
@@ -325,6 +362,10 @@ export default function IterationFeedback({
                       <Loader2 className="h-3 w-3 animate-spin" />
                       <span>Claude is thinking...</span>
                     </div>
+                  ) : chatMessage.type === 'assistant' ? (
+                    <MarkdownRenderer variant="compact">
+                      {chatMessage.content}
+                    </MarkdownRenderer>
                   ) : (
                     <p className="whitespace-pre-wrap break-words">{chatMessage.content}</p>
                   )}
@@ -337,7 +378,9 @@ export default function IterationFeedback({
               </div>
             </div>
           );
-        })}
+            })}
+          </div>
+        ))}
         <div ref={messagesEndRef} />
       </div>
 

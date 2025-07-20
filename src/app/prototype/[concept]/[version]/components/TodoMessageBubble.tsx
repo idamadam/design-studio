@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { CheckSquare, Square, ChevronDown, ChevronRight, ListTodo } from "lucide-react";
+import { useState, useEffect } from "react";
+import { CheckSquare, Square, ChevronDown, ChevronRight, ListTodo, CheckCircle } from "lucide-react";
 import { ParsedClaudeMessage, MessageParser } from "./MessageParser";
 
 interface TodoMessageBubbleProps {
@@ -18,11 +18,20 @@ interface Todo {
 
 export function TodoMessageBubble({ message, formatTime }: TodoMessageBubbleProps) {
   const [isExpanded, setIsExpanded] = useState(true);
+  const [showSuccessAnimation, setShowSuccessAnimation] = useState(false);
   
   const todos: Todo[] = message.toolUse?.input?.todos || [];
   const completedCount = todos.filter(t => t.status === 'completed').length;
   const inProgressCount = todos.filter(t => t.status === 'in_progress').length;
   const pendingCount = todos.filter(t => t.status === 'pending').length;
+  const totalCount = todos.length;
+  
+  // Show success animation for new todo updates
+  useEffect(() => {
+    setShowSuccessAnimation(true);
+    const timer = setTimeout(() => setShowSuccessAnimation(false), 2000);
+    return () => clearTimeout(timer);
+  }, [message.id]);
 
   const getPriorityColor = (priority: string) => {
     switch (priority) {
@@ -44,29 +53,61 @@ export function TodoMessageBubble({ message, formatTime }: TodoMessageBubbleProp
 
   return (
     <div className="flex items-start space-x-3">
-      <div className="flex-shrink-0 w-6 h-6 rounded-full flex items-center justify-center bg-indigo-100">
-        <ListTodo className="h-3 w-3 text-indigo-600" />
+      <div className={`flex-shrink-0 w-6 h-6 rounded-full flex items-center justify-center transition-all duration-500 ${
+        showSuccessAnimation 
+          ? 'bg-green-100 scale-110' 
+          : 'bg-indigo-100'
+      }`}>
+        {showSuccessAnimation ? (
+          <CheckCircle className="h-3 w-3 text-green-600" />
+        ) : (
+          <ListTodo className="h-3 w-3 text-indigo-600" />
+        )}
       </div>
       
       <div className="flex-1 min-w-0 max-w-[calc(100%-2rem)]">
-        <div className="bg-indigo-50 border border-indigo-200 rounded-lg">
+        <div className={`rounded-lg transition-all duration-500 ${
+          showSuccessAnimation
+            ? 'bg-green-50 border border-green-200'
+            : 'bg-indigo-50 border border-indigo-200'
+        }`}>
           {/* Header */}
-          <div className="p-3 border-b border-indigo-200">
+          <div className={`p-3 border-b transition-all duration-500 ${
+            showSuccessAnimation ? 'border-green-200' : 'border-indigo-200'
+          }`}>
             <button
               onClick={() => setIsExpanded(!isExpanded)}
-              className="flex items-center space-x-2 text-sm font-medium text-indigo-900 hover:text-indigo-700 w-full"
+              className={`flex items-center space-x-2 text-sm font-medium hover:opacity-70 w-full transition-colors duration-500 ${
+                showSuccessAnimation ? 'text-green-900' : 'text-indigo-900'
+              }`}
             >
               {isExpanded ? (
                 <ChevronDown className="w-4 h-4" />
               ) : (
                 <ChevronRight className="w-4 h-4" />
               )}
-              <ListTodo className="w-4 h-4" />
-              <span>Todo List Updated</span>
+              {showSuccessAnimation ? (
+                <CheckCircle className="w-4 h-4" />
+              ) : (
+                <ListTodo className="w-4 h-4" />
+              )}
+              <span>
+                {showSuccessAnimation 
+                  ? 'Todo List Successfully Updated!' 
+                  : 'Todo List Updated'
+                }
+              </span>
+              {showSuccessAnimation && totalCount > 0 && (
+                <span className="ml-auto text-xs font-normal opacity-75">
+                  {completedCount}/{totalCount} completed
+                </span>
+              )}
             </button>
             
             {/* Summary stats */}
-            <div className="flex items-center space-x-3 mt-2 text-xs text-indigo-700">
+            <div className={`flex items-center space-x-3 mt-2 text-xs transition-colors duration-500 ${
+              showSuccessAnimation ? 'text-green-700' : 'text-indigo-700'
+            }`}>
               <span className="flex items-center space-x-1">
                 <CheckSquare className="w-3 h-3" />
                 <span>{completedCount} completed</span>

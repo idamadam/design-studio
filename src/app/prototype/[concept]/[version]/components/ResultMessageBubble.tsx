@@ -3,6 +3,7 @@
 import { CheckCircle, XCircle } from "lucide-react";
 import { MetadataBadges } from "./MetadataBadges";
 import { ParsedClaudeMessage } from "./MessageParser";
+import { MarkdownRenderer } from "@/components/ui/MarkdownRenderer";
 
 interface ResultMessageBubbleProps {
   message: ParsedClaudeMessage;
@@ -30,12 +31,13 @@ export function ResultMessageBubble({ message, formatTime }: ResultMessageBubble
             ? 'bg-red-50 text-red-900 border border-red-200' 
             : 'bg-neutral-100 text-neutral-900'
         }`}>
-          {/* Message content with proper text wrapping */}
-          <div className="prose prose-sm max-w-none">
-            <p className="whitespace-pre-wrap break-words leading-relaxed m-0 overflow-wrap-anywhere">
-              {message.content}
-            </p>
-          </div>
+          {/* Message content with markdown rendering */}
+          <MarkdownRenderer 
+            variant="compact"
+            className={isError ? "prose-headings:text-red-800 prose-p:text-red-900" : undefined}
+          >
+            {message.content}
+          </MarkdownRenderer>
           
           {/* Metadata badges */}
           {message.metadata && (

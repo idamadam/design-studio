@@ -97,7 +97,43 @@ export interface ParsedClaudeMessage {
 }
 
 export class MessageParser {
+  // Filter out unwanted system messages
+  static shouldFilterMessage(content: string, _originalType: 'stdout' | 'stderr' | 'assistant' | 'user'): boolean {
+    // Filter generic todo success messages
+    if (content.includes('Todos have been modified successfully') && 
+        content.includes('Ensure that you continue to use the todo list')) {
+      return true;
+    }
+
+    // Filter other low-value system messages
+    const lowValuePatterns = [
+      /^System reminder:/i,
+      /^Note: .*was modified.*linter/i,
+      /^This change was intentional/i,
+    ];
+
+    // Filter low-value tool results (but preserve important edit confirmations)
+    const toolResultPatterns = [
+      /^added \d+ packages?, and audited/i,
+      /^found 0 vulnerabilities/i,
+      /^\d+ packages? are looking for funding/i,
+      /^run `npm fund` for details/i,
+    ];
+
+    // Check for very short, non-informative content
+    const isShortNonInformative = content.trim().length < 10 && 
+      !/error|fail|warn/i.test(content);
+
+    return lowValuePatterns.some(pattern => pattern.test(content.trim())) ||
+           toolResultPatterns.some(pattern => pattern.test(content.trim())) ||
+           isShortNonInformative;
+  }
+
   static parseClaudeOutput(content: string, originalType: 'stdout' | 'stderr' | 'assistant' | 'user'): ParsedClaudeMessage | null {
+    // Filter unwanted messages
+    if (this.shouldFilterMessage(content, originalType)) {
+      return null;
+    }
     // For assistant and user messages, pass them through as-is initially
     if (originalType === 'assistant' || originalType === 'user') {
       return {
@@ -178,11 +214,42 @@ export class MessageParser {
         
         // Handle other tool uses or text content
         const textContent = message.content.find(c => c.type === 'text');
+        
+        // Generate meaningful content for tool uses
+        let displayContent = textContent?.text;
+        if (!displayContent && toolUseContent) {
+          const toolName = toolUseContent.name;
+          const toolInput = toolUseContent.input;
+          
+          switch (toolName) {
+            case 'Edit':
+              displayContent = `Editing file: ${toolInput.file_path}\n\nChanging:\n\`\`\`\n${toolInput.old_string.slice(0, 200)}${toolInput.old_string.length > 200 ? '...' : ''}\n\`\`\`\n\nTo:\n\`\`\`\n${toolInput.new_string.slice(0, 200)}${toolInput.new_string.length > 200 ? '...' : ''}\n\`\`\``;
+              break;
+            case 'Write':
+              displayContent = `Creating file: ${toolInput.file_path}\n\nContent preview:\n\`\`\`\n${toolInput.content.slice(0, 300)}${toolInput.content.length > 300 ? '...' : ''}\n\`\`\``;
+              break;
+            case 'Read':
+              displayContent = `Reading file: ${toolInput.file_path}`;
+              break;
+            case 'Bash':
+              displayContent = `Running command: \`${toolInput.command}\`${toolInput.description ? `\n\n${toolInput.description}` : ''}`;
+              break;
+            case 'Glob':
+              displayContent = `Searching for files: \`${toolInput.pattern}\`${toolInput.path ? ` in ${toolInput.path}` : ''}`;
+              break;
+            case 'Grep':
+              displayContent = `Searching for pattern: \`${toolInput.pattern}\`${toolInput.glob ? ` in files matching ${toolInput.glob}` : ''}`;
+              break;
+            default:
+              displayContent = `Using ${toolName} tool`;
+          }
+        }
+        
         return {
           id: `${Date.now()}-assistant`,
           type: 'claude-assistant',
           originalType,
-          content: textContent?.text || 'Assistant message',
+          content: displayContent || 'Assistant message',
           toolUse: toolUseContent ? {
             name: toolUseContent.name,
             input: toolUseContent.input,
