@@ -111,10 +111,77 @@ export const prototypes: Prototype[] = [
           }
         ],
         createdAt: "2025-01-17"
+      },
+      {
+        version: "v2",
+        title: "Mobile-Friendly Layout",
+        description: "Improved mobile responsiveness with proper spacing and touch-friendly controls",
+        states: [
+          {
+            id: "empty",
+            name: "Empty Form",
+            description: "All fields empty, mobile-optimized layout",
+            props: { initialData: {} }
+          },
+          {
+            id: "partial",
+            name: "Partially Filled",
+            description: "Some fields completed, showing mobile improvements",
+            props: { 
+              initialData: { 
+                name: "Alex Chen", 
+                email: "alex@", 
+                company: "" 
+              } 
+            }
+          },
+          {
+            id: "valid",
+            name: "Ready to Submit",
+            description: "All required fields filled, mobile-friendly button layout",
+            props: { 
+              initialData: {
+                name: "Alex Chen",
+                email: "alex@example.com", 
+                company: "Design Studio",
+                role: "Product Designer"
+              }
+            }
+          },
+          {
+            id: "submitting",
+            name: "Submitting",
+            description: "Form submission with mobile-optimized loading state",
+            props: { 
+              initialData: {
+                name: "Alex Chen",
+                email: "alex@example.com",
+                company: "Design Studio", 
+                role: "Product Designer"
+              },
+              forceSubmitting: true
+            }
+          },
+          {
+            id: "success",
+            name: "Success State",
+            description: "Mobile-friendly success message layout",
+            props: { 
+              initialData: {
+                name: "Alex Chen",
+                email: "alex@example.com",
+                company: "Design Studio",
+                role: "Product Designer"
+              },
+              forceSuccess: true
+            }
+          }
+        ],
+        createdAt: "2025-07-20T14:00:00Z"
       }
     ],
     createdAt: "2025-01-17",
-    updatedAt: "2025-01-17"
+    updatedAt: "2025-07-20"
   },
   {
     id: "ai-human-support",
@@ -476,56 +543,35 @@ export const prototypes: Prototype[] = [
       },
       {
         version: "v3",
-        title: "Progressive Form Enhancement",
-        description: "Watch a drab form transform step-by-step as AI applies modern design principles with progressive visual improvements",
+        title: "Assistant Proposal Workflow",
+        description: "Experience AI-human collaboration where the assistant proposes specific design improvements, you approve the plan, and watch implementation step-by-step",
         states: [
           {
-            id: "drab-form",
-            name: "Drab Form",
-            description: "Initial boring gray form before enhancement",
-            props: { formState: "drab" }
+            id: "initial-state",
+            name: "Initial Interface",
+            description: "Starting state with basic form before AI analysis",
+            props: { workflowState: "initial" }
           },
           {
-            id: "step1-name",
-            name: "Step 1: Name Field",
-            description: "First enhancement - name field styling and focus",
-            props: { formState: "step1" }
+            id: "plan-proposal",
+            name: "Plan Proposal",
+            description: "AI proposes specific design improvements with detailed plan",
+            props: { workflowState: "awaiting-approval" }
           },
           {
-            id: "step2-email",
-            name: "Step 2: Email Field",
-            description: "Second enhancement - email field improvements",
-            props: { formState: "step2" }
+            id: "implementation",
+            name: "Implementation",
+            description: "AI implements approved plan step by step",
+            props: { workflowState: "implementing" }
           },
           {
-            id: "step3-inputs",
-            name: "Step 3: Phone & Password",
-            description: "Third enhancement - phone and password fields",
-            props: { formState: "step3" }
-          },
-          {
-            id: "step4-additional",
-            name: "Step 4: Additional Fields",
-            description: "Fourth enhancement - company, role, and terms",
-            props: { formState: "step4" }
-          },
-          {
-            id: "fully-enhanced",
-            name: "Fully Enhanced",
-            description: "Final state with gradient buttons and premium styling",
-            props: { formState: "enhanced" }
-          },
-          {
-            id: "enhancement-process",
-            name: "Watch Enhancement",
-            description: "Trigger the full step-by-step enhancement process",
-            props: {
-              formState: "drab",
-              autoEnhance: true
-            }
+            id: "completed",
+            name: "Implementation Complete",
+            description: "Final modern interface after all improvements applied",
+            props: { workflowState: "complete" }
           }
         ],
-        createdAt: "2025-07-19T14:00:00Z"
+        createdAt: "2025-07-20T14:00:00Z"
       }
     ],
     createdAt: "2025-01-19",
