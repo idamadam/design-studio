@@ -21,42 +21,75 @@ Design Studio is a modern prototyping environment built for product designers to
 
 ## Project Structure
 
+The project is organized into two main areas:
+
 ```
 design-studio/
-├── src/app/
-│   ├── page.tsx                    # Homepage with prototype gallery
-│   ├── prototype/[id]/page.tsx     # Dynamic prototype viewer
-│   └── components/
-│       ├── Toolbar.tsx             # Top navigation
-│       ├── PrototypeCard.tsx       # Gallery cards
-│       └── ui/                     # shadcn components
-├── lib/
-│   └── prototypes.ts               # Prototype registry
-├── prototypes/
-│   ├── starter-form/               # Example: Simple form prototype
-│   │   ├── index.tsx              # Main prototype component
-│   │   ├── metadata.ts            # Prototype metadata
-│   │   └── components/            # Prototype-specific components
-│   └── [future-experiments]/       # LLM-generated prototypes
-│       └── components/            # Each prototype has its own components
-└── public/thumbnails/              # Prototype preview images
+├── ui/                             # Frontend React/Next.js application
+│   ├── src/app/
+│   │   ├── page.tsx                # Homepage with prototype gallery
+│   │   ├── prototype/[concept]/[version]/page.tsx  # Dynamic prototype viewer
+│   │   └── api/                    # Frontend API routes
+│   ├── src/components/
+│   │   ├── Toolbar.tsx             # Top navigation
+│   │   ├── PrototypeCard.tsx       # Gallery cards
+│   │   └── ui/                     # shadcn components
+│   ├── src/lib/
+│   │   ├── prototypes.ts           # Prototype registry
+│   │   └── notes.ts                # Design notes utilities
+│   ├── prototypes/
+│   │   ├── [concept-name]/         # Prototype concepts
+│   │   │   ├── concept.md          # Concept description
+│   │   │   ├── v1.tsx              # Version iterations
+│   │   │   ├── v1.notes.md         # Design notes per version
+│   │   │   └── components/         # Prototype-specific components
+│   │   └── [future-experiments]/   # LLM-generated prototypes
+│   ├── public/thumbnails/          # Prototype preview images
+│   ├── package.json
+│   └── next.config.ts
+└── backend/                        # (Planned) Backend API server
+    ├── api/                        # RESTful API endpoints
+    ├── services/                   # Claude integration services
+    ├── jobs/                       # Job management system
+    ├── storage/                    # Prototype persistence
+    └── package.json
 ```
 
 ## Getting Started
 
-1. Run `npm install` to install dependencies
-2. Run `npm run dev` to start the development server
-3. Visit `http://localhost:3000` to see the prototype gallery
-4. Navigate to `/prototype/starter-form` to see the example prototype
+### Frontend (UI)
+
+1. Navigate to the `ui/` directory: `cd ui`
+2. Run `npm install` to install dependencies
+3. Run `npm run dev` to start the development server
+4. Visit `http://localhost:3000` to see the prototype gallery
+5. Navigate to `/prototype/starter-form/v1` to see the example prototype
+
+### Backend (Planned)
+
+The backend will handle Claude API integration, prototype persistence, and job management for long-running agentic requests. When implemented:
+
+1. Navigate to the `backend/` directory: `cd backend`
+2. Install dependencies and start the API server
+3. Configure Claude API credentials
+4. The UI will connect to the backend for AI-powered prototype generation
+
+#### Job Management
+
+Since Claude requests can be agentic and run for longer periods, the backend includes basic job tracking:
+
+- **Job States**: pending, running, completed, failed
+- **Simple Queue**: Basic job processing for Claude API requests
+- **Status Updates**: Check job progress via API endpoints
 
 ## Adding New Prototypes
 
-1. Create a new folder in `/prototypes/` with your prototype name
-2. Add your prototype React component as `index.tsx`
-3. Add metadata in `metadata.ts`
+1. Create a new folder in `ui/prototypes/` with your prototype name
+2. Add your prototype React component as `v1.tsx` (or appropriate version)
+3. Add concept description in `concept.md`
 4. Create a `components/` folder for prototype-specific components
-5. Register in `/lib/prototypes.ts` with ISO timestamps (e.g., "2025-07-19T14:00:00Z")
-6. Add thumbnail to `/public/thumbnails/`
+5. Register in `ui/src/lib/prototypes.ts` with ISO timestamps (e.g., "2025-07-19T14:00:00Z")
+6. Add thumbnail to `ui/public/thumbnails/`
 7. Create design notes file `[version].notes.md` following the simplified format
 
 ### Design Notes Format
@@ -96,7 +129,7 @@ Created: 2025-07-20
 
 For prototypes that need to be responsive to viewport controls:
 
-1. **Configure as responsive** in `/lib/prototypes.ts`:
+1. **Configure as responsive** in `ui/src/lib/prototypes.ts`:
    ```typescript
    viewport: {
      responsive: true,
@@ -161,9 +194,9 @@ The Design Studio includes a sophisticated viewport controls system for responsi
 
 ### Key Components
 
-1. **ViewportControls** (`/src/components/ViewportControls.tsx`): Interactive controls with emoji buttons
-2. **PrototypeFrame** (`/src/app/prototype/[concept]/[version]/components/PrototypeFrame.tsx`): Applies viewport dimensions
-3. **DynamicPrototype** (`/src/app/prototype/[concept]/[version]/components/DynamicPrototype.tsx`): Passes viewport prop to prototypes
+1. **ViewportControls** (`ui/src/components/ViewportControls.tsx`): Interactive controls with emoji buttons
+2. **PrototypeFrame** (`ui/src/app/prototype/[concept]/[version]/components/PrototypeFrame.tsx`): Applies viewport dimensions
+3. **DynamicPrototype** (`ui/src/app/prototype/[concept]/[version]/components/DynamicPrototype.tsx`): Passes viewport prop to prototypes
 
 ### Best Practices
 
