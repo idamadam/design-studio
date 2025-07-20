@@ -118,12 +118,12 @@ function ProgressiveForm({ formState }: ProgressiveFormProps) {
         <h2 className={`text-2xl font-bold mb-2 transition-all duration-700 ease-out ${
           formState === 'drab' ? 'text-gray-600' : 'text-slate-800'
         }`}>
-          Create Account
+          Sign Up for TechFlow
         </h2>
         <p className={`text-sm transition-all duration-700 ease-out ${
           formState === 'drab' ? 'text-gray-500' : 'text-slate-600'
         }`}>
-          Join thousands of satisfied users
+          Start your free 14-day trial today
         </p>
       </div>
 
@@ -208,21 +208,21 @@ function ProgressiveForm({ formState }: ProgressiveFormProps) {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="role" className={getLabelStyle(4)}>
+            <Label htmlFor="company-size" className={getLabelStyle(4)}>
               <div className="flex items-center gap-2">
                 <Calendar className={getIconStyle(4)} />
-                Role
+                Company Size
               </div>
             </Label>
             <Select>
               <SelectTrigger className={getFieldStyle(4)}>
-                <SelectValue placeholder="Select your role" />
+                <SelectValue placeholder="Select company size" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="designer">Designer</SelectItem>
-                <SelectItem value="developer">Developer</SelectItem>
-                <SelectItem value="manager">Manager</SelectItem>
-                <SelectItem value="other">Other</SelectItem>
+                <SelectItem value="startup">Startup (1-10 employees)</SelectItem>
+                <SelectItem value="small">Small Business (11-50 employees)</SelectItem>
+                <SelectItem value="medium">Medium Business (51-200 employees)</SelectItem>
+                <SelectItem value="enterprise">Enterprise (200+ employees)</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -246,7 +246,7 @@ function ProgressiveForm({ formState }: ProgressiveFormProps) {
         </div>
 
         <Button type="submit" className={getButtonStyle()}>
-          Create Account
+          Start Free Trial
         </Button>
       </form>
     </div>
@@ -259,7 +259,7 @@ function AIAttentionUIV3Content() {
     {
       id: '1',
       role: 'ai',
-      content: 'Hello! I\'m your design assistant. Ask me to improve this form and watch as I enhance it step by step!',
+      content: 'Hello! I\'m your design assistant. Ask me to improve this signup form and watch as I enhance it step by step!',
       timestamp: new Date()
     }
   ]);
@@ -296,7 +296,7 @@ function AIAttentionUIV3Content() {
     const finalMessage: ChatMessage = {
       id: 'ai-complete',
       role: 'ai', 
-      content: 'Perfect! I\'ve transformed the drab form into a modern, engaging interface with progressive enhancement. Notice how each field gained visual hierarchy, proper iconography, and contemporary styling!',
+      content: 'Perfect! I\'ve transformed the basic signup form into a modern, engaging interface for TechFlow. Notice how each field gained visual hierarchy, proper iconography, and contemporary styling!',
       timestamp: new Date()
     };
     
@@ -321,7 +321,7 @@ function AIAttentionUIV3Content() {
       const aiResponse: ChatMessage = {
         id: `ai-${Date.now()}`,
         role: 'ai',
-        content: 'Excellent! I\'ll enhance this form step by step, showing how progressive design improvements create a more engaging user experience.',
+        content: 'Excellent! I\'ll enhance this signup form step by step, showing how progressive design improvements create a more engaging user experience.',
         timestamp: new Date()
       };
 
@@ -335,7 +335,7 @@ function AIAttentionUIV3Content() {
         const aiResponse: ChatMessage = {
           id: `ai-${Date.now()}`,
           role: 'ai',
-          content: 'I\'m here to help! Try asking me to "improve" or "enhance" the form to see progressive design enhancement in action.',
+          content: 'I\'m here to help! Try asking me to "improve" or "enhance" the signup form to see progressive design enhancement in action.',
           timestamp: new Date()
         };
 
@@ -351,7 +351,7 @@ function AIAttentionUIV3Content() {
       {
         id: '1',
         role: 'ai', 
-        content: 'Hello! I\'m your design assistant. Ask me to improve this form and watch as I enhance it step by step!',
+        content: 'Hello! I\'m your design assistant. Ask me to improve this signup form and watch as I enhance it step by step!',
         timestamp: new Date()
       }
     ]);
@@ -372,13 +372,13 @@ function AIAttentionUIV3Content() {
           </div>
           
           <h1 className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-slate-900 via-blue-900 to-violet-900 bg-clip-text text-transparent mb-4 leading-tight tracking-tight">
-            From Drab to Fab
+            TechFlow Signup
             <br />
-            <span className="text-3xl md:text-4xl font-semibold">Step by Step</span>
+            <span className="text-3xl md:text-4xl font-semibold">Enhancement Demo</span>
           </h1>
           
           <p className="text-lg text-slate-600 leading-relaxed max-w-xl mx-auto font-light">
-            Watch a boring form transform into an engaging interface through 
+            Watch a basic signup form transform into an engaging interface through 
             progressive design enhancement and thoughtful visual hierarchy.
           </p>
         </div>
