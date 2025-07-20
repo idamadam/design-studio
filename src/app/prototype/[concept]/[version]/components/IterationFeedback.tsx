@@ -422,15 +422,15 @@ export default function IterationFeedback({
       {/* Input */}
       <div className="p-4 bg-white">
         <form onSubmit={handleSubmit} className="flex space-x-2">
-          <input
-            type="text"
+          <textarea
             value={currentMessage}
             onChange={(e) => setCurrentMessage(e.target.value)}
             placeholder={createIteration 
               ? "Describe changes for new iteration..." 
               : "Describe the changes you'd like to make..."
             }
-            className="flex-1 px-3 py-2 text-sm border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            rows={3}
+            className="flex-1 px-3 py-2 text-sm border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
             disabled={isSubmitting}
           />
           <Button
