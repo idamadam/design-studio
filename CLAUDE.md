@@ -57,6 +57,40 @@ design-studio/
 4. Create a `components/` folder for prototype-specific components
 5. Register in `/lib/prototypes.ts` with ISO timestamps (e.g., "2025-07-19T14:00:00Z")
 6. Add thumbnail to `/public/thumbnails/`
+7. Create design notes file `[version].notes.md` following the simplified format
+
+### Design Notes Format
+
+Design notes should be concise and actionable, limited to 3-4 bullet points maximum. Use this structure:
+
+```markdown
+# [version]: [Iteration Title] - Design Notes
+
+- Goal: [One sentence describing the main design goal or problem being solved]
+- Decision: [Key design or technical decision made and why]
+- Trade-off: [What was sacrificed or considered but not implemented]
+- Next: [Optional: One potential improvement for future iterations]
+
+Created: [current date]
+```
+
+**Examples:**
+```markdown
+# v2: Mobile Responsive Form - Design Notes
+
+- Goal: Improve form usability on mobile devices (375px viewport)
+- Decision: Used CSS Grid instead of Flexbox for better responsive control
+- Trade-off: Simplified visual hierarchy to fit mobile constraints
+- Next: Add touch-friendly input validation feedback
+
+Created: 2025-07-20
+```
+
+**Key Principles:**
+- Keep each bullet point to one clear, actionable sentence
+- Focus on the "why" behind decisions, not just the "what"
+- Document trade-offs to help future iterations
+- Notes appear in the right sidebar above chat for quick reference
 
 ### Viewport Controls Integration
 

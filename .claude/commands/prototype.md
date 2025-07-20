@@ -39,11 +39,25 @@ The user wants to create a new design concept with the following idea: $ARGUMENT
    - Current date stamps (use ISO format: "2025-07-19T14:00:00Z")
 
 5. **Create design documentation**:
-   - Write comprehensive design notes for v1 including design goals, key decisions, trade-offs, and learnings
-   - Document the overall concept vision and exploration areas
-   - Include ideas for future iterations
+   - Write concise design notes for v1 (3-4 bullet points max) including main goal, key decision, and potential trade-off
+   - Document the overall concept vision in concept.md
+   - Keep notes brief and focused on essential insights
 
 6. **Ask for specifics**: After creating the initial structure, ask what specific functionality, interactions, or features they want to add to make it more interactive and engaging.
+
+## Design Notes Template
+Use this simplified structure for v1 notes (keep to 3-4 bullet points maximum):
+
+```markdown
+# v1: [Concept Title] - Design Notes
+
+- Goal: [One sentence describing the main design goal or problem being solved]
+- Decision: [Key design or technical decision made and why]
+- Trade-off: [What was sacrificed or considered but not implemented]
+- Next: [Optional: One potential improvement for future iterations]
+
+Created: [current date]
+```
 
 ## Design Guidelines
 - Use Linear/Figma/Airbnb inspired minimal aesthetic
