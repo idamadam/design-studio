@@ -112,13 +112,38 @@ const mockMessages: CustomerMessage[] = [
   }
 ];
 
-export default function AIHumanSupportV4() {
+interface AIHumanSupportV4Props {
+  viewport?: 'mobile' | 'desktop' | 'large';
+  activeState?: string | null;
+  stateProps?: Record<string, any>;
+}
+
+export default function AIHumanSupportV4({ viewport, activeState, stateProps }: AIHumanSupportV4Props) {
   const [messages, setMessages] = useState<CustomerMessage[]>(mockMessages);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isAnimating, setIsAnimating] = useState(false);
   const [swipeDirection, setSwipeDirection] = useState<'left' | 'right' | null>(null);
   const [completedMessages, setCompletedMessages] = useState<CustomerMessage[]>([]);
   const [currentQueue, setCurrentQueue] = useState<'quick' | 'deep'>('quick');
+
+  // State override system
+  useEffect(() => {
+    if (stateProps?.currentQueue !== undefined) {
+      setCurrentQueue(stateProps.currentQueue);
+    }
+  }, [stateProps?.currentQueue]);
+
+  useEffect(() => {
+    if (stateProps?.isAnimating !== undefined) {
+      setIsAnimating(stateProps.isAnimating);
+    }
+  }, [stateProps?.isAnimating]);
+
+  useEffect(() => {
+    if (stateProps?.swipeDirection !== undefined) {
+      setSwipeDirection(stateProps.swipeDirection);
+    }
+  }, [stateProps?.swipeDirection]);
   const [showCompleted, setShowCompleted] = useState(false);
   
   const cardRef = useRef<HTMLDivElement>(null);

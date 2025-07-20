@@ -9,13 +9,17 @@ interface DynamicPrototypeProps {
   conceptId: string;
   version: string;
   viewport?: ViewportSize;
+  activeState?: string | null;
+  stateProps?: Record<string, any>;
 }
 
 interface PrototypeComponentProps {
   viewport?: ViewportSize;
+  activeState?: string | null;
+  stateProps?: Record<string, any>;
 }
 
-export default function DynamicPrototype({ conceptId, version, viewport }: DynamicPrototypeProps) {
+export default function DynamicPrototype({ conceptId, version, viewport, activeState, stateProps }: DynamicPrototypeProps) {
   const PrototypeComponent = dynamic(
     () => import(`../../../../../../prototypes/${conceptId}/${version}.tsx`)
       .then(mod => mod.default as ComponentType<PrototypeComponentProps>)
@@ -46,7 +50,11 @@ export default function DynamicPrototype({ conceptId, version, viewport }: Dynam
 
   return (
     <PrototypeErrorBoundary conceptId={conceptId} version={version}>
-      <PrototypeComponent viewport={viewport} />
+      <PrototypeComponent 
+        viewport={viewport} 
+        activeState={activeState}
+        stateProps={stateProps}
+      />
     </PrototypeErrorBoundary>
   );
 }

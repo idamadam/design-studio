@@ -135,9 +135,11 @@ const mockMessages: CustomerMessage[] = [
 
 interface AIHumanSupportV5Props {
   viewport?: 'mobile' | 'desktop' | 'large';
+  activeState?: string | null;
+  stateProps?: Record<string, any>;
 }
 
-export default function AIHumanSupportV5({ viewport = 'desktop' }: AIHumanSupportV5Props) {
+export default function AIHumanSupportV5({ viewport = 'desktop', activeState, stateProps }: AIHumanSupportV5Props) {
   const [messages, setMessages] = useState<CustomerMessage[]>(mockMessages);
   const [selectedMessage, setSelectedMessage] = useState<CustomerMessage | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -145,6 +147,34 @@ export default function AIHumanSupportV5({ viewport = 'desktop' }: AIHumanSuppor
   const [swipeDirection, setSwipeDirection] = useState<'left' | 'right' | null>(null);
   const [completedMessages, setCompletedMessages] = useState<CustomerMessage[]>([]);
   const [currentQueue, setCurrentQueue] = useState<'quick' | 'deep'>('quick');
+
+  // State override system
+  useEffect(() => {
+    if (stateProps?.currentQueue !== undefined) {
+      setCurrentQueue(stateProps.currentQueue);
+    }
+  }, [stateProps?.currentQueue]);
+
+  useEffect(() => {
+    if (stateProps?.showEditForm !== undefined) {
+      setShowEditForm(stateProps.showEditForm);
+    }
+  }, [stateProps?.showEditForm]);
+
+  useEffect(() => {
+    if (stateProps?.showHandleForm !== undefined) {
+      setShowHandleForm(stateProps.showHandleForm);
+    }
+  }, [stateProps?.showHandleForm]);
+
+  useEffect(() => {
+    if (stateProps?.selectedMessageId !== undefined) {
+      const message = mockMessages.find(m => m.id === stateProps.selectedMessageId);
+      if (message) {
+        setSelectedMessage(message);
+      }
+    }
+  }, [stateProps?.selectedMessageId]);
   const [showCompleted, setShowCompleted] = useState(false);
   const [showEditForm, setShowEditForm] = useState(false);
   const [showHandleForm, setShowHandleForm] = useState(false);

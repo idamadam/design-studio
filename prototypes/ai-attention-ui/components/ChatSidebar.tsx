@@ -4,20 +4,57 @@ import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Send, Bot } from 'lucide-react';
+import { Send, Bot, Settings, Code, FileEdit, Eye } from 'lucide-react';
 
-export type MessageRole = 'user' | 'ai' | 'plan' | 'tool';
+export type MessageRole = 'user' | 'ai' | 'plan' | 'tool' | 'working';
 
 export interface ChatMessage {
   id: string;
   role: MessageRole;
   content: string;
   timestamp: Date;
+  isComplete?: boolean;
+  toolName?: string;
 }
 
 interface ChatSidebarProps {
   messages: ChatMessage[];
   onSendMessage: (message: string) => void;
+}
+
+function WorkingIndicator({ toolName, isComplete }: { toolName?: string; isComplete?: boolean }) {
+  const getToolIcon = (tool?: string) => {
+    switch (tool) {
+      case 'edit': return FileEdit;
+      case 'analyze': return Eye;
+      case 'configure': return Settings;
+      default: return Code;
+    }
+  };
+
+  const Icon = getToolIcon(toolName);
+
+  return (
+    <div className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm ${
+      isComplete 
+        ? 'bg-green-50 text-green-700 border border-green-200' 
+        : 'bg-blue-50 text-blue-700 border border-blue-200'
+    }`}>
+      <Icon className={`w-4 h-4 ${!isComplete ? 'animate-pulse' : ''}`} />
+      <span className={`font-medium ${!isComplete ? 'animate-pulse' : ''}`}>
+        {isComplete ? '✓ ' : ''}
+        {toolName ? `${toolName}: ` : ''}
+        <span className="font-normal">applying changes...</span>
+      </span>
+      {!isComplete && (
+        <div className="flex gap-1">
+          <div className="w-1 h-1 bg-blue-500 rounded-full animate-bounce"></div>
+          <div className="w-1 h-1 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '0.1s' }}></div>
+          <div className="w-1 h-1 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function ChatSidebar({ messages, onSendMessage }: ChatSidebarProps) {
@@ -38,6 +75,7 @@ export function ChatSidebar({ messages, onSendMessage }: ChatSidebarProps) {
 
   const isUserMessage = (role: MessageRole) => role === 'user';
   const isSystemMessage = (role: MessageRole) => role === 'plan' || role === 'tool';
+  const isWorkingMessage = (role: MessageRole) => role === 'working';
 
   return (
     <div className="w-80 h-full flex flex-col bg-white">
@@ -54,7 +92,12 @@ export function ChatSidebar({ messages, onSendMessage }: ChatSidebarProps) {
         <div className="space-y-3">
           {messages.map((message) => (
             <div key={message.id} className="group">
-              {isSystemMessage(message.role) ? (
+              {isWorkingMessage(message.role) ? (
+                <WorkingIndicator 
+                  toolName={message.toolName} 
+                  isComplete={message.isComplete}
+                />
+              ) : isSystemMessage(message.role) ? (
                 <div className="text-xs text-gray-500 bg-gray-50 px-2 py-1 rounded text-center">
                   {message.role === 'plan' ? 'Planning...' : 'Using tool'}
                 </div>

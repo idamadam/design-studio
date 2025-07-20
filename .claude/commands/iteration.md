@@ -58,6 +58,8 @@ Expected formats:
      - Learnings and outcomes
      - Ideas for the next iteration
 
+7. **Analyze states automatically**: After creating the iteration, run `/analyze-states [concept-id] [version]` to automatically identify UI states and add them to the iteration metadata.
+
 ## Design Guidelines
 - Use Linear/Figma/Airbnb inspired minimal aesthetic
 - Neutral color palette with subtle shadows

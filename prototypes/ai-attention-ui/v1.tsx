@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { AIFocusProvider, useAIFocus } from './components/AIFocusProvider';
 import { LoginForm } from './components/LoginForm';
@@ -8,7 +8,13 @@ import { ChatSidebar, ChatMessage } from './components/ChatSidebar';
 import { useAIAnimation } from './components/useAIAnimation';
 import { RotateCcw } from 'lucide-react';
 
-function AIAttentionUIContent() {
+interface AIAttentionUIV1Props {
+  viewport?: 'mobile' | 'desktop' | 'large';
+  activeState?: string | null;
+  stateProps?: Record<string, any>;
+}
+
+function AIAttentionUIContent({ stateProps }: { stateProps?: any }) {
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: '1',
@@ -20,6 +26,23 @@ function AIAttentionUIContent() {
 
   const { resetFocus } = useAIFocus();
   const { triggerAnimation, isAnimating } = useAIAnimation();
+
+  // State override system
+  useEffect(() => {
+    if (stateProps?.showChat !== undefined) {
+      // Chat visibility controlled by state props
+    }
+  }, [stateProps?.showChat]);
+
+  // Auto-trigger animation based on state
+  useEffect(() => {
+    if (stateProps?.aiStatus === 'modifying' || stateProps?.message) {
+      // Trigger specific AI state through animation system
+      triggerAnimation((animMessage) => {
+        setMessages(prev => [...prev, animMessage]);
+      });
+    }
+  }, [stateProps?.aiStatus, stateProps?.message]);
 
   const handleSendMessage = (messageContent: string) => {
     // Add user message
@@ -117,10 +140,10 @@ function AIAttentionUIContent() {
   );
 }
 
-export default function AIAttentionUI() {
+export default function AIAttentionUI({ viewport, activeState, stateProps }: AIAttentionUIV1Props) {
   return (
     <AIFocusProvider>
-      <AIAttentionUIContent />
+      <AIAttentionUIContent stateProps={stateProps} />
     </AIFocusProvider>
   );
 }

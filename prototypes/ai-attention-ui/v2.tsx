@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { AIFocusProvider, useAIFocus } from './components/AIFocusProvider';
 import { ChatSidebar, ChatMessage } from './components/ChatSidebar';
@@ -8,7 +8,13 @@ import { useAIAnimation } from './components/useAIAnimation';
 import { RotateCcw, Sparkles } from 'lucide-react';
 import { ModernLoginForm } from './components/ModernLoginForm';
 
-function AIAttentionUIContent() {
+interface AIAttentionUIV2Props {
+  viewport?: 'mobile' | 'desktop' | 'large';
+  activeState?: string | null;
+  stateProps?: Record<string, any>;
+}
+
+function AIAttentionUIContent({ stateProps }: { stateProps?: any }) {
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: '1',
@@ -20,6 +26,26 @@ function AIAttentionUIContent() {
 
   const { resetFocus } = useAIFocus();
   const { triggerAnimation, isAnimating } = useAIAnimation();
+
+  // State override system
+  useEffect(() => {
+    if (stateProps?.aiStatus !== undefined) {
+      // AI status controlled by state props
+    }
+  }, [stateProps?.aiStatus]);
+
+  // Auto-trigger workflow based on state
+  useEffect(() => {
+    if (stateProps?.showFullWorkflow === true) {
+      // Automatically trigger the full modernization workflow
+      const timer = setTimeout(() => {
+        triggerAnimation((animMessage) => {
+          setMessages(prev => [...prev, animMessage]);
+        });
+      }, 1000);
+      return () => clearTimeout(timer);
+    }
+  }, [stateProps?.showFullWorkflow]);
 
   const handleSendMessage = (messageContent: string) => {
     // Add user message
@@ -136,10 +162,10 @@ function AIAttentionUIContent() {
   );
 }
 
-export default function AIAttentionUIV2() {
+export default function AIAttentionUIV2({ viewport, activeState, stateProps }: AIAttentionUIV2Props) {
   return (
     <AIFocusProvider>
-      <AIAttentionUIContent />
+      <AIAttentionUIContent stateProps={stateProps} />
     </AIFocusProvider>
   );
 }

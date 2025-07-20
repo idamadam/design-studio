@@ -43,7 +43,9 @@ The user wants to create a new design concept with the following idea: $ARGUMENT
    - Document the overall concept vision in concept.md
    - Keep notes brief and focused on essential insights
 
-6. **Ask for specifics**: After creating the initial structure, ask what specific functionality, interactions, or features they want to add to make it more interactive and engaging.
+6. **Analyze states automatically**: After creating the prototype, run `/analyze-states [concept-id] v1` to automatically identify UI states and add them to the iteration metadata.
+
+7. **Ask for specifics**: After creating the initial structure and analyzing states, ask what specific functionality, interactions, or features they want to add to make it more interactive and engaging.
 
 ## Design Notes Template
 Use this simplified structure for v1 notes (keep to 3-4 bullet points maximum):

@@ -8,8 +8,11 @@ import DynamicPrototype from "./components/DynamicPrototype";
 import PrototypeFrame from "./components/PrototypeFrame";
 import { Prototype, Iteration } from "@/lib/prototypes";
 import { useViewportPersistence } from "@/hooks/useViewportPersistence";
+import { useStatesManager } from "@/hooks/useStatesManager";
 import IterationHeader from "./components/IterationHeader";
 import IterationFeedback from "./components/IterationFeedback";
+import LeftSidebar from "./components/LeftSidebar";
+import StatesView from "./components/StatesView";
 
 interface IterationPageClientProps {
   prototype: Prototype;
@@ -32,6 +35,9 @@ export default function IterationPageClient({
 }: IterationPageClientProps) {
   const { viewport, setViewport, isInitialized } = useViewportPersistence();
   const [isFullscreen, setIsFullscreen] = useState(false);
+  
+  // States management
+  const statesManager = useStatesManager(conceptId, version, iteration.states);
 
   const handleFullscreenToggle = () => {
     setIsFullscreen(!isFullscreen);
@@ -41,8 +47,8 @@ export default function IterationPageClient({
     setIsFullscreen(false);
   };
 
-  // Show loading state until viewport is initialized from localStorage
-  if (!isInitialized) {
+  // Show loading state until viewport and states are initialized from localStorage
+  if (!isInitialized || !statesManager.isInitialized) {
     return (
       <div className="min-h-screen bg-neutral-50">
         <Toolbar 
@@ -68,11 +74,24 @@ export default function IterationPageClient({
         onFullscreenToggle={handleFullscreenToggle}
         isFullscreen={isFullscreen}
       />
+      {/* Left Sidebar - States */}
+      <LeftSidebar 
+        isOpen={statesManager.isLeftSidebarOpen}
+        onToggle={statesManager.toggleLeftSidebar}
+        isFullscreen={isFullscreen}
+      >
+        <StatesView 
+          states={iteration.states}
+          activeState={statesManager.activeState}
+          onStateChange={statesManager.setActiveState}
+        />
+      </LeftSidebar>
+
       {/* Fixed Header - Independent of prototype layout */}
       <div className={`bg-white border-b border-neutral-200 px-6 py-4 ${isFullscreen ? 'hidden' : ''}`} style={{ 
         position: 'fixed', 
         top: '3.5rem', 
-        left: '6rem', 
+        left: statesManager.isLeftSidebarOpen && !isFullscreen ? '16rem' : '0rem', 
         right: isFullscreen ? '0' : '20rem',
         zIndex: 10
       }}>
@@ -86,7 +105,11 @@ export default function IterationPageClient({
       </div>
 
       {/* Prototype Content */}
-      <div className={`pl-6 ${isFullscreen ? 'pr-0 pt-6' : 'pr-24 pt-20'}`}>
+      <div className={`${
+        isFullscreen 
+          ? 'pr-0 pt-6 pl-6' 
+          : `pr-24 pt-20 ${statesManager.isLeftSidebarOpen ? 'pl-72' : 'pl-6'}`
+      }`}>
         <div className="min-h-[60vh]">
           <Suspense fallback={
             <div className="flex items-center justify-center min-h-[400px]">
@@ -101,7 +124,13 @@ export default function IterationPageClient({
               onFullscreenChange={setIsFullscreen}
               onExitFullscreen={handleExitFullscreen}
             >
-              <DynamicPrototype conceptId={conceptId} version={version} viewport={viewport} />
+              <DynamicPrototype 
+                conceptId={conceptId} 
+                version={version} 
+                viewport={viewport}
+                activeState={statesManager.activeState}
+                stateProps={statesManager.getActiveStateProps()}
+              />
             </PrototypeFrame>
           </Suspense>
         </div>
