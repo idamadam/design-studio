@@ -36,21 +36,21 @@ describe('SimpleJobManager Integration', () => {
   });
 
   describe('createAndStartJob', () => {
-    it('should create and track a job', () => {
+    it('should create and track a job', async () => {
       const command = 'echo "test"';
       
-      const jobId = jobManager.createAndStartJob(command);
+      const jobId = await jobManager.createAndStartJob(command);
       
       expect(typeof jobId).toBe('string');
       expect(jobId.length).toBeGreaterThan(0);
       expect(jobManager.activeJobs.has(jobId)).toBe(true);
     });
 
-    it('should work with websocket parameter', () => {
+    it('should work with websocket parameter', async () => {
       const command = 'echo "test"';
       const mockWebSocket = { readyState: 1, send: jest.fn() } as any;
       
-      const jobId = jobManager.createAndStartJob(command, mockWebSocket);
+      const jobId = await jobManager.createAndStartJob(command, mockWebSocket);
       
       expect(typeof jobId).toBe('string');
       expect(jobManager.activeJobs.has(jobId)).toBe(true);
@@ -58,9 +58,9 @@ describe('SimpleJobManager Integration', () => {
   });
 
   describe('getJob', () => {
-    it('should return job data from database', () => {
+    it('should return job data from database', async () => {
       const command = 'echo "test"';
-      const jobId = jobManager.createAndStartJob(command);
+      const jobId = await jobManager.createAndStartJob(command);
       
       const result = jobManager.getJob(jobId);
       
@@ -76,9 +76,9 @@ describe('SimpleJobManager Integration', () => {
   });
 
   describe('getJobs', () => {
-    it('should return list of jobs with defaults', () => {
+    it('should return list of jobs with defaults', async () => {
       const command = 'echo "test"';
-      jobManager.createAndStartJob(command);
+      await jobManager.createAndStartJob(command);
       
       const result = jobManager.getJobs();
       
@@ -86,10 +86,10 @@ describe('SimpleJobManager Integration', () => {
       expect(result.length).toBeGreaterThan(0);
     });
 
-    it('should respect limit and offset parameters', () => {
+    it('should respect limit and offset parameters', async () => {
       // Create multiple jobs
       for (let i = 0; i < 3; i++) {
-        jobManager.createAndStartJob(`echo "test${i}"`);
+        await jobManager.createAndStartJob(`echo "test${i}"`);
       }
       
       const limitedResult = jobManager.getJobs(2, 0);
@@ -101,27 +101,27 @@ describe('SimpleJobManager Integration', () => {
   });
 
   describe('stopJob', () => {
-    it('should stop and remove active job', () => {
+    it('should stop and remove active job', async () => {
       const command = 'sleep 10'; // Long-running command
-      const jobId = jobManager.createAndStartJob(command);
+      const jobId = await jobManager.createAndStartJob(command);
       
       expect(jobManager.activeJobs.has(jobId)).toBe(true);
       
-      jobManager.stopJob(jobId);
+      await jobManager.stopJob(jobId);
       
       expect(jobManager.activeJobs.has(jobId)).toBe(false);
     });
 
-    it('should handle stopping non-existent job gracefully', () => {
-      expect(() => jobManager.stopJob('non-existent')).not.toThrow();
+    it('should handle stopping non-existent job gracefully', async () => {
+      await expect(async () => await jobManager.stopJob('non-existent')).not.toThrow();
     });
   });
 
   describe('cleanup', () => {
-    it('should stop all active jobs and clear the map', () => {
+    it('should stop all active jobs and clear the map', async () => {
       // Create multiple jobs
-      const job1Id = jobManager.createAndStartJob('sleep 10');
-      const job2Id = jobManager.createAndStartJob('sleep 10');
+      const job1Id = await jobManager.createAndStartJob('sleep 10');
+      const job2Id = await jobManager.createAndStartJob('sleep 10');
       
       expect(jobManager.activeJobs.size).toBe(2);
       

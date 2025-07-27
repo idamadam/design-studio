@@ -73,7 +73,7 @@ app.post('/api/jobs', async (req: Request<{}, any, CreateJobRequest>, res: Respo
         return res.status(400).json({ error: `Unsupported job type: ${type}` });
     }
     
-    const jobId = jobManager.createAndStartJob(jobCommand, null, type, prototypeId, version, params);
+    const jobId = await jobManager.createAndStartJob(jobCommand, null, type, prototypeId, version, params);
     const job = jobManager.getJob(jobId);
     
     if (!job) {
@@ -177,7 +177,7 @@ app.post('/api/jobs/stream', async (req: Request<{}, any, CreateJobRequest>, res
     }
 
     // Return job ID immediately, WebSocket will handle streaming
-    const jobId = jobManager.createAndStartJob(jobCommand, null, type, prototypeId, version, params);
+    const jobId = await jobManager.createAndStartJob(jobCommand, null, type, prototypeId, version, params);
     return res.status(201).json({ jobId });
   } catch (err) {
     console.error('Error creating streaming job:', err);
@@ -186,9 +186,9 @@ app.post('/api/jobs/stream', async (req: Request<{}, any, CreateJobRequest>, res
 });
 
 // Stop a job
-app.post('/api/jobs/:id/stop', (req: Request, res: Response) => {
+app.post('/api/jobs/:id/stop', async (req: Request, res: Response) => {
   try {
-    jobManager.stopJob(req.params.id);
+    await jobManager.stopJob(req.params.id);
     res.json({ message: 'Job stopped' });
   } catch (err) {
     console.error('Error stopping job:', err);
@@ -323,7 +323,7 @@ wss.on('connection', (ws: WebSocket) => {
     timestamp: Date.now()
   });
 
-  ws.on('message', (message: Buffer) => {
+  ws.on('message', async (message: Buffer) => {
     try {
       const data: WebSocketMessage = JSON.parse(message.toString());
       
@@ -379,12 +379,17 @@ wss.on('connection', (ws: WebSocket) => {
             }
             
             console.log(`Starting job with WebSocket streaming: ${jobCommand}`);
-            const jobId = jobManager.createAndStartJob(jobCommand, ws, jobType, prototypeId, version, params);
-            
-            // Auto-subscribe client to the job they started
-            wsManager.subscribeToJob(clientId, jobId);
-            
-            wsManager.sendToClient(clientId, { type: 'job-started', jobId, timestamp: Date.now() });
+            try {
+              const jobId = await jobManager.createAndStartJob(jobCommand, ws, jobType, prototypeId, version, params);
+              
+              // Auto-subscribe client to the job they started
+              wsManager.subscribeToJob(clientId, jobId);
+              
+              wsManager.sendToClient(clientId, { type: 'job-started', jobId, timestamp: Date.now() });
+            } catch (error) {
+              console.error('Error starting job:', error);
+              ws.send(JSON.stringify({ type: 'error', data: { error: 'Failed to start job' } }));
+            }
           } else {
             ws.send(JSON.stringify({ type: 'error', data: { error: 'start-job requires type and params fields' } }));
           }
@@ -449,9 +454,9 @@ server.listen(PORT, () => {
 });
 
 // Graceful shutdown
-process.on('SIGINT', () => {
+process.on('SIGINT', async () => {
   console.log('Shutting down gracefully...');
-  jobManager.cleanup();
+  await jobManager.cleanup();
   wsManager.cleanup();
   server.close(() => {
     console.log('Server closed');
@@ -459,9 +464,9 @@ process.on('SIGINT', () => {
   });
 });
 
-process.on('SIGTERM', () => {
+process.on('SIGTERM', async () => {
   console.log('Received SIGTERM, shutting down...');
-  jobManager.cleanup();
+  await jobManager.cleanup();
   wsManager.cleanup();
   server.close(() => {
     console.log('Server closed');

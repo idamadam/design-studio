@@ -27,22 +27,28 @@ export default class SimpleJobManager {
     });
   }
 
-  createAndStartJob(command: string, websocket: WebSocket | null = null, jobType: string = 'general', prototypeId?: string, version?: string, parameters?: any): string {
+  async createAndStartJob(command: string, websocket: WebSocket | null = null, jobType: string = 'general', prototypeId?: string, version?: string, parameters?: any): Promise<string> {
     const job = new Job(command, this.db, websocket, jobType, prototypeId, version, parameters, this.wsManager);
-    const jobId = job.start();
     
-    // Log job creation with metadata
-    console.log(`[JobManager] Created job ${jobId}:`, {
-      command: command.length > 100 ? command.substring(0, 100) + '...' : command,
-      jobType,
-      prototypeId,
-      version,
-      hasWebSocket: websocket !== null,
-      hasParameters: parameters !== undefined
-    });
-    
-    this.activeJobs.set(jobId, job);
-    return jobId;
+    try {
+      const jobId = await job.start();
+      
+      // Log job creation with metadata
+      console.log(`[JobManager] Created job ${jobId}:`, {
+        command: command.length > 100 ? command.substring(0, 100) + '...' : command,
+        jobType,
+        prototypeId,
+        version,
+        hasWebSocket: websocket !== null,
+        hasParameters: parameters !== undefined
+      });
+      
+      this.activeJobs.set(jobId, job);
+      return jobId;
+    } catch (error) {
+      console.error(`[JobManager] Failed to start job:`, error);
+      throw error;
+    }
   }
 
   getJob(jobId: string): DatabaseJob | undefined {
@@ -53,10 +59,10 @@ export default class SimpleJobManager {
     return this.db.getJobs(limit, offset);
   }
 
-  stopJob(jobId: string): void {
+  async stopJob(jobId: string): Promise<void> {
     const job = this.activeJobs.get(jobId);
     if (job) {
-      job.stop();
+      await job.stop();
       this.activeJobs.delete(jobId);
     }
   }
@@ -80,10 +86,12 @@ export default class SimpleJobManager {
     return this.db.getJobsByPrototype(prototypeId);
   }
 
-  cleanup(): void {
+  async cleanup(): Promise<void> {
+    const stopPromises = [];
     for (const [, job] of this.activeJobs) {
-      job.stop();
+      stopPromises.push(job.stop());
     }
+    await Promise.all(stopPromises);
     this.activeJobs.clear();
     this.db.close();
   }

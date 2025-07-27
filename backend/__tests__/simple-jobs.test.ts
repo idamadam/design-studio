@@ -115,10 +115,10 @@ describe('SimpleJobManager', () => {
   });
 
   describe('createAndStartJob', () => {
-    it('should create and start a basic job', () => {
+    it('should create and start a basic job', async () => {
       const command = 'test command';
       
-      const jobId = jobManager.createAndStartJob(command);
+      const jobId = await jobManager.createAndStartJob(command);
       
       expect(MockJob).toHaveBeenCalledWith(
         command,
@@ -134,10 +134,10 @@ describe('SimpleJobManager', () => {
       expect(jobId).toBe('mock-job-1'); // First job created
     });
 
-    it('should create job with WebSocket', () => {
+    it('should create job with WebSocket', async () => {
       const command = '/prototype "test app"';
       
-      const jobId = jobManager.createAndStartJob(command, mockWebSocket as unknown as WebSocket);
+      const jobId = await jobManager.createAndStartJob(command, mockWebSocket as unknown as WebSocket);
       
       expect(MockJob).toHaveBeenCalledWith(
         command,
@@ -152,14 +152,14 @@ describe('SimpleJobManager', () => {
       expect(jobManager.activeJobs.has(jobId)).toBe(true);
     });
 
-    it('should create job with metadata', () => {
+    it('should create job with metadata', async () => {
       const command = '/prototype "test app"';
       const jobType = 'prototype-create';
       const prototypeId = 'test-proto';
       const version = 'v1';
       const parameters = { idea: 'test app' };
       
-      const jobId = jobManager.createAndStartJob(command, null, jobType, prototypeId, version, parameters);
+      const jobId = await jobManager.createAndStartJob(command, null, jobType, prototypeId, version, parameters);
       
       expect(MockJob).toHaveBeenCalledWith(
         command,
@@ -174,10 +174,10 @@ describe('SimpleJobManager', () => {
       expect(jobManager.activeJobs.has(jobId)).toBe(true);
     });
 
-    it('should handle multiple concurrent jobs', () => {
-      const job1Id = jobManager.createAndStartJob('command 1');
-      const job2Id = jobManager.createAndStartJob('command 2');
-      const job3Id = jobManager.createAndStartJob('command 3');
+    it('should handle multiple concurrent jobs', async () => {
+      const job1Id = await jobManager.createAndStartJob('command 1');
+      const job2Id = await jobManager.createAndStartJob('command 2');
+      const job3Id = await jobManager.createAndStartJob('command 3');
       
       expect(jobManager.activeJobs.size).toBe(3);
       expect(jobManager.activeJobs.has(job1Id)).toBe(true);
@@ -248,7 +248,7 @@ describe('SimpleJobManager', () => {
   });
 
   describe('stopJob', () => {
-    it('should stop active job', () => {
+    it('should stop active job', async () => {
       const mockJobId = 'job-to-stop';
       const mockJob = {
         stop: jest.fn()
@@ -257,23 +257,23 @@ describe('SimpleJobManager', () => {
       // Add job to active jobs
       jobManager.activeJobs.set(mockJobId, mockJob as any);
       
-      jobManager.stopJob(mockJobId);
+      await jobManager.stopJob(mockJobId);
       
       expect(mockJob.stop).toHaveBeenCalled();
       expect(jobManager.activeJobs.has(mockJobId)).toBe(false);
     });
 
-    it('should handle stopping non-existent job', () => {
-      expect(() => {
-        jobManager.stopJob('non-existent-job');
+    it('should handle stopping non-existent job', async () => {
+      await expect(async () => {
+        await jobManager.stopJob('non-existent-job');
       }).not.toThrow();
     });
 
-    it('should handle stopping inactive job', () => {
+    it('should handle stopping inactive job', async () => {
       const inactiveJobId = 'inactive-job';
       
-      expect(() => {
-        jobManager.stopJob(inactiveJobId);
+      await expect(async () => {
+        await jobManager.stopJob(inactiveJobId);
       }).not.toThrow();
       
       expect(jobManager.activeJobs.has(inactiveJobId)).toBe(false);
@@ -437,26 +437,26 @@ describe('SimpleJobManager', () => {
   });
 
   describe('job lifecycle integration', () => {
-    it('should handle complete job lifecycle', () => {
+    it('should handle complete job lifecycle', async () => {
       // Create job
-      const jobId = jobManager.createAndStartJob('/prototype "lifecycle test"', null, 'prototype-create', 'test-proto', 'v1', { idea: 'test' });
+      const jobId = await jobManager.createAndStartJob('/prototype "lifecycle test"', null, 'prototype-create', 'test-proto', 'v1', { idea: 'test' });
       
       // Verify job is active
       expect(jobManager.isJobActive(jobId)).toBe(true);
       expect(jobManager.activeJobs.has(jobId)).toBe(true);
       
       // Stop job
-      jobManager.stopJob(jobId);
+      await jobManager.stopJob(jobId);
       
       // Verify job is no longer active
       expect(jobManager.isJobActive(jobId)).toBe(false);
       expect(jobManager.activeJobs.has(jobId)).toBe(false);
     });
 
-    it('should handle multiple job types concurrently', () => {
-      const generalJobId = jobManager.createAndStartJob('general command', null, 'general');
-      const prototypeJobId = jobManager.createAndStartJob('/prototype "test app"', null, 'prototype-create', 'proto1', 'v1');
-      const iterateJobId = jobManager.createAndStartJob('/iterate "improve UX"', null, 'prototype-iterate', 'proto1', 'v2');
+    it('should handle multiple job types concurrently', async () => {
+      const generalJobId = await jobManager.createAndStartJob('general command', null, 'general');
+      const prototypeJobId = await jobManager.createAndStartJob('/prototype "test app"', null, 'prototype-create', 'proto1', 'v1');
+      const iterateJobId = await jobManager.createAndStartJob('/iterate "improve UX"', null, 'prototype-iterate', 'proto1', 'v2');
       
       expect(jobManager.activeJobs.size).toBe(3);
       expect(jobManager.isJobActive(generalJobId)).toBe(true);
@@ -464,7 +464,7 @@ describe('SimpleJobManager', () => {
       expect(jobManager.isJobActive(iterateJobId)).toBe(true);
       
       // Stop prototype job only
-      jobManager.stopJob(prototypeJobId);
+      await jobManager.stopJob(prototypeJobId);
       
       expect(jobManager.activeJobs.size).toBe(2);
       expect(jobManager.isJobActive(generalJobId)).toBe(true);
@@ -474,17 +474,17 @@ describe('SimpleJobManager', () => {
   });
 
   describe('error handling', () => {
-    it('should handle Job constructor throwing error', () => {
+    it('should handle Job constructor throwing error', async () => {
       MockJob.mockImplementationOnce(() => {
         throw new Error('Job creation failed');
       });
       
-      expect(() => {
-        jobManager.createAndStartJob('failing command');
-      }).toThrow('Job creation failed');
+      await expect(async () => {
+        await jobManager.createAndStartJob('failing command');
+      }).rejects.toThrow('Job creation failed');
     });
 
-    it('should handle Job start method throwing error', () => {
+    it('should handle Job start method throwing error', async () => {
       // Override the mock to throw on start
       MockJob.mockImplementationOnce(() => {
         return {
@@ -495,12 +495,12 @@ describe('SimpleJobManager', () => {
         } as any;
       });
       
-      expect(() => {
-        jobManager.createAndStartJob('command with start failure');
-      }).toThrow('Job start failed');
+      await expect(async () => {
+        await jobManager.createAndStartJob('command with start failure');
+      }).rejects.toThrow('Job start failed');
     });
 
-    it('should handle Job stop method throwing error', () => {
+    it('should handle Job stop method throwing error', async () => {
       const jobId = 'error-stop-job';
       const mockJob = {
         stop: jest.fn().mockImplementation(() => {
@@ -510,9 +510,9 @@ describe('SimpleJobManager', () => {
       
       jobManager.activeJobs.set(jobId, mockJob as any);
       
-      expect(() => {
-        jobManager.stopJob(jobId);
-      }).toThrow('Stop failed');
+      await expect(async () => {
+        await jobManager.stopJob(jobId);
+      }).rejects.toThrow('Stop failed');
       
       // Clean up this specific test case to avoid affecting afterEach
       jobManager.activeJobs.clear();
@@ -520,10 +520,10 @@ describe('SimpleJobManager', () => {
   });
 
   describe('WebSocket integration', () => {
-    it('should create job with WebSocket and WebSocket manager', () => {
+    it('should create job with WebSocket and WebSocket manager', async () => {
       const command = '/prototype "websocket test"';
       
-      const jobId = jobManager.createAndStartJob(command, mockWebSocket as unknown as WebSocket);
+      const jobId = await jobManager.createAndStartJob(command, mockWebSocket as unknown as WebSocket);
       
       expect(MockJob).toHaveBeenCalledWith(
         command,
@@ -538,12 +538,12 @@ describe('SimpleJobManager', () => {
       expect(jobId).toMatch(/^mock-job-\d+$/);
     });
 
-    it('should work without WebSocket manager', () => {
+    it('should work without WebSocket manager', async () => {
       const managerWithoutWs = new SimpleJobManager();
       const command = '/prototype "no websocket test"';
       
-      expect(() => {
-        managerWithoutWs.createAndStartJob(command);
+      await expect(async () => {
+        await managerWithoutWs.createAndStartJob(command);
       }).not.toThrow();
       
       managerWithoutWs.cleanup();

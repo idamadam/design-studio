@@ -1,6 +1,6 @@
 import request from 'supertest';
 import express, { Express, Request, Response } from 'express';
-import { Job } from '../types';
+import { DatabaseJob } from '../types';
 
 // Mock dependencies before importing server
 jest.mock('../simple-jobs');
@@ -24,10 +24,10 @@ const app: Express = express();
 app.use(express.json());
 
 const mockJobManager: MockJobManager = {
-  createAndStartJob: jest.fn(),
+  createAndStartJob: jest.fn().mockResolvedValue('test-job-id'),
   getJob: jest.fn(),
   getJobs: jest.fn(),
-  stopJob: jest.fn(),
+  stopJob: jest.fn().mockResolvedValue(undefined),
   cleanup: jest.fn(),
   getActiveJobs: jest.fn().mockReturnValue([]),
   isJobActive: jest.fn().mockReturnValue(false)
@@ -50,8 +50,8 @@ app.post('/api/jobs', async (req: Request, res: Response): Promise<void> => {
     }
 
     // Mock job creation with typed format
-    const jobId: string = mockJobManager.createAndStartJob(`mocked-command-${type}`);
-    const job: Job = mockJobManager.getJob(jobId);
+    const jobId: string = await mockJobManager.createAndStartJob(`mocked-command-${type}`);
+    const job: DatabaseJob = mockJobManager.getJob(jobId);
     res.status(201).json(job);
   } catch (err) {
     res.status(500).json({ error: 'Failed to create job' });
@@ -73,7 +73,7 @@ app.get('/api/jobs', (req: Request, res: Response) => {
     const limit = parseInt(req.query.limit as string) || 50;
     const offset = parseInt(req.query.offset as string) || 0;
     
-    const jobs: Job[] = mockJobManager.getJobs(limit, offset);
+    const jobs: DatabaseJob[] = mockJobManager.getJobs(limit, offset);
     res.json(jobs);
   } catch (err) {
     res.status(500).json({ error: 'Failed to list jobs' });
@@ -82,7 +82,7 @@ app.get('/api/jobs', (req: Request, res: Response) => {
 
 app.get('/api/jobs/:id', (req: Request, res: Response): void => {
   try {
-    const job: Job | null = mockJobManager.getJob(req.params.id);
+    const job: DatabaseJob | null = mockJobManager.getJob(req.params.id);
     
     if (!job) {
       res.status(404).json({ error: 'Job not found' });
@@ -104,7 +104,7 @@ app.post('/api/jobs/stream', async (req: Request, res: Response): Promise<void> 
       return;
     }
 
-    const jobId: string = mockJobManager.createAndStartJob(`mocked-command-${type}`);
+    const jobId: string = await mockJobManager.createAndStartJob(`mocked-command-${type}`);
     res.status(201).json({ jobId });
   } catch (err) {
     res.status(500).json({ error: 'Failed to create job' });
@@ -131,9 +131,9 @@ app.post('/api/jobs/:id/resume', (req: Request, res: Response) => {
   }
 });
 
-app.post('/api/jobs/:id/stop', (req: Request, res: Response) => {
+app.post('/api/jobs/:id/stop', async (req: Request, res: Response) => {
   try {
-    mockJobManager.stopJob(req.params.id);
+    await mockJobManager.stopJob(req.params.id);
     res.json({ message: 'Job stopped' });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
@@ -231,7 +231,7 @@ app.post('/api/prototypes/create-job', async (req: Request, res: Response) => {
     }
 
     const command = `/prototype "${idea.trim()}"`;
-    const jobId = mockJobManager.createAndStartJob(
+    const jobId = await mockJobManager.createAndStartJob(
       command, 
       null, 
       'prototype-create', 
@@ -265,7 +265,7 @@ app.post('/api/prototypes/:id/iterations/create-job', async (req: Request, res: 
       ? `/iteration "${prototypeId}/${version} ${feedback}"`
       : `"${prototypeId}/${version} ${feedback}"`;
     
-    const jobId = mockJobManager.createAndStartJob(
+    const jobId = await mockJobManager.createAndStartJob(
       command, 
       null, 
       'prototype-iterate', 
@@ -299,7 +299,7 @@ app.post('/api/prototypes/:id/feedback-job', async (req: Request, res: Response)
       ? `/iteration "${prototypeId}/${version} ${feedback}"`
       : `"${prototypeId}/${version} ${feedback}"`;
     
-    const jobId = mockJobManager.createAndStartJob(
+    const jobId = await mockJobManager.createAndStartJob(
       command, 
       null, 
       'prototype-feedback', 
@@ -334,8 +334,8 @@ describe('Server API', () => {
 
   describe('POST /api/jobs', () => {
     it('should create and start job successfully', async () => {
-      const mockJob: Partial<Job> = { id: 'test-job-id', status: 'running' };
-      mockJobManager.createAndStartJob.mockReturnValue('test-job-id');
+      const mockJob: Partial<DatabaseJob> = { id: 'test-job-id', status: 'running' };
+      mockJobManager.createAndStartJob.mockResolvedValue('test-job-id');
       mockJobManager.getJob.mockReturnValue(mockJob);
 
       const response = await request(app)
@@ -359,9 +359,7 @@ describe('Server API', () => {
     });
 
     it('should handle job creation errors', async () => {
-      mockJobManager.createAndStartJob.mockImplementation(() => {
-        throw new Error('Job creation failed');
-      });
+      mockJobManager.createAndStartJob.mockRejectedValue(new Error('Job creation failed'));
 
       const response = await request(app)
         .post('/api/jobs')
@@ -374,7 +372,7 @@ describe('Server API', () => {
 
   describe('GET /api/jobs/:id', () => {
     it('should return job by id', async () => {
-      const mockJob: Partial<Job> = { id: 'test-job-id', status: 'completed' };
+      const mockJob: Partial<DatabaseJob> = { id: 'test-job-id', status: 'completed' };
       mockJobManager.getJob.mockReturnValue(mockJob);
 
       const response = await request(app)
@@ -398,7 +396,7 @@ describe('Server API', () => {
 
   describe('GET /api/jobs', () => {
     it('should list jobs with default pagination', async () => {
-      const mockJobs: Partial<Job>[] = [{ id: 'job1' }, { id: 'job2' }];
+      const mockJobs: Partial<DatabaseJob>[] = [{ id: 'job1' }, { id: 'job2' }];
       mockJobManager.getJobs.mockReturnValue(mockJobs);
 
       const response = await request(app)
@@ -410,7 +408,7 @@ describe('Server API', () => {
     });
 
     it('should handle custom pagination', async () => {
-      const mockJobs: Partial<Job>[] = [{ id: 'job1' }];
+      const mockJobs: Partial<DatabaseJob>[] = [{ id: 'job1' }];
       mockJobManager.getJobs.mockReturnValue(mockJobs);
 
       const response = await request(app)
@@ -424,7 +422,7 @@ describe('Server API', () => {
 
   describe('POST /api/jobs/stream', () => {
     it('should create streaming job', async () => {
-      mockJobManager.createAndStartJob.mockReturnValue('stream-job-id');
+      mockJobManager.createAndStartJob.mockResolvedValue('stream-job-id');
 
       const response = await request(app)
         .post('/api/jobs/stream')
@@ -456,9 +454,7 @@ describe('Server API', () => {
     });
 
     it('should handle stop errors', async () => {
-      mockJobManager.stopJob.mockImplementation(() => {
-        throw new Error('Stop failed');
-      });
+      mockJobManager.stopJob.mockRejectedValue(new Error('Stop failed'));
 
       const response = await request(app)
         .post('/api/jobs/test-job-id/stop')
@@ -810,7 +806,7 @@ describe('Server API', () => {
 
     describe('POST /api/prototypes/create-job', () => {
       it('should create prototype job', async () => {
-        mockJobManager.createAndStartJob.mockReturnValue('job-123');
+        mockJobManager.createAndStartJob.mockResolvedValue('job-123');
 
         const response = await request(app)
           .post('/api/prototypes/create-job')
@@ -856,7 +852,7 @@ describe('Server API', () => {
       });
 
       it('should create iteration job', async () => {
-        mockJobManager.createAndStartJob.mockReturnValue('job-456');
+        mockJobManager.createAndStartJob.mockResolvedValue('job-456');
 
         const response = await request(app)
           .post('/api/prototypes/proto1/iterations/create-job')
@@ -907,7 +903,7 @@ describe('Server API', () => {
       });
 
       it('should create feedback job', async () => {
-        mockJobManager.createAndStartJob.mockReturnValue('job-789');
+        mockJobManager.createAndStartJob.mockResolvedValue('job-789');
 
         const response = await request(app)
           .post('/api/prototypes/proto1/feedback-job')

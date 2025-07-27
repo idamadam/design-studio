@@ -3,8 +3,8 @@ import { randomUUID } from 'crypto';
 import { WebSocket } from 'ws';
 import JobDatabase from './database';
 import WebSocketManager from './websocket-manager';
+import WorkspaceManager from './workspace-manager';
 import { ClaudeAction, WebSocketMessage } from './types';
-import path from 'path';
 
 export default class Job {
   public readonly id: string;
@@ -16,8 +16,10 @@ export default class Job {
   private db: JobDatabase;
   private websocket: WebSocket | null;
   private wsManager?: WebSocketManager;
+  private workspaceManager: WorkspaceManager;
   private process: ChildProcess | null = null;
   private actions: ClaudeAction[] = [];
+  private workspaceDir?: string;
 
   constructor(command: string, db: JobDatabase, websocket: WebSocket | null = null, jobType: string = 'general', prototypeId?: string, version?: string, parameters?: any, wsManager?: WebSocketManager) {
     this.id = randomUUID();
@@ -29,23 +31,40 @@ export default class Job {
     this.db = db;
     this.websocket = websocket;
     this.wsManager = wsManager;
+    this.workspaceManager = new WorkspaceManager();
   }
 
-  start(): string {
+  async start(): Promise<string> {
     // Save to database as running
     this.db.createJob(this.id, this.command, this.jobType, this.prototypeId, this.version, this.parameters);
     this.db.updateJobStatus(this.id, 'running');
 
-    // Run claude with stream-json output
-    this.process = spawn('claude', ['-p', this.command, '--verbose', '--output-format', 'stream-json'], {
-      cwd: path.resolve(__dirname, '../ui/prototypes'),
-      stdio: ["inherit", "pipe", "pipe"],
-      env: {
-        ...process.env,
-        NODE_OPTIONS: undefined, // Remove debugger options
-        VSCODE_INSPECTOR_OPTIONS: undefined // Remove VS Code inspector options
-      }
-    });
+    try {
+      // Create and initialize workspace
+      this.workspaceDir = await this.workspaceManager.createWorkspace(this.id);
+      await this.workspaceManager.initializeWorkspace(this.workspaceDir);
+      
+      console.log(`[Job ${this.id}] Using workspace: ${this.workspaceDir}`);
+      
+      // Get working directory (workspace if isolation enabled, otherwise templates)
+      const workingDirectory = this.workspaceManager.getWorkingDirectory(this.id);
+      
+      // Run claude with stream-json output
+      this.process = spawn('claude', ['-p', this.command, '--verbose', '--output-format', 'stream-json', "--permission-mode", "acceptEdits"], {
+        cwd: workingDirectory,
+        stdio: ["inherit", "pipe", "pipe"],
+        env: {
+          ...process.env,
+          NODE_OPTIONS: undefined, // Remove debugger options
+          VSCODE_INSPECTOR_OPTIONS: undefined // Remove VS Code inspector options
+        }
+      });
+    } catch (error) {
+      console.error(`[Job ${this.id}] Failed to initialize workspace:`, error);
+      this.db.updateJobStatus(this.id, 'failed');
+      this.db.updateJobError(this.id, `Workspace initialization failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      throw error;
+    }
 
     if (this.process.pid) {
       this.db.updateJobPid(this.id, this.process.pid);
@@ -94,41 +113,61 @@ export default class Job {
       this.sendWebSocketMessage('error', chunk);
     });
 
-    this.process.on('close', (code: number | null) => {
+    this.process.on('close', async (code: number | null) => {
       console.log(`[Job ${this.id}] Process closed with code:`, code);
       
       if (!this.db.isOpen()) {
         return; // Database is closed, skip database updates
       }
       
-      if (code === 0) {
-        console.log(`[Job ${this.id}] Completed successfully with ${this.actions.length} actions`);
-        this.db.updateJobOutput(this.id, JSON.stringify(this.actions));
-        this.db.updateJobStatus(this.id, 'completed');
+      try {
+        // Sync changes back if job completed successfully
+        if (code === 0 && this.workspaceDir) {
+          await this.workspaceManager.syncChangesBack(this.workspaceDir);
+        }
         
-        this.sendWebSocketMessage('complete', {
-          status: 'completed',
-          actions: this.actions
-        });
-      } else {
-        console.error(`[Job ${this.id}] Failed with exit code:`, code);
-        this.db.updateJobStatus(this.id, 'failed');
-        this.db.updateJobError(this.id, `Process exited with code ${code}`);
+        // Cleanup workspace
+        await this.workspaceManager.cleanupWorkspace(this.id);
         
-        this.sendWebSocketMessage('complete', {
-          status: 'failed'
-        });
+        if (code === 0) {
+          console.log(`[Job ${this.id}] Completed successfully with ${this.actions.length} actions`);
+          this.db.updateJobOutput(this.id, JSON.stringify(this.actions));
+          this.db.updateJobStatus(this.id, 'completed');
+          
+          this.sendWebSocketMessage('complete', {
+            status: 'completed',
+            actions: this.actions
+          });
+        } else {
+          console.error(`[Job ${this.id}] Failed with exit code:`, code);
+          this.db.updateJobStatus(this.id, 'failed');
+          this.db.updateJobError(this.id, `Process exited with code ${code}`);
+          
+          this.sendWebSocketMessage('complete', {
+            status: 'failed'
+          });
+        }
+      } catch (error) {
+        console.error(`[Job ${this.id}] Error during cleanup:`, error);
+        // Don't fail the job due to cleanup errors
       }
     });
 
     return this.id;
   }
 
-  stop(): void {
+  async stop(): Promise<void> {
     if (this.process) {
       this.process.kill('SIGTERM');
       if (this.db.isOpen()) {
         this.db.updateJobStatus(this.id, 'cancelled');
+      }
+      
+      // Cleanup workspace when job is stopped
+      try {
+        await this.workspaceManager.cleanupWorkspace(this.id);
+      } catch (error) {
+        console.error(`[Job ${this.id}] Error during stop cleanup:`, error);
       }
     }
   }

@@ -18,10 +18,12 @@
   "description": "",
   "dependencies": {
     "@anthropic-ai/claude-code": "^1.0.61",
+    "@types/fs-extra": "^11.0.4",
     "better-sqlite3": "^12.2.0",
     "cors": "^2.8.5",
     "dotenv": "^17.2.0",
     "express": "^5.1.0",
+    "fs-extra": "^11.3.0",
     "ws": "^8.18.3",
     "zod": "^4.0.10"
   },
