@@ -21,19 +21,26 @@ You are working in a Design Studio workspace to create interactive UI prototypes
 
 ## Prototype Development Workflow
 
+**Auto-Checkpointing System**: The system automatically creates checkpoints before each job execution. Always work in `current.tsx` - your changes will be preserved in checkpoint history automatically.
+
 ### 1. Create Prototype Structure
 
 Create a new folder with your prototype name:
 
 ```
 [prototype-name]/
-├── current.tsx              # Main React component (latest version)
+├── current.tsx              # Main React component (always work here)
+├── checkpoints/             # Automatic checkpoint history (don't modify)
+│   ├── 2025-01-27-14-30-00.tsx
+│   └── v1-baseline.tsx
 ├── concept.md              # Prototype description
 ├── components/             # Prototype-specific components
 │   ├── CustomButton.tsx
 │   └── Layout.tsx
 └── metadata.ts             # Configuration and metadata
 ```
+
+**Important**: Always work in `current.tsx`. The system automatically creates checkpoints in the `checkpoints/` directory before each job execution.
 
 ### 2. Component Development
 
@@ -71,8 +78,8 @@ const metadata: PrototypeMetadata = {
   iterations: [
     {
       version: "current",
-      title: "Current Implementation",
-      description: "Latest iteration with all improvements",
+      title: "Current Implementation", 
+      description: "Latest iteration with automatic checkpoint history",
       createdAt: new Date().toISOString()
     }
   ]
@@ -467,6 +474,22 @@ Created: 2025-01-27
 - **Reusable patterns**: Extract common functionality into shared components
 - **Clean structure**: Logical organization of files and imports
 
+## Checkpoint Management
+
+The auto-checkpointing system preserves your work automatically:
+
+- **Before Each Job**: System creates timestamped checkpoint before execution
+- **Checkpoint History**: All previous versions preserved in `checkpoints/` directory  
+- **Restoration**: Use frontend interface to preview and restore any checkpoint
+- **No Manual Versioning**: Work directly in `current.tsx` - history is automatic
+
+### Checkpoint Workflow
+1. Make changes in `current.tsx`
+2. Submit job through frontend
+3. System automatically creates checkpoint before execution
+4. Job executes with your changes
+5. Results update `current.tsx`, checkpoint preserved in history
+
 ---
 
-**Remember**: Focus on creating functional, polished prototypes that demonstrate real user interactions and showcase professional UI/UX design patterns.
+**Remember**: Focus on creating functional, polished prototypes that demonstrate real user interactions and showcase professional UI/UX design patterns. The auto-checkpointing system preserves your complete development history automatically.

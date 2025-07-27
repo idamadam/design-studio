@@ -7,7 +7,7 @@ Design Studio is a modern prototyping environment built for product designers to
 ## Core Features
 
 - **Prototype Gallery**: Clean homepage showcasing all prototype experiments in a grid layout
-- **Dynamic Routing**: Each prototype lives at `/prototype/[id]` for easy navigation and sharing
+- **Dynamic Routing**: Each prototype lives at `/prototype/[concept]` for easy navigation and sharing
 - **LLM-Ready Structure**: Organized folder structure optimized for AI-assisted code generation
 - **Modern Design System**: Inspired by Linear, Figma, and Airbnb's minimal aesthetic
 - **Top Toolbar Navigation**: Clean SaaS-style navigation for prototype switching
@@ -28,7 +28,7 @@ design-studio/
 ├── ui/                             # Frontend React/Next.js application
 │   ├── src/app/
 │   │   ├── page.tsx                # Homepage with prototype gallery
-│   │   ├── prototype/[concept]/[version]/page.tsx  # Dynamic prototype viewer
+│   │   ├── prototype/[concept]/page.tsx         # Dynamic prototype viewer
 │   │   └── api/                    # Frontend API routes
 │   ├── src/components/
 │   │   ├── Toolbar.tsx             # Top navigation
@@ -40,8 +40,10 @@ design-studio/
 │   ├── prototypes/
 │   │   ├── [concept-name]/         # Prototype concepts
 │   │   │   ├── concept.md          # Concept description
-│   │   │   ├── v1.tsx              # Version iterations
-│   │   │   ├── v1.notes.md         # Design notes per version
+│   │   │   ├── current.tsx         # Latest working version
+│   │   │   ├── checkpoints/        # Automatic checkpoint history
+│   │   │   │   ├── 2025-01-27-14-30-00.tsx
+│   │   │   │   └── v1-baseline.tsx
 │   │   │   └── components/         # Prototype-specific components
 │   │   └── [future-experiments]/   # LLM-generated prototypes
 │   ├── public/thumbnails/          # Prototype preview images
@@ -63,36 +65,40 @@ design-studio/
 2. Run `npm install` to install dependencies
 3. Run `npm run dev` to start the development server
 4. Visit `http://localhost:3000` to see the prototype gallery
-5. Navigate to `/prototype/starter-form/v1` to see the example prototype
+5. Navigate to `/prototype/starter-form` to see the example prototype
 
-### Backend (Planned)
+### Backend (Production Ready)
 
-The backend will handle Claude API integration, prototype persistence, and job management for long-running agentic requests. When implemented:
+The backend handles Claude API integration, prototype persistence, and job management with automatic checkpointing:
 
 1. Navigate to the `backend/` directory: `cd backend`
-2. Install dependencies and start the API server
-3. Configure Claude API credentials
-4. The UI will connect to the backend for AI-powered prototype generation
+2. Install dependencies: `npm install`
+3. Configure environment variables (see `.env.example`)
+4. Start the API server: `npm run dev`
+5. The UI connects to the backend for AI-powered prototype generation
 
-#### Job Management
+#### Job Management & Auto-Checkpointing
 
-Since Claude requests can be agentic and run for longer periods, the backend includes basic job tracking:
+The backend features a complete job system with automatic checkpoint creation:
 
 - **Job States**: pending, running, completed, failed
-- **Simple Queue**: Basic job processing for Claude API requests
-- **Status Updates**: Check job progress via API endpoints
+- **Workspace Isolation**: Each job runs in isolated environment 
+- **Auto-Checkpointing**: Automatic backup creation before each job
+- **Real-time Updates**: WebSocket status updates to frontend
+- **Checkpoint Management**: Full history preservation and restoration
 
 ## 🎨 Prototype Creation
 
 For prototype creation and development instructions, see the **workspace-specific instructions** at `/backend/workspaces/CLAUDE.md`. This file contains comprehensive guidance for:
 
+- **Current.tsx Workflow**: Work on `current.tsx` with automatic checkpoint creation
 - Prototype development workflow and file structure
 - Design system usage with shadcn/ui components
 - Viewport controls and responsive design patterns
 - Component architecture and best practices
-- Design notes format and quality standards
+- Checkpoint management and restoration workflows
 
-**Note**: When working in job workspaces, Claude processes automatically receive the workspace-specific instructions optimized for prototype creation.
+**Note**: When working in job workspaces, Claude processes automatically receive the workspace-specific instructions optimized for the current.tsx + checkpointing workflow.
 
 ## Design Principles
 
