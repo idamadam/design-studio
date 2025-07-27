@@ -4,6 +4,7 @@ import { WebSocket } from 'ws';
 import JobDatabase from './database';
 import WebSocketManager from './websocket-manager';
 import { ClaudeAction, WebSocketMessage } from './types';
+import path from 'path';
 
 export default class Job {
   public readonly id: string;
@@ -37,6 +38,7 @@ export default class Job {
 
     // Run claude with stream-json output
     this.process = spawn('claude', ['-p', this.command, '--verbose', '--output-format', 'stream-json'], {
+      cwd: path.resolve(__dirname, '../ui/prototypes'),
       stdio: ["inherit", "pipe", "pipe"],
       env: {
         ...process.env,
