@@ -30,11 +30,10 @@ export default async function PrototypePage({ params }: PrototypePageProps) {
     <IterationPageClient 
       prototype={prototype} 
       iteration={currentPrototype} 
-      currentIndex={0} 
-      allIterations={[currentPrototype]} 
       designNotes={designNotes} 
       conceptId={conceptId} 
-      version="current" 
+      checkpointId="current"
+      isCurrentCheckpoint={true}
     />
   );
 }

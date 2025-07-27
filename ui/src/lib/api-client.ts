@@ -18,6 +18,9 @@ import {
   JobCompleteMessage
 } from './types';
 
+// Import Checkpoint type from frontend types
+import type { Checkpoint } from './types';
+
 // Configuration
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 const WS_BASE_URL = process.env.NEXT_PUBLIC_WS_URL || 'ws://localhost:3001';
@@ -373,6 +376,27 @@ export class DesignStudioAPIClient {
 
   async deleteIteration(prototypeId: string, version: string): Promise<void> {
     await this.http.delete(`/api/prototypes/${prototypeId}/iterations/${version}`);
+  }
+
+  // Checkpoint operations
+  async getCheckpoints(prototypeId: string): Promise<Checkpoint[]> {
+    const response = await this.http.get<{ checkpoints: Checkpoint[] }>(`/api/prototypes/${prototypeId}/checkpoints`);
+    return response.checkpoints.map(checkpoint => ({
+      ...checkpoint,
+      createdAt: new Date(checkpoint.createdAt as any)
+    }));
+  }
+
+  async getCheckpointContent(prototypeId: string, checkpointFilename: string): Promise<string> {
+    return this.http.get<string>(`/api/prototypes/${prototypeId}/checkpoints/${checkpointFilename}/content`);
+  }
+
+  async getCurrentContent(prototypeId: string): Promise<string> {
+    return this.http.get<string>(`/api/prototypes/${prototypeId}/current/content`);
+  }
+
+  async restoreCheckpoint(prototypeId: string, checkpointFilename: string): Promise<void> {
+    await this.http.post(`/api/prototypes/${prototypeId}/checkpoints/${checkpointFilename}/restore`);
   }
 
   // Job operations

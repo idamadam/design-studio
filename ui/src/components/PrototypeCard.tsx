@@ -2,17 +2,39 @@
 
 import Link from "next/link";
 import Image from "next/image";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
-import { ExternalLink, Calendar, GitBranch } from "lucide-react";
+import { ExternalLink, Calendar, GitBranch, Clock } from "lucide-react";
 import { Prototype } from "@/lib/types";
+import { getCheckpointCount } from "@/lib/prototypes";
 
 interface PrototypeCardProps {
   prototype: Prototype;
 }
 
 export default function PrototypeCard({ prototype }: PrototypeCardProps) {
+  const [checkpointCount, setCheckpointCount] = useState<number>(0);
+  const [isLoadingCheckpoints, setIsLoadingCheckpoints] = useState(true);
+
+  useEffect(() => {
+    const loadCheckpointCount = async () => {
+      try {
+        setIsLoadingCheckpoints(true);
+        const count = await getCheckpointCount(prototype.id);
+        setCheckpointCount(count);
+      } catch (error) {
+        console.error(`Failed to load checkpoint count for ${prototype.id}:`, error);
+        // Don't show error in UI, just default to 0
+      } finally {
+        setIsLoadingCheckpoints(false);
+      }
+    };
+
+    loadCheckpointCount();
+  }, [prototype.id]);
+
   return (
     <Card className="group hover:shadow-lg transition-all duration-200 border-neutral-200/60 hover:border-neutral-300">
       <CardHeader className="pb-3">
@@ -55,7 +77,11 @@ export default function PrototypeCard({ prototype }: PrototypeCardProps) {
             </div>
             <div className="flex items-center text-xs text-neutral-600">
               <GitBranch className="mr-1 h-3 w-3" />
-              {prototype.iterations?.length || 0} iteration{(prototype.iterations?.length || 0) !== 1 ? 's' : ''}
+              {prototype.iterations?.length || 0} version{(prototype.iterations?.length || 0) !== 1 ? 's' : ''}
+            </div>
+            <div className="flex items-center text-xs text-neutral-600">
+              <Clock className="mr-1 h-3 w-3" />
+              {isLoadingCheckpoints ? '...' : `${checkpointCount} backup${checkpointCount !== 1 ? 's' : ''}`}
             </div>
           </div>
           

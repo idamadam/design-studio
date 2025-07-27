@@ -220,6 +220,42 @@ export async function modifyPrototype(
   }
 }
 
+// Checkpoint functions - new addition for checkpoint system
+export async function getCheckpoints(prototypeId: string): Promise<any[]> {
+  try {
+    const checkpoints = await apiClient.getCheckpoints(prototypeId);
+    return checkpoints;
+  } catch (error) {
+    console.error(`Failed to fetch checkpoints for ${prototypeId}:`, handleAPIError(error));
+    return [];
+  }
+}
+
+export async function getCheckpointCount(prototypeId: string): Promise<number> {
+  try {
+    const checkpoints = await getCheckpoints(prototypeId);
+    return checkpoints.length;
+  } catch (error) {
+    console.error(`Failed to get checkpoint count for ${prototypeId}:`, handleAPIError(error));
+    return 0;
+  }
+}
+
+export async function restoreCheckpoint(prototypeId: string, checkpointFilename: string): Promise<boolean> {
+  try {
+    await apiClient.restoreCheckpoint(prototypeId, checkpointFilename);
+    
+    // Invalidate cache to ensure fresh data on next fetch
+    prototypeCache.delete(prototypeId);
+    invalidateCache();
+    
+    return true;
+  } catch (error) {
+    console.error(`Failed to restore checkpoint ${checkpointFilename} for ${prototypeId}:`, handleAPIError(error));
+    return false;
+  }
+}
+
 // Synchronous versions for backward compatibility (will be deprecated)
 // These functions return cached data if available, undefined otherwise
 export function getPrototypeSync(id: string): Prototype | undefined {

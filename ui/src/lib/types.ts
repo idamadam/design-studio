@@ -34,6 +34,13 @@ export interface Iteration {
   createdAt: string; // ISO string for frontend
 }
 
+export interface Checkpoint {
+  filename: string;
+  createdAt: Date | string;
+  jobId?: string;
+  size: number;
+}
+
 export interface Prototype {
   id: string;
   title: string;

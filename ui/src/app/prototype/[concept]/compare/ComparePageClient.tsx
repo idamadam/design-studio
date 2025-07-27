@@ -29,15 +29,15 @@ export default function ComparePageClient({
   const { viewport, setViewport, isInitialized } = useViewportPersistence();
   const [isFullscreen, setIsFullscreen] = useState(false);
 
-  const v1 = searchParams.get('v1');
-  const v2 = searchParams.get('v2');
+  const c1 = searchParams.get('c1') || searchParams.get('v1'); // Support both for compatibility
+  const c2 = searchParams.get('c2') || searchParams.get('v2'); // Support both for compatibility
 
-  // Default to comparing the two most recent iterations
-  const version1 = v1 || allIterations[1]?.version || allIterations[0]?.version;
-  const version2 = v2 || allIterations[0]?.version;
+  // Default to comparing the two most recent checkpoints
+  const checkpoint1 = c1 || allIterations[1]?.version || allIterations[0]?.version;
+  const checkpoint2 = c2 || allIterations[0]?.version;
   
-  const iteration1 = allIterations.find(i => i.version === version1);
-  const iteration2 = allIterations.find(i => i.version === version2);
+  const iteration1 = allIterations.find(i => i.version === checkpoint1);
+  const iteration2 = allIterations.find(i => i.version === checkpoint2);
 
   const handleFullscreenToggle = () => {
     setIsFullscreen(!isFullscreen);
@@ -47,9 +47,9 @@ export default function ComparePageClient({
     setIsFullscreen(false);
   };
 
-  const updateVersion = (param: 'v1' | 'v2', version: string) => {
+  const updateCheckpoint = (param: 'c1' | 'c2', checkpoint: string) => {
     const newSearchParams = new URLSearchParams(searchParams.toString());
-    newSearchParams.set(param, version);
+    newSearchParams.set(param, checkpoint);
     router.push(`/prototype/${conceptId}/compare?${newSearchParams.toString()}`);
   };
 
@@ -97,21 +97,21 @@ export default function ComparePageClient({
           <div className="text-center py-12">
             <GitBranch className="h-12 w-12 text-neutral-400 mx-auto mb-4" />
             <h2 className="text-2xl font-bold text-neutral-900 mb-4">
-              Need More Iterations
+              Need More Checkpoints
             </h2>
             <p className="text-neutral-600 mb-6">
-              You need at least 2 iterations to compare. This concept currently has {allIterations.length} iteration{allIterations.length !== 1 ? 's' : ''}.
+              You need at least 2 checkpoints to compare. This concept currently has {allIterations.length} checkpoint{allIterations.length !== 1 ? 's' : ''}.
             </p>
             <div className="space-y-3">
               <Button asChild>
                 <Link href={`/prototype/${conceptId}`}>
                   <ArrowLeft className="h-4 w-4 mr-2" />
-                  Back to Latest
+                  Back to Current
                 </Link>
               </Button>
               <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-4 max-w-md mx-auto">
                 <p className="text-sm text-neutral-600">
-                  💡 Create new iteration: <code className="bg-neutral-100 px-2 py-1 rounded text-xs font-mono">/iteration {conceptId} &quot;your idea&quot;</code>
+                  💡 Provide feedback to create a new checkpoint: Use the chat interface to request changes
                 </p>
               </div>
             </div>
@@ -132,7 +132,7 @@ export default function ComparePageClient({
         <div className="flex items-center justify-center min-h-[400px]">
           <div className="text-center">
             <h2 className="text-xl font-bold text-neutral-900 mb-2">Invalid Comparison</h2>
-            <p className="text-neutral-600">One or both selected versions could not be found.</p>
+            <p className="text-neutral-600">One or both selected checkpoints could not be found.</p>
           </div>
         </div>
       </PrototypeLayout>
@@ -175,7 +175,7 @@ export default function ComparePageClient({
             <Button variant="outline" size="sm" asChild>
               <Link href={`/prototype/${conceptId}/iterations`}>
                 <Eye className="h-4 w-4 mr-2" />
-                All Iterations
+                All Checkpoints
               </Link>
             </Button>
             <Button variant="outline" size="sm" asChild>
@@ -190,13 +190,13 @@ export default function ComparePageClient({
 
       {/* Compare Content */}
       <div className={`pl-24 ${isFullscreen ? 'pr-0 pt-6' : 'pr-24 pt-20'}`}>
-        {/* Version Selectors */}
+        {/* Checkpoint Selectors */}
         <div className="flex items-center justify-center space-x-4 mb-6">
           <div className="flex items-center space-x-2">
             <span className="text-sm text-neutral-600">Compare:</span>
-            <Select value={version1} onValueChange={(value) => updateVersion('v1', value)}>
+            <Select value={checkpoint1} onValueChange={(value) => updateCheckpoint('c1', value)}>
               <SelectTrigger className="w-40">
-                <SelectValue placeholder="Version 1" />
+                <SelectValue placeholder="Checkpoint 1" />
               </SelectTrigger>
               <SelectContent>
                 {allIterations.map((iteration) => (
@@ -212,9 +212,9 @@ export default function ComparePageClient({
           </div>
           <span className="text-neutral-400 font-medium">vs</span>
           <div className="flex items-center space-x-2">
-            <Select value={version2} onValueChange={(value) => updateVersion('v2', value)}>
+            <Select value={checkpoint2} onValueChange={(value) => updateCheckpoint('c2', value)}>
               <SelectTrigger className="w-40">
-                <SelectValue placeholder="Version 2" />
+                <SelectValue placeholder="Checkpoint 2" />
               </SelectTrigger>
               <SelectContent>
                 {allIterations.map((iteration) => (
@@ -232,13 +232,13 @@ export default function ComparePageClient({
 
         {/* Side-by-side Comparison */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Version 1 */}
+          {/* Checkpoint 1 */}
           <div className="space-y-4">
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="flex items-center space-x-2 text-lg">
                   <GitBranch className="h-4 w-4" />
-                  <span>{iteration1.version}: {iteration1.title}</span>
+                  <span>Checkpoint {iteration1.version}: {iteration1.title}</span>
                 </CardTitle>
                 <CardDescription>{iteration1.description}</CardDescription>
                 <div className="flex items-center justify-between pt-2">
@@ -277,13 +277,13 @@ export default function ComparePageClient({
             </div>
           </div>
 
-          {/* Version 2 */}
+          {/* Checkpoint 2 */}
           <div className="space-y-4">
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="flex items-center space-x-2 text-lg">
                   <GitBranch className="h-4 w-4" />
-                  <span>{iteration2.version}: {iteration2.title}</span>
+                  <span>Checkpoint {iteration2.version}: {iteration2.title}</span>
                 </CardTitle>
                 <CardDescription>{iteration2.description}</CardDescription>
                 <div className="flex items-center justify-between pt-2">
@@ -326,7 +326,7 @@ export default function ComparePageClient({
         {/* Help Text */}
         <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-4 mt-6">
           <p className="text-sm text-neutral-600 text-center">
-            💡 Comparing {iteration1.version} and {iteration2.version} side-by-side. Use viewport controls to test responsiveness.
+            💡 Comparing checkpoints {iteration1.version} and {iteration2.version} side-by-side. Use viewport controls to test responsiveness.
           </p>
         </div>
       </div>
@@ -337,7 +337,7 @@ export default function ComparePageClient({
           <GitBranch className="h-8 w-8 text-neutral-400 mx-auto mb-3" />
           <h3 className="font-medium text-neutral-700 mb-2">Compare Mode</h3>
           <p className="text-sm text-neutral-500">
-            Viewing {iteration1.version} vs {iteration2.version}
+            Checkpoint {iteration1.version} vs {iteration2.version}
           </p>
         </div>
       </div>
@@ -349,12 +349,12 @@ export default function ComparePageClient({
             <div className="space-y-3">
               <Button asChild variant="outline" className="w-full">
                 <Link href={`/prototype/${conceptId}/${iteration1.version}`}>
-                  View {iteration1.version} Full
+                  View Checkpoint {iteration1.version}
                 </Link>
               </Button>
               <Button asChild variant="outline" className="w-full">
                 <Link href={`/prototype/${conceptId}/${iteration2.version}`}>
-                  View {iteration2.version} Full
+                  View Checkpoint {iteration2.version}
                 </Link>
               </Button>
             </div>

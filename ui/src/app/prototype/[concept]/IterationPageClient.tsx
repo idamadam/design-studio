@@ -13,31 +13,30 @@ import IterationHeader from "./components/IterationHeader";
 import IterationFeedback from "./components/IterationFeedback";
 import LeftSidebar from "./components/LeftSidebar";
 import StatesView from "./components/StatesView";
+import CheckpointPanel from "./components/CheckpointPanel";
 
 interface IterationPageClientProps {
   prototype: Prototype;
   iteration: Iteration;
-  currentIndex: number;
-  allIterations: Iteration[];
   designNotes: DesignNotes | null;
   conceptId: string;
-  version: string;
+  checkpointId: string;
+  isCurrentCheckpoint?: boolean;
 }
 
 export default function IterationPageClient({ 
   prototype, 
   iteration, 
-  currentIndex: _currentIndex, // eslint-disable-line @typescript-eslint/no-unused-vars 
-  allIterations, 
   designNotes, 
   conceptId, 
-  version 
+  checkpointId,
+  isCurrentCheckpoint = true
 }: IterationPageClientProps) {
   const { viewport, setViewport, isInitialized } = useViewportPersistence();
   const [isFullscreen, setIsFullscreen] = useState(false);
   
   // States management
-  const statesManager = useStatesManager(conceptId, version, iteration.states);
+  const statesManager = useStatesManager(conceptId, checkpointId, iteration.states);
 
   const handleFullscreenToggle = () => {
     setIsFullscreen(!isFullscreen);
@@ -98,9 +97,8 @@ export default function IterationPageClient({
         <IterationHeader 
           prototype={prototype}
           iteration={iteration}
-          allIterations={allIterations}
           conceptId={conceptId}
-          version={version}
+          isCurrentCheckpoint={isCurrentCheckpoint}
         />
       </div>
 
@@ -126,7 +124,7 @@ export default function IterationPageClient({
             >
               <DynamicPrototype 
                 conceptId={conceptId} 
-                version={version} 
+                version={checkpointId} 
                 viewport={viewport}
                 activeState={statesManager.activeState}
                 stateProps={statesManager.getActiveStateProps()}
@@ -137,14 +135,27 @@ export default function IterationPageClient({
       </div>
 
 
-      {/* Right Sidebar - Design Notes + Chat with Claude */}
+      {/* Right Sidebar - Design Notes + Checkpoints + Chat with Claude */}
       {!isFullscreen && (
         <div className="w-80 border-l border-neutral-200 bg-white fixed right-0 top-14 bottom-0 overflow-hidden flex flex-col">
           {/* Design Notes Section */}
           <div className="p-4 border-b border-neutral-100 bg-neutral-50">
             <DesignNotesSimple 
               notes={designNotes} 
-              version={version}
+              version={checkpointId}
+            />
+          </div>
+          
+          {/* Checkpoints Section */}
+          <div className="p-4 border-b border-neutral-100 bg-neutral-50">
+            <CheckpointPanel 
+              prototypeId={conceptId}
+              currentCheckpoint={checkpointId === 'current' ? undefined : `${checkpointId}.tsx`}
+              onRestore={(filename) => {
+                console.log('Checkpoint restored:', filename);
+                // Refresh to show restored checkpoint
+                window.location.reload();
+              }}
             />
           </div>
           
@@ -152,10 +163,10 @@ export default function IterationPageClient({
           <div className="flex-1 overflow-hidden">
             <IterationFeedback 
               conceptId={conceptId}
-              version={version}
+              version={checkpointId}
               viewport={viewport}
               onIterationComplete={(suggestions) => {
-                console.log('Iteration completed with suggestions:', suggestions);
+                console.log('Feedback session completed with suggestions:', suggestions);
               }}
             />
           </div>

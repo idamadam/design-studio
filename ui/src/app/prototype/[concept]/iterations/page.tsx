@@ -35,7 +35,7 @@ export default async function IterationsPage({ params }: IterationsPageProps) {
             {prototype.title}
           </Link>
           <ChevronRight className="h-4 w-4" />
-          <span className="text-neutral-900 font-medium">All Iterations</span>
+          <span className="text-neutral-900 font-medium">All Versions</span>
         </nav>
 
         {/* Concept Header */}
@@ -71,7 +71,7 @@ export default async function IterationsPage({ params }: IterationsPageProps) {
             <div className="flex items-center space-x-2">
               <GitBranch className="h-5 w-5 text-neutral-600" />
               <h2 className="text-xl font-semibold text-neutral-900">
-                Iterations ({iterations.length})
+                Versions ({iterations.length})
               </h2>
             </div>
             
@@ -90,14 +90,14 @@ export default async function IterationsPage({ params }: IterationsPageProps) {
                 <div className="text-center py-8">
                   <GitBranch className="h-12 w-12 text-neutral-400 mx-auto mb-4" />
                   <h3 className="text-lg font-semibold text-neutral-700 mb-2">
-                    No iterations yet
+                    No versions yet
                   </h3>
                   <p className="text-neutral-500 mb-4">
-                    Create your first iteration to get started.
+                    Create your first version to get started.
                   </p>
                   <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-4 max-w-md mx-auto">
                     <p className="text-sm text-neutral-600">
-                      💡 Create new iteration: <code className="bg-neutral-100 px-2 py-1 rounded text-xs font-mono">/iteration {conceptId} &quot;your idea&quot;</code>
+                      💡 Provide feedback: Use the chat interface to request changes and create new versions
                     </p>
                   </div>
                 </div>
@@ -105,7 +105,7 @@ export default async function IterationsPage({ params }: IterationsPageProps) {
             </Card>
           )}
 
-          {/* Iterations Grid */}
+          {/* Versions Grid */}
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {iterations.map((iteration, index) => (
               <Card key={iteration.version} className="group hover:shadow-md transition-shadow">
@@ -141,7 +141,7 @@ export default async function IterationsPage({ params }: IterationsPageProps) {
                   <Button asChild className="w-full group-hover:bg-neutral-900 transition-colors">
                     <Link href={`/prototype/${conceptId}/${iteration.version}`}>
                       <Eye className="h-4 w-4 mr-2" />
-                      View Iteration
+                      View Version
                     </Link>
                   </Button>
                 </CardContent>
@@ -153,7 +153,7 @@ export default async function IterationsPage({ params }: IterationsPageProps) {
           {iterations.length > 0 && (
             <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-4">
               <p className="text-sm text-neutral-600">
-                💡 Create new iteration: <code className="bg-neutral-100 px-2 py-1 rounded text-xs font-mono">/iteration {conceptId} &quot;your idea&quot;</code>
+                💡 Provide feedback: Use the chat interface to request changes and create new versions
               </p>
             </div>
           )}
