@@ -6,6 +6,7 @@ import http from 'http';
 import { randomUUID } from 'crypto';
 import SimpleJobManager from './simple-jobs';
 import WebSocketManager from './websocket-manager';
+import { checkpointManager } from './checkpoint-manager';
 import { CreateJobRequest, WebSocketMessage, CreateJobRequestSchema } from './types';
 
 const app = express();
@@ -51,13 +52,24 @@ app.post('/api/jobs', async (req: Request<{}, any, CreateJobRequest>, res: Respo
       case 'prototype-iterate':
         prototypeId = params.prototypeId;
         jobCommand = params.createIteration 
-          ? `/iteration "${prototypeId} ${params.feedback}"`
+          ? `/iterate "${prototypeId} ${params.feedback}"`
           : `"${prototypeId} ${params.feedback}"`;
         break;
         
       case 'prototype-modify':
         prototypeId = params.prototypeId;
         jobCommand = `/modify "${prototypeId} ${JSON.stringify(params.changes)}"`;
+        break;
+        
+      case 'prototype-analyze-states':
+        prototypeId = params.prototypeId;
+        jobCommand = params.prototypeId 
+          ? `/analyze-states ${params.prototypeId}`
+          : `/analyze-states`;
+        break;
+        
+      case 'prototype-list':
+        jobCommand = `/list`;
         break;
         
       case 'general':
@@ -151,13 +163,24 @@ app.post('/api/jobs/stream', async (req: Request<{}, any, CreateJobRequest>, res
       case 'prototype-iterate':
         prototypeId = params.prototypeId;
         jobCommand = params.createIteration 
-          ? `/iteration "${prototypeId} ${params.feedback}"`
+          ? `/iterate "${prototypeId} ${params.feedback}"`
           : `"${prototypeId} ${params.feedback}"`;
         break;
         
       case 'prototype-modify':
         prototypeId = params.prototypeId;
         jobCommand = `/modify "${prototypeId} ${JSON.stringify(params.changes)}"`;
+        break;
+        
+      case 'prototype-analyze-states':
+        prototypeId = params.prototypeId;
+        jobCommand = params.prototypeId 
+          ? `/analyze-states ${params.prototypeId}`
+          : `/analyze-states`;
+        break;
+        
+      case 'prototype-list':
+        jobCommand = `/list`;
         break;
         
       case 'general':
@@ -258,17 +281,63 @@ app.get('/api/prototypes/:id/iterations', (req: Request, res: Response) => {
   }
 });
 
-// Get specific iteration by version
-app.get('/api/prototypes/:id/iterations/:version', (req: Request, res: Response) => {
+// Get checkpoints for a prototype
+app.get('/api/prototypes/:id/checkpoints', async (req: Request, res: Response) => {
   try {
-    const iteration = jobManager['db'].getIterationByVersion(req.params.id, req.params.version);
-    if (!iteration) {
-      return res.status(404).json({ error: 'Iteration not found' });
+    const prototypeId = req.params.id;
+    
+    // Verify prototype exists
+    const prototype = jobManager['db'].getPrototype(prototypeId);
+    if (!prototype) {
+      return res.status(404).json({ error: 'Prototype not found' });
     }
-    return res.json(iteration);
+    
+    // Get checkpoints from both filesystem and database
+    const fileCheckpoints = await checkpointManager.listCheckpoints(prototypeId);
+    const dbCheckpoints = jobManager['db'].getCheckpointsByPrototype(prototypeId);
+    
+    // Merge data - filesystem is source of truth, database provides metadata
+    const checkpoints = fileCheckpoints.map(fileCP => {
+      const dbCP = dbCheckpoints.find(db => db.filename === fileCP.filename);
+      return {
+        ...fileCP,
+        jobId: dbCP?.jobId || null,
+        id: dbCP?.id || null
+      };
+    });
+    
+    return res.json({ checkpoints });
   } catch (err) {
-    console.error('Error getting iteration:', err);
-    return res.status(500).json({ error: 'Failed to get iteration' });
+    console.error('Error getting checkpoints:', err);
+    return res.status(500).json({ error: 'Failed to get checkpoints' });
+  }
+});
+
+// Restore a checkpoint
+app.post('/api/prototypes/:id/checkpoints/:filename/restore', async (req: Request, res: Response) => {
+  try {
+    const { id: prototypeId, filename } = req.params;
+    
+    // Verify prototype exists
+    const prototype = jobManager['db'].getPrototype(prototypeId);
+    if (!prototype) {
+      return res.status(404).json({ error: 'Prototype not found' });
+    }
+    
+    // Restore the checkpoint
+    await checkpointManager.restoreCheckpoint(prototypeId, filename);
+    
+    return res.json({ 
+      message: 'Checkpoint restored successfully',
+      prototypeId,
+      restoredCheckpoint: filename
+    });
+  } catch (err) {
+    console.error('Error restoring checkpoint:', err);
+    if ((err as Error).message.includes('not found')) {
+      return res.status(404).json({ error: 'Checkpoint not found' });
+    }
+    return res.status(500).json({ error: 'Failed to restore checkpoint' });
   }
 });
 
@@ -285,22 +354,6 @@ app.delete('/api/prototypes/:id', (req: Request, res: Response) => {
   } catch (err) {
     console.error('Error deleting prototype:', err);
     return res.status(500).json({ error: 'Failed to delete prototype' });
-  }
-});
-
-// Delete iteration (simple CRUD operation)
-app.delete('/api/prototypes/:id/iterations/:version', (req: Request, res: Response) => {
-  try {
-    const iteration = jobManager['db'].getIterationByVersion(req.params.id, req.params.version);
-    if (!iteration) {
-      return res.status(404).json({ error: 'Iteration not found' });
-    }
-    
-    jobManager['db'].deleteIteration(iteration.id);
-    return res.json({ message: 'Iteration deleted' });
-  } catch (err) {
-    console.error('Error deleting iteration:', err);
-    return res.status(500).json({ error: 'Failed to delete iteration' });
   }
 });
 
@@ -349,13 +402,24 @@ wss.on('connection', (ws: WebSocket) => {
               case 'prototype-iterate':
                 prototypeId = params.prototypeId;
                         jobCommand = params.createIteration 
-                  ? `/iteration "${prototypeId} ${params.feedback}"`
+                  ? `/iterate "${prototypeId} ${params.feedback}"`
                   : `"${prototypeId} ${params.feedback}"`;
                 break;
                 
               case 'prototype-modify':
                 prototypeId = params.prototypeId;
                         jobCommand = `/modify "${prototypeId} ${JSON.stringify(params.changes)}"`;
+                break;
+                
+              case 'prototype-analyze-states':
+                prototypeId = params.prototypeId;
+                jobCommand = params.prototypeId 
+                  ? `/analyze-states ${params.prototypeId}`
+                  : `/analyze-states`;
+                break;
+                
+              case 'prototype-list':
+                jobCommand = `/list`;
                 break;
                 
               case 'general':

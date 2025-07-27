@@ -28,7 +28,11 @@ export default class SimpleJobManager {
   }
 
   async createAndStartJob(command: string, websocket: WebSocket | null = null, jobType: string = 'general', prototypeId?: string, parameters?: any): Promise<string> {
-    const job = new Job(command, this.db, websocket, jobType, prototypeId, parameters, this.wsManager);
+    const job = new Job(command, this.db, websocket, jobType, prototypeId, parameters, this.wsManager, (completedJobId) => {
+      // Remove completed/failed jobs from activeJobs to prevent cleanup race condition
+      this.activeJobs.delete(completedJobId);
+      console.log(`[JobManager] Removed completed job ${completedJobId} from active jobs`);
+    });
     
     try {
       const jobId = await job.start();

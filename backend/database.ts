@@ -2,8 +2,8 @@ import Database from 'better-sqlite3';
 import { z } from 'zod';
 import { 
   JobStatus, DatabaseStatements, CreatePrototypeInput, PrototypeViewport,
-  DatabaseJob, DatabasePrototype, DatabaseIteration, DatabaseState,
-  DatabaseJobSchema, DatabasePrototypeSchema, DatabaseIterationSchema, DatabaseStateSchema, DatabasePrototypeViewportSchema,
+  DatabaseJob, DatabasePrototype, DatabaseIteration, DatabaseState, DatabaseCheckpoint,
+  DatabaseJobSchema, DatabasePrototypeSchema, DatabaseIterationSchema, DatabaseStateSchema, DatabaseCheckpointSchema, DatabasePrototypeViewportSchema,
   RawPrototypeRow, RawStateRow,
   safeParseJson, safeStringifyJson
 } from './types';
@@ -31,7 +31,6 @@ export default class JobDatabase {
         request TEXT NOT NULL,
         jobType TEXT NOT NULL DEFAULT 'general',
         prototypeId TEXT,
-        version TEXT,
         parameters TEXT, -- JSON string
         output TEXT,
         error TEXT,
@@ -83,12 +82,26 @@ export default class JobDatabase {
         UNIQUE(iterationId, stateId)
       )
     `);
+
+    // Checkpoints table for automatic checkpoint metadata
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS checkpoints (
+        id TEXT PRIMARY KEY,
+        prototypeId TEXT NOT NULL,
+        filename TEXT NOT NULL,
+        createdAt INTEGER NOT NULL,
+        jobId TEXT,
+        size INTEGER,
+        FOREIGN KEY(prototypeId) REFERENCES prototypes(id) ON DELETE CASCADE,
+        UNIQUE(prototypeId, filename)
+      )
+    `);
   }
 
   private prepareStatements(): void {
     this.statements = {
       // Job statements
-      insertJob: this.db.prepare('INSERT INTO jobs (id, status, request, jobType, prototypeId, version, parameters, output, error, processPid, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'),
+      insertJob: this.db.prepare('INSERT INTO jobs (id, status, request, jobType, prototypeId, parameters, output, error, processPid, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'),
       getJobById: this.db.prepare('SELECT * FROM jobs WHERE id = ?'),
       getAllJobs: this.db.prepare('SELECT * FROM jobs ORDER BY createdAt DESC LIMIT ? OFFSET ?'),
       updateJobStatus: this.db.prepare('UPDATE jobs SET status = ?, updatedAt = ? WHERE id = ?'),
@@ -117,7 +130,12 @@ export default class JobDatabase {
       // State statements
       insertState: this.db.prepare('INSERT INTO prototypeStates (id, iterationId, stateId, name, description, props) VALUES (?, ?, ?, ?, ?, ?)'),
       getStatesByIteration: this.db.prepare('SELECT * FROM prototypeStates WHERE iterationId = ?'),
-      deleteStatesByIteration: this.db.prepare('DELETE FROM prototypeStates WHERE iterationId = ?')
+      deleteStatesByIteration: this.db.prepare('DELETE FROM prototypeStates WHERE iterationId = ?'),
+      
+      // Checkpoint statements
+      insertCheckpoint: this.db.prepare('INSERT INTO checkpoints (id, prototypeId, filename, createdAt, jobId, size) VALUES (?, ?, ?, ?, ?, ?)'),
+      getCheckpointsByPrototype: this.db.prepare('SELECT * FROM checkpoints WHERE prototypeId = ? ORDER BY createdAt DESC'),
+      deleteCheckpoint: this.db.prepare('DELETE FROM checkpoints WHERE id = ?')
     };
   }
 
@@ -127,7 +145,7 @@ export default class JobDatabase {
     
     this.statements.insertJob.run(
       id, 'pending', request, jobType, 
-      prototypeId || null, null, parametersJson, 
+      prototypeId || null, parametersJson, 
       null, null, null, now, now
     );
     
@@ -390,5 +408,43 @@ export default class JobDatabase {
       .map(job => DatabaseJobSchema.safeParse(job))
       .filter(result => result.success)
       .map(result => result.data);
+  }
+
+  // Checkpoint management methods
+  createCheckpoint(checkpoint: Omit<DatabaseCheckpoint, 'id'>): DatabaseCheckpoint {
+    const checkpointId = `${checkpoint.prototypeId}_${checkpoint.filename}`;
+    
+    this.statements.insertCheckpoint.run(
+      checkpointId,
+      checkpoint.prototypeId,
+      checkpoint.filename,
+      checkpoint.createdAt,
+      checkpoint.jobId || null,
+      checkpoint.size
+    );
+    
+    const created = this.getCheckpointById(checkpointId);
+    if (!created) throw new Error("Failed to create checkpoint");
+    return created;
+  }
+
+  getCheckpointById(id: string): DatabaseCheckpoint | undefined {
+    // For now, we'll get all checkpoints and find the one we need
+    // In production, you'd want a dedicated getCheckpointById query
+    const prototypeId = id.substring(0, id.lastIndexOf('_'));
+    const checkpoints = this.getCheckpointsByPrototype(prototypeId);
+    return checkpoints.find(checkpoint => checkpoint.id === id);
+  }
+
+  getCheckpointsByPrototype(prototypeId: string): DatabaseCheckpoint[] {
+    const rawCheckpoints = this.statements.getCheckpointsByPrototype.all(prototypeId);
+    return rawCheckpoints
+      .map(checkpoint => DatabaseCheckpointSchema.safeParse(checkpoint))
+      .filter(result => result.success)
+      .map(result => result.data);
+  }
+
+  deleteCheckpoint(id: string): void {
+    this.statements.deleteCheckpoint.run(id);
   }
 }

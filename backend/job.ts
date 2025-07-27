@@ -20,8 +20,9 @@ export default class Job {
   private process: ChildProcess | null = null;
   private actions: ClaudeAction[] = [];
   private workspaceDir?: string;
+  private onComplete?: (jobId: string) => void;
 
-  constructor(command: string, db: JobDatabase, websocket: WebSocket | null = null, jobType: string = 'general', prototypeId?: string, parameters?: any, wsManager?: WebSocketManager) {
+  constructor(command: string, db: JobDatabase, websocket: WebSocket | null = null, jobType: string = 'general', prototypeId?: string, parameters?: any, wsManager?: WebSocketManager, onComplete?: (jobId: string) => void) {
     this.id = randomUUID();
     this.command = command;
     this.jobType = jobType;
@@ -31,6 +32,7 @@ export default class Job {
     this.websocket = websocket;
     this.wsManager = wsManager;
     this.workspaceManager = new WorkspaceManager();
+    this.onComplete = onComplete;
   }
 
   async start(): Promise<string> {
@@ -56,11 +58,11 @@ export default class Job {
       
       console.log(`[Job ${this.id}] Using workspace: ${this.workspaceDir}`);
       
-      // Get working directory (workspace if isolation enabled, otherwise templates)
+      // Get working directory for isolated workspace
       const workingDirectory = this.workspaceManager.getWorkingDirectory(this.id);
       
       // Run claude with stream-json output
-      this.process = spawn('claude', ['-p', this.command, '--verbose', '--output-format', 'stream-json', "--permission-mode", "acceptEdits"], {
+      this.process = spawn('claude', ['-p', this.command, '--verbose', '--output-format', 'stream-json', "--permission-mode", "acceptEdits", "--model", "sonnet"], {
         cwd: workingDirectory,
         stdio: ["inherit", "pipe", "pipe"],
         env: {
@@ -157,6 +159,11 @@ export default class Job {
             status: 'failed'
           });
         }
+        
+        // Notify job manager that this job is complete (success or failure)
+        if (this.onComplete) {
+          this.onComplete(this.id);
+        }
       } catch (error) {
         console.error(`[Job ${this.id}] Error during cleanup:`, error);
         // Don't fail the job due to cleanup errors
@@ -170,7 +177,11 @@ export default class Job {
     if (this.process) {
       this.process.kill('SIGTERM');
       if (this.db.isOpen()) {
-        this.db.updateJobStatus(this.id, 'cancelled');
+        // Only set to cancelled if the job isn't already completed/failed
+        const currentJob = this.db.getJob(this.id);
+        if (currentJob && currentJob.status === 'running') {
+          this.db.updateJobStatus(this.id, 'cancelled');
+        }
       }
       
       // Cleanup workspace when job is stopped

@@ -12,18 +12,24 @@ export const CreatePrototypeParamsSchema = z.object({
 
 export const IteratePrototypeParamsSchema = z.object({
   prototypeId: z.string().min(1, "Prototype ID is required"),
-  version: z.string().min(1, "Version is required"),
   feedback: z.string().min(1, "Feedback is required"),
   createIteration: z.boolean().optional().default(false)
 });
 
 export const ModifyPrototypeParamsSchema = z.object({
   prototypeId: z.string().min(1, "Prototype ID is required"),
-  version: z.string().optional(),
   changes: z.record(z.string(), z.unknown())
 });
 
 export const GeneralJobParamsSchema = z.record(z.string(), z.unknown());
+
+export const AnalyzeStatesParamsSchema = z.object({
+  prototypeId: z.string().min(1, "Prototype ID is required").optional()
+});
+
+export const ListParamsSchema = z.object({
+  // No parameters needed for list command
+});
 
 // Job request schemas
 export const CreateJobRequestSchema = z.discriminatedUnion('type', [
@@ -46,6 +52,14 @@ export const CreateJobRequestSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('prototype-feedback'),
     params: GeneralJobParamsSchema
+  }),
+  z.object({
+    type: z.literal('prototype-analyze-states'),
+    params: AnalyzeStatesParamsSchema
+  }),
+  z.object({
+    type: z.literal('prototype-list'),
+    params: ListParamsSchema
   })
 ]);
 
@@ -54,6 +68,8 @@ export type CreateJobRequest = z.infer<typeof CreateJobRequestSchema>;
 export type CreatePrototypeParams = z.infer<typeof CreatePrototypeParamsSchema>;
 export type IteratePrototypeParams = z.infer<typeof IteratePrototypeParamsSchema>;
 export type ModifyPrototypeParams = z.infer<typeof ModifyPrototypeParamsSchema>;
+export type AnalyzeStatesParams = z.infer<typeof AnalyzeStatesParamsSchema>;
+export type ListParams = z.infer<typeof ListParamsSchema>;
 
 // Claude action schema
 export const ClaudeActionSchema = z.object({
@@ -99,7 +115,7 @@ export interface JobListResponse {
 // Database prepared statement types with proper generics and documentation
 export interface DatabaseStatements {
   // Job statements - manage job lifecycle and queries
-  insertJob: Statement<[id: string, status: string, request: string, jobType: string, prototypeId: string | null, version: string | null, parameters: string | null, output: string | null, error: string | null, processPid: number | null, createdAt: number, updatedAt: number]>;
+  insertJob: Statement<[id: string, status: string, request: string, jobType: string, prototypeId: string | null, parameters: string | null, output: string | null, error: string | null, processPid: number | null, createdAt: number, updatedAt: number]>;
   getJobById: Statement<[id: string]>;
   getAllJobs: Statement<[limit: number, offset: number]>;
   updateJobStatus: Statement<[status: string, updatedAt: number, id: string]>;
@@ -129,6 +145,11 @@ export interface DatabaseStatements {
   insertState: Statement<[id: string, iterationId: string, stateId: string, name: string, description: string, props: string]>;
   getStatesByIteration: Statement<[iterationId: string]>;
   deleteStatesByIteration: Statement<[iterationId: string]>;
+  
+  // Checkpoint statements - manage automatic checkpoint metadata
+  insertCheckpoint: Statement<[id: string, prototypeId: string, filename: string, createdAt: number, jobId: string | null, size: number]>;
+  getCheckpointsByPrototype: Statement<[prototypeId: string]>;
+  deleteCheckpoint: Statement<[id: string]>;
 }
 
 // Prototype types
@@ -191,7 +212,6 @@ export const DatabaseJobSchema = z.object({
   request: z.string(),
   jobType: z.string(),
   prototypeId: z.string().nullable(),
-  version: z.string().nullable(),
   parameters: z.string().nullable(),
   output: z.string().nullable(),
   error: z.string().nullable(),
@@ -237,6 +257,15 @@ export const DatabaseStateSchema = z.object({
   name: z.string(),
   description: z.string(),
   props: z.record(z.string(), z.unknown())
+});
+
+export const DatabaseCheckpointSchema = z.object({
+  id: z.string(),
+  prototypeId: z.string(),
+  filename: z.string(),
+  createdAt: z.number(),
+  jobId: z.string().nullable(),
+  size: z.number()
 });
 
 // Enhanced runtime validation with detailed error reporting
@@ -323,11 +352,16 @@ export function isDatabaseState(obj: unknown): obj is DatabaseState {
   return DatabaseStateSchema.safeParse(obj).success;
 }
 
+export function isDatabaseCheckpoint(obj: unknown): obj is DatabaseCheckpoint {
+  return DatabaseCheckpointSchema.safeParse(obj).success;
+}
+
 // Type inference for database schemas
 export type DatabaseJob = z.infer<typeof DatabaseJobSchema>;
 export type DatabasePrototype = z.infer<typeof DatabasePrototypeSchema>;
 export type DatabaseIteration = z.infer<typeof DatabaseIterationSchema>;
 export type DatabaseState = z.infer<typeof DatabaseStateSchema>;
+export type DatabaseCheckpoint = z.infer<typeof DatabaseCheckpointSchema>;
 export type DatabasePrototypeViewport = z.infer<typeof DatabasePrototypeViewportSchema>;
 
 // Raw SQLite result types (before JSON parsing and validation)
@@ -360,7 +394,6 @@ export class TestDataFactory {
       request: 'test command',
       jobType: 'general',
       prototypeId: null,
-      version: null,
       parameters: null,
       output: null,
       error: null,
@@ -418,5 +451,5 @@ export class TestDataFactory {
 
 
 // Specialized job types
-export type JobType = 'general' | 'prototype-create' | 'prototype-iterate' | 'prototype-modify' | 'prototype-feedback';
+export type JobType = 'general' | 'prototype-create' | 'prototype-iterate' | 'prototype-modify' | 'prototype-feedback' | 'prototype-analyze-states' | 'prototype-list';
 
