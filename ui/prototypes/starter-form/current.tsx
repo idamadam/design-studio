@@ -100,7 +100,7 @@ export default function StarterFormPrototype({ viewport, activeState, stateProps
 
   if (isSubmitted) {
     return (
-      <div className={`w-full ${isMobile ? 'px-4 py-6' : 'max-w-2xl mx-auto px-6'}`}>
+      <div className={`w-full ${isMobile ? 'px-4 py-6' : 'max-w-2xl mx-auto px-8 py-8'}`}>
         <Card className="border-green-200 bg-green-50">
           <CardContent className={isMobile ? "pt-4 px-4" : "pt-6"}>
             <div className={`flex items-center ${isMobile ? 'flex-col text-center space-y-2' : 'space-x-3'}`}>
@@ -117,7 +117,7 @@ export default function StarterFormPrototype({ viewport, activeState, stateProps
   }
 
   return (
-    <div className={`w-full ${isMobile ? 'px-4 py-6' : 'max-w-2xl mx-auto px-6'}`}>
+    <div className={`w-full ${isMobile ? 'px-4 py-6' : 'max-w-2xl mx-auto px-8 py-8'}`}>
       <div className={isMobile ? "mb-6" : "mb-8"}>
         <h1 className={`font-bold text-neutral-900 mb-2 ${isMobile ? 'text-2xl' : 'text-3xl'}`}>
           Get Started
@@ -140,8 +140,8 @@ export default function StarterFormPrototype({ viewport, activeState, stateProps
         
         <CardContent className={isMobile ? "px-4 pb-4" : "px-6 pb-6"}>
           <form onSubmit={handleSubmit} className={isMobile ? "space-y-4" : "space-y-6"}>
-            {/* Name and Email - Stack on mobile, side by side on desktop */}
-            <div className={isMobile ? "space-y-4" : "grid grid-cols-1 md:grid-cols-2 gap-4"}>
+            {/* Name and Email - One per row */}
+            <div className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="name" className="text-sm font-medium">
                   Full Name *
