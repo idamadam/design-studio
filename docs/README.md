@@ -4,38 +4,49 @@ Design Studio is a modern prototyping environment built for product designers to
 
 ## 📖 Documentation Navigation
 
-### Getting Started
+### 📚 Available Documentation
+
+#### Getting Started
 - **[Setup Guide](getting-started.md)** - Installation and initial setup
-- **[Architecture Overview](architecture/overview.md)** - High-level system design
 
-### Architecture & Design
-- **[System Architecture](architecture/overview.md)** - Overall system design
-- **[Hybrid Data Model](architecture/hybrid-data-model.md)** - Database + file system approach  
-- **[Workspace Isolation](architecture/workspace-isolation.md)** - Job workspace system
-- **[Job Management](architecture/job-system.md)** - Claude integration and job processing
-
-### Architecture Decisions
+#### Architecture Decisions
 - **[ADR-001: Job-Centric Architecture](decisions/adr-001-job-centric-architecture.md)** - All modifications via jobs
 - **[ADR-002: Workspace Isolation](decisions/adr-002-workspace-isolation.md)** - Production deployment solution
 - **[ADR-003: Auto-Checkpointing](decisions/adr-003-auto-checkpointing.md)** - Simplified versioning system
-- **[ADR-004: Type Safety Migration](decisions/adr-004-type-safety-migration.md)** - Backend refactoring decisions
 
-### Implementation Guides
+#### Implementation Guides
 - **[Backend Refactoring Log](implementation/backend-refactoring-log.md)** - Complete refactoring history
 - **[Workspace MVP](implementation/workspace-mvp.md)** - Current workspace implementation
-- **[Versioning Simplification](implementation/versioning-simplification.md)** - Auto-checkpointing system
-- **[Production Deployment](implementation/production-deployment.md)** - Production considerations
 
-### Development
+#### Development
 - **[Backend Development](development/backend-guide.md)** - Backend setup, APIs, testing
 - **[Frontend Development](development/frontend-guide.md)** - UI development, components, prototypes
-- **[Testing Guide](development/testing.md)** - Testing strategies and practices
-- **[Troubleshooting](development/troubleshooting.md)** - Common issues and solutions
 
-### Project Planning
+#### Project Planning
 - **[Current Priorities](roadmap/current-priorities.md)** - Active development tasks
-- **[Production Checklist](roadmap/production-checklist.md)** - Production readiness requirements
-- **[Future Features](roadmap/future-features.md)** - Long-term vision and roadmap
+
+### 🚧 Planned Documentation
+
+#### Architecture & Design
+- **System Architecture** - Overall system design (coming soon)
+- **Hybrid Data Model** - Database + file system approach (coming soon) 
+- **Workspace Isolation** - Job workspace system (coming soon)
+- **Job Management** - Claude integration and job processing (coming soon)
+
+#### Architecture Decisions
+- **ADR-004: Type Safety Migration** - Backend refactoring decisions (coming soon)
+
+#### Implementation Guides
+- **Versioning Simplification** - Auto-checkpointing system (coming soon)
+- **Production Deployment** - Production considerations (coming soon)
+
+#### Development
+- **Testing Guide** - Testing strategies and practices (coming soon)
+- **Troubleshooting** - Common issues and solutions (coming soon)
+
+#### Project Planning
+- **Production Checklist** - Production readiness requirements (coming soon)
+- **Future Features** - Long-term vision and roadmap (coming soon)
 
 ## 🏗️ Quick Architecture Overview
 
@@ -70,7 +81,7 @@ Design Studio uses a **hybrid architecture**:
 ## 🚀 Quick Start
 
 1. **Setup**: Follow the [Getting Started guide](getting-started.md)
-2. **Architecture**: Read the [Architecture Overview](architecture/overview.md)
+2. **Architecture**: Review the [Architecture Decisions](decisions/) (ADRs 001-003)
 3. **Development**: Check [Backend](development/backend-guide.md) and [Frontend](development/frontend-guide.md) guides
 4. **Current Work**: See [Current Priorities](roadmap/current-priorities.md)
 

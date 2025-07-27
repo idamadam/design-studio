@@ -113,14 +113,16 @@ The consistent folder structure and naming conventions make it easy for LLMs to 
 
 ## 📚 Documentation
 
-**Comprehensive documentation is available in the `/docs` folder:**
+**Available documentation in the `/docs` folder:**
 
 - **[Getting Started](docs/getting-started.md)** - Setup and initial configuration
-- **[Architecture Overview](docs/architecture/overview.md)** - System design and patterns
 - **[Development Guides](docs/development/)** - Frontend and backend development
-- **[Architecture Decisions](docs/decisions/)** - ADRs and technical decisions  
-- **[Implementation Guides](docs/implementation/)** - Detailed implementation docs
+- **[Architecture Decisions](docs/decisions/)** - ADRs and technical decisions (3 ADRs available)
+- **[Implementation Guides](docs/implementation/)** - Implementation logs and workspace docs
 - **[Current Roadmap](docs/roadmap/current-priorities.md)** - Active development priorities
+
+**Planned documentation:**
+- **Architecture Overview** - System design and patterns (coming soon)
 
 For Claude Code users: This CLAUDE.md file contains the core project instructions, while the `/docs` folder provides comprehensive technical documentation.
 
