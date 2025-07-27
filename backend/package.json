@@ -9,7 +9,12 @@
     "dev:watch": "ts-node --watch server.ts",
     "test": "jest",
     "test:watch": "jest --watch",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "migrate:prototypes": "ts-node scripts/migrate-prototypes.ts",
+    "migrate:rollback": "ts-node scripts/migrate-prototypes.ts rollback",
+    "migrate:dry-run": "ts-node scripts/migrate-prototypes.ts --dry-run",
+    "migrate:prototype-data": "ts-node scripts/migrate-prototype-data.ts",
+    "validate:migration": "ts-node scripts/validate-migration.ts"
   },
   "keywords": [],
   "author": "",
