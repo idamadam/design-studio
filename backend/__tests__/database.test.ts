@@ -52,12 +52,12 @@ describe('JobDatabase', () => {
       const request = '/prototype "test app"';
       const parameters = { idea: 'test app' };
       
-      const job: DatabaseJob = db.createJob(jobId, request, 'prototype-create', 'test-proto', 'v1', parameters);
+      const job: DatabaseJob = db.createJob(jobId, request, 'prototype-create', 'test-proto', parameters);
       
       expect(job.id).toBe(jobId);
       expect(job.jobType).toBe('prototype-create');
       expect(job.prototypeId).toBe('test-proto');
-      expect(job.version).toBe('v1');
+      expect(job.version).toBeNull();
       expect(job.parameters).toBe(JSON.stringify(parameters));
     });
   });

@@ -121,13 +121,13 @@ export default class JobDatabase {
     };
   }
 
-  createJob(id: string, request: string, jobType: string = 'general', prototypeId?: string, version?: string, parameters?: any): DatabaseJob {
+  createJob(id: string, request: string, jobType: string = 'general', prototypeId?: string, parameters?: any): DatabaseJob {
     const now = Date.now();
     const parametersJson = parameters ? safeStringifyJson(parameters) : null;
     
     this.statements.insertJob.run(
       id, 'pending', request, jobType, 
-      prototypeId || null, version || null, parametersJson, 
+      prototypeId || null, null, parametersJson, 
       null, null, null, now, now
     );
     

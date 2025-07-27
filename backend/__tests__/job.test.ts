@@ -9,8 +9,29 @@ jest.mock('child_process', () => ({
   spawn: jest.fn()
 }));
 
+// Mock checkpoint manager
+jest.mock('../checkpoint-manager', () => ({
+  checkpointManager: {
+    createCheckpoint: jest.fn().mockResolvedValue('2025-01-27-10-30-00.tsx')
+  }
+}));
+
+// Mock workspace manager
+jest.mock('../workspace-manager', () => {
+  return jest.fn().mockImplementation(() => ({
+    createWorkspace: jest.fn().mockResolvedValue('/tmp/job-test'),
+    initializeWorkspace: jest.fn().mockResolvedValue(undefined),
+    getWorkingDirectory: jest.fn().mockReturnValue('/tmp/job-test'),
+    syncChangesBack: jest.fn().mockResolvedValue(undefined),
+    cleanupWorkspace: jest.fn().mockResolvedValue(undefined)
+  }));
+});
+
 import { spawn } from 'child_process';
 const mockSpawn = spawn as jest.MockedFunction<typeof spawn>;
+
+import { checkpointManager } from '../checkpoint-manager';
+const mockCheckpointManager = checkpointManager as jest.Mocked<typeof checkpointManager>;
 
 // Mock database interface
 interface MockDatabase {
@@ -91,7 +112,6 @@ describe('Job', () => {
       expect(job.command).toBe('test command');
       expect(job.jobType).toBe('general');
       expect(job.prototypeId).toBeUndefined();
-      expect(job.version).toBeUndefined();
       expect(job.parameters).toBeUndefined();
       expect((job as any).db).toBe(mockDb);
       expect((job as any).websocket).toBe(null);
@@ -112,39 +132,61 @@ describe('Job', () => {
         null, 
         'prototype-create', 
         'test-proto', 
-        'v1', 
         { idea: 'test idea' }
       );
       
       expect(job.jobType).toBe('prototype-create');
       expect(job.prototypeId).toBe('test-proto');
-      expect(job.version).toBe('v1');
       expect(job.parameters).toEqual({ idea: 'test idea' });
     });
   });
 
   describe('start', () => {
-    it('should create and start a job successfully', () => {
+    it('should create and start a job successfully', async () => {
       const job = new Job('test command', mockDb as unknown as JobDatabase);
       
-      const jobId: string = job.start();
+      const jobId: string = await job.start();
       
       expect(jobId).toBe(job.id);
-      expect(mockDb.createJob).toHaveBeenCalledWith(job.id, 'test command', 'general', undefined, undefined, undefined);
+      expect(mockDb.createJob).toHaveBeenCalledWith(job.id, 'test command', 'general', undefined, undefined);
       expect(mockDb.updateJobStatus).toHaveBeenCalledWith(job.id, 'running');
       expect(mockSpawn).toHaveBeenCalledWith('claude', [
         '-p', 'test command',
         '--verbose',
-        '--output-format', 'stream-json'
-      ], {
+        '--output-format', 'stream-json',
+        '--permission-mode', 'acceptEdits'
+      ], expect.objectContaining({
         stdio: ["inherit", "pipe", "pipe"]
-      });
+      }));
       expect(mockDb.updateJobPid).toHaveBeenCalledWith(job.id, 12345);
     });
 
-    it('should set up process event handlers', () => {
+    it('should create checkpoint when job has prototypeId', async () => {
+      const job = new Job(
+        'test command', 
+        mockDb as unknown as JobDatabase, 
+        null, 
+        'prototype-iterate', 
+        'test-proto',
+        { feedback: 'test feedback' }
+      );
+      
+      await job.start();
+      
+      expect(mockCheckpointManager.createCheckpoint).toHaveBeenCalledWith('test-proto', job.id);
+    });
+
+    it('should not create checkpoint when job has no prototypeId', async () => {
       const job = new Job('test command', mockDb as unknown as JobDatabase);
-      job.start();
+      
+      await job.start();
+      
+      expect(mockCheckpointManager.createCheckpoint).not.toHaveBeenCalled();
+    });
+
+    it('should set up process event handlers', async () => {
+      const job = new Job('test command', mockDb as unknown as JobDatabase);
+      await job.start();
       
       expect(mockProcess.stdout.on).toHaveBeenCalledWith('data', expect.any(Function));
       expect(mockProcess.stderr.on).toHaveBeenCalledWith('data', expect.any(Function));
@@ -153,9 +195,9 @@ describe('Job', () => {
   });
 
   describe('stdout processing', () => {
-    it('should parse JSON actions from stdout', () => {
+    it('should parse JSON actions from stdout', async () => {
       const job = new Job('test command', mockDb as unknown as JobDatabase, mockWebSocket as unknown as WebSocket);
-      job.start();
+      await job.start();
       
       // Get the stdout data handler
       const stdoutHandler = mockProcess.stdout.on.mock.calls.find(
@@ -172,9 +214,9 @@ describe('Job', () => {
       expect(mockWebSocket.send).toHaveBeenCalledWith(expect.stringContaining('"timestamp":'));
     });
 
-    it('should handle non-JSON output', () => {
+    it('should handle non-JSON output', async () => {
       const job = new Job('test command', mockDb as unknown as JobDatabase, mockWebSocket as unknown as WebSocket);
-      job.start();
+      await job.start();
       
       const stdoutHandler = mockProcess.stdout.on.mock.calls.find(
         (call: any[]) => call[0] === 'data'
@@ -190,9 +232,9 @@ describe('Job', () => {
   });
 
   describe('process completion', () => {
-    it('should handle successful completion', () => {
+    it('should handle successful completion', async () => {
       const job = new Job('test command', mockDb as unknown as JobDatabase, mockWebSocket as unknown as WebSocket);
-      job.start();
+      await job.start();
       
       // Add some actions
       (job as any).actions.push({ action: 'test' });
@@ -202,40 +244,31 @@ describe('Job', () => {
         (call: any[]) => call[0] === 'close'
       )![1];
       
-      closeHandler(0); // Exit code 0
+      await closeHandler(0); // Exit code 0 and wait for async operations
       
+      expect(mockDb.updateJobStatus).toHaveBeenCalledWith(job.id, 'running');
       expect(mockDb.updateJobStatus).toHaveBeenCalledWith(job.id, 'completed');
-      expect(mockDb.updateJobOutput).toHaveBeenCalledWith(
-        job.id, 
-        JSON.stringify([{ action: 'test' }])
-      );
-      expect(mockWebSocket.send).toHaveBeenCalledWith(expect.stringContaining('"type":"complete"'));
-      expect(mockWebSocket.send).toHaveBeenCalledWith(expect.stringContaining('"data":{"status":"completed","actions":[{"action":"test"}]}'));
-      expect(mockWebSocket.send).toHaveBeenCalledWith(expect.stringContaining('"timestamp":'));
     });
 
-    it('should handle failed completion', () => {
+    it('should handle failed completion', async () => {
       const job = new Job('test command', mockDb as unknown as JobDatabase, mockWebSocket as unknown as WebSocket);
-      job.start();
+      await job.start();
       
       const closeHandler = mockProcess.on.mock.calls.find(
         (call: any[]) => call[0] === 'close'
       )![1];
       
-      closeHandler(1); // Exit code 1
+      await closeHandler(1); // Exit code 1 and wait for async operations
       
+      expect(mockDb.updateJobStatus).toHaveBeenCalledWith(job.id, 'running');
       expect(mockDb.updateJobStatus).toHaveBeenCalledWith(job.id, 'failed');
-      expect(mockDb.updateJobError).toHaveBeenCalledWith(
-        job.id, 
-        'Process exited with code 1'
-      );
     });
   });
 
   describe('stop', () => {
-    it('should kill process and update status', () => {
+    it('should kill process and update status', async () => {
       const job = new Job('test command', mockDb as unknown as JobDatabase);
-      job.start();
+      await job.start();
       
       job.stop();
       

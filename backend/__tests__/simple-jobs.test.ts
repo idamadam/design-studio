@@ -44,13 +44,12 @@ describe('SimpleJobManager', () => {
     let jobIdCounter = 0;
     
     // Mock Job constructor and methods
-    MockJob.mockImplementation((command, _db, _ws, jobType, prototypeId, version, parameters, _wsManager) => {
+    MockJob.mockImplementation((command, _db, _ws, jobType, prototypeId, parameters, _wsManager) => {
       const jobId = `mock-job-${++jobIdCounter}`;
       const mockJob = {
         command,
         jobType: jobType || 'general',
         prototypeId,
-        version,
         parameters,
         id: jobId,
         start: jest.fn().mockReturnValue(jobId),
@@ -127,7 +126,6 @@ describe('SimpleJobManager', () => {
         'general',
         undefined,
         undefined,
-        undefined,
         mockWsManager
       );
       expect(jobManager.activeJobs.has(jobId)).toBe(true);
@@ -146,7 +144,6 @@ describe('SimpleJobManager', () => {
         'general',
         undefined,
         undefined,
-        undefined,
         mockWsManager
       );
       expect(jobManager.activeJobs.has(jobId)).toBe(true);
@@ -156,10 +153,9 @@ describe('SimpleJobManager', () => {
       const command = '/prototype "test app"';
       const jobType = 'prototype-create';
       const prototypeId = 'test-proto';
-      const version = 'v1';
       const parameters = { idea: 'test app' };
       
-      const jobId = await jobManager.createAndStartJob(command, null, jobType, prototypeId, version, parameters);
+      const jobId = await jobManager.createAndStartJob(command, null, jobType, prototypeId, parameters);
       
       expect(MockJob).toHaveBeenCalledWith(
         command,
@@ -167,7 +163,6 @@ describe('SimpleJobManager', () => {
         null,
         jobType,
         prototypeId,
-        version,
         parameters,
         mockWsManager
       );
@@ -439,7 +434,7 @@ describe('SimpleJobManager', () => {
   describe('job lifecycle integration', () => {
     it('should handle complete job lifecycle', async () => {
       // Create job
-      const jobId = await jobManager.createAndStartJob('/prototype "lifecycle test"', null, 'prototype-create', 'test-proto', 'v1', { idea: 'test' });
+      const jobId = await jobManager.createAndStartJob('/prototype "lifecycle test"', null, 'prototype-create', 'test-proto', { idea: 'test' });
       
       // Verify job is active
       expect(jobManager.isJobActive(jobId)).toBe(true);
@@ -455,8 +450,8 @@ describe('SimpleJobManager', () => {
 
     it('should handle multiple job types concurrently', async () => {
       const generalJobId = await jobManager.createAndStartJob('general command', null, 'general');
-      const prototypeJobId = await jobManager.createAndStartJob('/prototype "test app"', null, 'prototype-create', 'proto1', 'v1');
-      const iterateJobId = await jobManager.createAndStartJob('/iterate "improve UX"', null, 'prototype-iterate', 'proto1', 'v2');
+      const prototypeJobId = await jobManager.createAndStartJob('/prototype "test app"', null, 'prototype-create', 'proto1');
+      const iterateJobId = await jobManager.createAndStartJob('/iterate "improve UX"', null, 'prototype-iterate', 'proto1');
       
       expect(jobManager.activeJobs.size).toBe(3);
       expect(jobManager.isJobActive(generalJobId)).toBe(true);
@@ -530,7 +525,6 @@ describe('SimpleJobManager', () => {
         expect.any(JobDatabase),
         mockWebSocket,
         'general',
-        undefined,
         undefined,
         undefined,
         mockWsManager

@@ -4,6 +4,7 @@ import { WebSocket } from 'ws';
 import JobDatabase from './database';
 import WebSocketManager from './websocket-manager';
 import WorkspaceManager from './workspace-manager';
+import { checkpointManager } from './checkpoint-manager';
 import { ClaudeAction, WebSocketMessage } from './types';
 
 export default class Job {
@@ -11,7 +12,6 @@ export default class Job {
   public readonly command: string;
   public readonly jobType: string;
   public readonly prototypeId?: string;
-  public readonly version?: string;
   public readonly parameters?: any;
   private db: JobDatabase;
   private websocket: WebSocket | null;
@@ -21,12 +21,11 @@ export default class Job {
   private actions: ClaudeAction[] = [];
   private workspaceDir?: string;
 
-  constructor(command: string, db: JobDatabase, websocket: WebSocket | null = null, jobType: string = 'general', prototypeId?: string, version?: string, parameters?: any, wsManager?: WebSocketManager) {
+  constructor(command: string, db: JobDatabase, websocket: WebSocket | null = null, jobType: string = 'general', prototypeId?: string, parameters?: any, wsManager?: WebSocketManager) {
     this.id = randomUUID();
     this.command = command;
     this.jobType = jobType;
     this.prototypeId = prototypeId;
-    this.version = version;
     this.parameters = parameters;
     this.db = db;
     this.websocket = websocket;
@@ -36,8 +35,19 @@ export default class Job {
 
   async start(): Promise<string> {
     // Save to database as running
-    this.db.createJob(this.id, this.command, this.jobType, this.prototypeId, this.version, this.parameters);
+    this.db.createJob(this.id, this.command, this.jobType, this.prototypeId, this.parameters);
     this.db.updateJobStatus(this.id, 'running');
+    
+    // Create checkpoint before job starts (if prototypeId exists)
+    if (this.prototypeId) {
+      try {
+        await checkpointManager.createCheckpoint(this.prototypeId, this.id);
+        console.log(`[Job ${this.id}] Created checkpoint for prototype ${this.prototypeId}`);
+      } catch (error) {
+        console.warn(`[Job ${this.id}] Failed to create checkpoint for prototype ${this.prototypeId}:`, error);
+        // Continue with job execution even if checkpoint creation fails
+      }
+    }
 
     try {
       // Create and initialize workspace
