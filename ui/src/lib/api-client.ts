@@ -15,7 +15,6 @@ import {
   CreateJobResponse,
   isErrorResponse,
   isSuccessResponse,
-  JobProgressMessage,
   JobCompleteMessage
 } from './types';
 
@@ -136,21 +135,33 @@ export class JobWebSocketClient {
   private reconnectAttempts = 0;
   private maxReconnectAttempts = 5;
   private reconnectDelay = 1000;
+  private isConnecting = false;
+  private isConnected = false;
 
   connect(): Promise<void> {
+    if (this.isConnected || this.isConnecting) {
+      return Promise.resolve();
+    }
+
+    this.isConnecting = true;
+    
     return new Promise((resolve, reject) => {
       try {
+        console.log(`Attempting WebSocket connection to: ${WS_BASE_URL}`);
         this.ws = new WebSocket(WS_BASE_URL);
         
         this.ws.onopen = () => {
           console.log('WebSocket connected');
           this.reconnectAttempts = 0;
+          this.isConnecting = false;
+          this.isConnected = true;
           resolve();
         };
         
         this.ws.onmessage = (event) => {
           try {
             const message = JSON.parse(event.data);
+            console.log('WebSocket received message:', message);
             this.handleMessage(message);
           } catch (error) {
             console.error('Failed to parse WebSocket message:', error);
@@ -159,15 +170,24 @@ export class JobWebSocketClient {
         
         this.ws.onclose = (event) => {
           console.log('WebSocket disconnected:', event.code, event.reason);
-          this.handleReconnect();
+          this.isConnected = false;
+          this.isConnecting = false;
+          
+          // Don't try to reconnect if this was a manual disconnect
+          if (event.code !== 1000) {
+            this.handleReconnect();
+          }
         };
         
         this.ws.onerror = (error) => {
           console.error('WebSocket error:', error);
+          this.isConnecting = false;
+          this.isConnected = false;
           reject(new Error('WebSocket connection failed'));
         };
         
       } catch (error) {
+        this.isConnecting = false;
         reject(error);
       }
     });
@@ -175,15 +195,22 @@ export class JobWebSocketClient {
 
   private handleMessage(message: any): void {
     const { type } = message;
+    console.log(`WebSocket handling message type: ${type}, listeners for type:`, this.listeners.get(type)?.size || 0);
+    
     const listeners = this.listeners.get(type);
     
     if (listeners) {
+      console.log(`Calling ${listeners.size} listeners for message type: ${type}`);
       listeners.forEach(listener => listener(message));
+    } else {
+      console.log(`No listeners found for message type: ${type}`);
+      console.log('Available listener types:', Array.from(this.listeners.keys()));
     }
     
     // Also notify generic listeners
     const genericListeners = this.listeners.get('*');
     if (genericListeners) {
+      console.log(`Calling ${genericListeners.size} generic listeners`);
       genericListeners.forEach(listener => listener(message));
     }
   }
@@ -194,6 +221,11 @@ export class JobWebSocketClient {
       console.log(`Attempting to reconnect (${this.reconnectAttempts}/${this.maxReconnectAttempts})...`);
       
       setTimeout(() => {
+        // Reset connection state before attempting to reconnect
+        this.isConnected = false;
+        this.isConnecting = false;
+        this.ws = null;
+        
         this.connect().catch(error => {
           console.error('Reconnection failed:', error);
         });
@@ -230,13 +262,21 @@ export class JobWebSocketClient {
 
   disconnect(): void {
     if (this.ws) {
-      this.ws.close();
+      this.ws.close(1000, 'Manual disconnect'); // Use normal closure code
       this.ws = null;
     }
+    this.isConnected = false;
+    this.isConnecting = false;
+    this.reconnectAttempts = 0; // Reset reconnection attempts
     this.listeners.clear();
   }
 
   subscribeToJob(jobId: string): void {
+    console.log(`WebSocket subscribing to job: ${jobId}, connected: ${this.isConnected}`);
+    if (!this.isConnected) {
+      console.error(`Cannot subscribe to job ${jobId}: WebSocket not connected`);
+      return;
+    }
     this.send({
       type: 'subscribe',
       jobId
@@ -255,6 +295,15 @@ export class JobWebSocketClient {
 export class DesignStudioAPIClient {
   private http = new HTTPClient();
   private wsClient = new JobWebSocketClient();
+  private static instance: DesignStudioAPIClient | null = null;
+  
+  constructor() {
+    // Prevent multiple instances
+    if (DesignStudioAPIClient.instance) {
+      return DesignStudioAPIClient.instance;
+    }
+    DesignStudioAPIClient.instance = this;
+  }
 
   // Prototype operations
   async getPrototypes(): Promise<Prototype[]> {
@@ -336,6 +385,25 @@ export class DesignStudioAPIClient {
     return response.job;
   }
 
+  async getActiveJobs(): Promise<Job[]> {
+    return this.http.get<Job[]>('/api/jobs/active');
+  }
+
+  async getActiveJobForPrototype(prototypeId: string, version: string): Promise<Job | null> {
+    const activeJobs = await this.getActiveJobs();
+    const matchingJob = activeJobs.find(job => 
+      job.prototypeId === prototypeId && 
+      job.version === version &&
+      (job.status === 'running' || job.status === 'pending')
+    );
+    return matchingJob || null;
+  }
+
+  async resumeJob(jobId: string): Promise<{ job: Job; isActive: boolean }> {
+    const response = await this.http.post<{ job: Job; isActive: boolean; message: string }>(`/api/jobs/${jobId}/resume`);
+    return { job: response.job, isActive: response.isActive };
+  }
+
   async createJob(request: CreateJobRequest): Promise<Job> {
     const response = await this.http.post<CreateJobResponse>('/api/jobs', request);
     return response.job;
@@ -381,20 +449,25 @@ export class DesignStudioAPIClient {
     this.wsClient.disconnect();
   }
 
-  onJobProgress(listener: (message: JobProgressMessage) => void): void {
-    this.wsClient.on('job-progress', listener);
+  onJobProgress(listener: (message: any) => void): void {
+    // Listen for all job-related message types from backend
+    this.wsClient.on('action', listener);
+    this.wsClient.on('output', listener);
+    this.wsClient.on('error', listener);
   }
 
-  onJobComplete(listener: (message: JobCompleteMessage) => void): void {
-    this.wsClient.on('job-complete', listener);
+  onJobComplete(listener: (message: any) => void): void {
+    this.wsClient.on('complete', listener);
   }
 
-  offJobProgress(listener: (message: JobProgressMessage) => void): void {
-    this.wsClient.off('job-progress', listener);
+  offJobProgress(listener: (message: any) => void): void {
+    this.wsClient.off('action', listener);
+    this.wsClient.off('output', listener);
+    this.wsClient.off('error', listener);
   }
 
-  offJobComplete(listener: (message: JobCompleteMessage) => void): void {
-    this.wsClient.off('job-complete', listener);
+  offJobComplete(listener: (message: any) => void): void {
+    this.wsClient.off('complete', listener);
   }
 
   subscribeToJob(jobId: string): void {

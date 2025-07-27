@@ -75,10 +75,26 @@ app.post('/api/jobs', async (req: Request<{}, any, CreateJobRequest>, res: Respo
     
     const jobId = jobManager.createAndStartJob(jobCommand, null, type, prototypeId, version, params);
     const job = jobManager.getJob(jobId);
-    return res.status(201).json(job);
+    
+    if (!job) {
+      return res.status(500).json({ error: 'Failed to retrieve created job' });
+    }
+    
+    return res.status(201).json({ job, message: 'Job created successfully' });
   } catch (err) {
     console.error('Error creating job:', err);
     return res.status(500).json({ error: 'Failed to create job' });
+  }
+});
+
+// Get active jobs (jobs still running) - MUST be before /:id route
+app.get('/api/jobs/active', (_req: Request, res: Response) => {
+  try {
+    const activeJobs = jobManager.getActiveJobs();
+    res.json(activeJobs);
+  } catch (err) {
+    console.error('Error getting active jobs:', err);
+    res.status(500).json({ error: 'Failed to get active jobs' });
   }
 });
 
@@ -202,16 +218,6 @@ app.post('/api/jobs/:id/resume', (req: Request, res: Response) => {
   }
 });
 
-// Get active jobs (jobs still running)
-app.get('/api/jobs/active', (_req: Request, res: Response) => {
-  try {
-    const activeJobs = jobManager.getActiveJobs();
-    res.json(activeJobs);
-  } catch (err) {
-    console.error('Error getting active jobs:', err);
-    res.status(500).json({ error: 'Failed to get active jobs' });
-  }
-});
 
 // Prototype Management APIs
 
@@ -435,6 +441,13 @@ wss.on('connection', (ws: WebSocket) => {
   });
 });
 
+// Start the server
+const PORT = process.env.PORT || 3001;
+server.listen(PORT, () => {
+  console.log(`🚀 Server running on http://localhost:${PORT}`);
+  console.log(`📡 WebSocket server running on ws://localhost:${PORT}`);
+});
+
 // Graceful shutdown
 process.on('SIGINT', () => {
   console.log('Shutting down gracefully...');
@@ -454,10 +467,4 @@ process.on('SIGTERM', () => {
     console.log('Server closed');
     process.exit(0);
   });
-});
-
-const PORT = process.env.PORT || 3001;
-server.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-  console.log(`WebSocket server ready for connections`);
 });

@@ -17,8 +17,8 @@ import { ResultMessageBubble } from "./ResultMessageBubble";
 import { ToolMessageBlock } from "./ToolMessageBlock";
 import { TodoMessageBubble } from "./TodoMessageBubble";
 import { MarkdownRenderer } from "@/components/ui/MarkdownRenderer";
-import { apiClient, APIError, NetworkError } from "@/lib/api-client";
-import { Job, JobProgressMessage, JobCompleteMessage } from "@/lib/types";
+import { usePrototypeJobs } from "@/hooks/useJobs";
+import { JobProgress, JobComplete } from "@/contexts/JobContext";
 
 interface IterationFeedbackProps {
   conceptId: string;
@@ -55,9 +55,11 @@ export default function IterationFeedback({
     }
   ]);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [currentJob, setCurrentJob] = useState<Job | null>(null);
+  const [currentJobId, setCurrentJobId] = useState<string | null>(null);
+  const [isCheckingForActiveJob, setIsCheckingForActiveJob] = useState(true);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const isConnectedRef = useRef(false);
+  
+  const jobs = usePrototypeJobs();
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -67,35 +69,140 @@ export default function IterationFeedback({
     scrollToBottom();
   }, [messages]);
 
-  // WebSocket connection management
+  // Check for active jobs on component mount
   useEffect(() => {
-    const connectWebSocket = async () => {
-      if (!isConnectedRef.current) {
-        try {
-          await apiClient.connectWebSocket();
-          isConnectedRef.current = true;
-        } catch (error) {
-          console.error('Failed to connect WebSocket:', error);
+    const checkForActiveJob = async () => {
+      try {
+        if (currentJobId) {
+          console.log(`Skipping active job check - already have job: ${currentJobId}`);
+          return;
         }
+        
+        console.log(`Checking for active jobs for ${conceptId}/${version}`);
+        // First refresh active jobs from the API to make sure we have latest data
+        await jobs.refreshActiveJobs();
+        const activeJob = jobs.getActiveJobForPrototype(conceptId, version);
+        console.log(`Active job search result:`, activeJob);
+        
+        if (activeJob) {
+          console.log(`Found active job ${activeJob.id} for ${conceptId}/${version}`);
+          
+          try {
+            // Resume the job
+            const { job: resumedJob, isActive } = await jobs.resumeJob(activeJob.id);
+            setCurrentJobId(resumedJob.id);
+            
+            if (isActive) {
+              setIsSubmitting(true);
+              
+              // Add resume message
+              const resumeMessage: ChatMessage = {
+                id: `resume-${resumedJob.id}`,
+                type: 'assistant',
+                content: `🔄 Resumed active job: ${resumedJob.jobType}`,
+                timestamp: new Date(),
+                status: 'sent'
+              };
+              setMessages(prev => [...prev, resumeMessage]);
+            } else {
+              // Job has completed, just show the completed job info
+              const completedMessage: ChatMessage = {
+                id: `completed-${resumedJob.id}`,
+                type: 'assistant',
+                content: `✅ Previous job completed: ${resumedJob.jobType}`,
+                timestamp: new Date(),
+                status: 'sent'
+              };
+              setMessages(prev => [...prev, completedMessage]);
+            }
+          } catch (resumeError) {
+            console.error('Error resuming job:', resumeError);
+            // If resume fails, treat as if no active job was found
+            const errorMessage: ChatMessage = {
+              id: `resume-error-${Date.now()}`,
+              type: 'command-error',
+              content: `⚠️ Found active job but failed to resume: ${resumeError instanceof Error ? resumeError.message : 'Unknown error'}`,
+              timestamp: new Date(),
+              status: 'error'
+            };
+            setMessages(prev => [...prev, errorMessage]);
+          }
+        }
+      } catch (error) {
+        console.error('Error checking for active jobs:', error);
+      } finally {
+        setIsCheckingForActiveJob(false);
       }
     };
 
-    connectWebSocket();
+    checkForActiveJob();
+  }, [conceptId, version, currentJobId, jobs]);
 
-    // Cleanup on unmount
+  // Job progress event handler
+  useEffect(() => {
+    if (!currentJobId) return;
+
+    const unsubscribeProgress = jobs.onJobProgress(currentJobId, (progress: JobProgress) => {
+      const messageId = `${progress.timestamp.getTime()}-${progress.type}`;
+      
+      // Try to parse Claude Code output with proper original type
+      const parsedMessage = MessageParser.parseClaudeOutput(
+        progress.content,
+        progress.originalType || 'stdout'
+      );
+      
+      if (parsedMessage) {
+        parsedMessage.id = messageId;
+        setMessages(prev => {
+          const exists = prev.find(msg => msg.id === messageId);
+          if (exists) return prev;
+          return [...prev, parsedMessage];
+        });
+      } else {
+        // Fallback to original message format
+        const newMessage: ChatMessage = {
+          id: messageId,
+          type: progress.type === 'error' ? 'command-error' : 'assistant',
+          content: progress.content,
+          timestamp: progress.timestamp,
+          status: 'sent'
+        };
+        
+        setMessages(prev => {
+          const exists = prev.find(msg => msg.id === messageId);
+          if (exists) return prev;
+          return [...prev, newMessage];
+        });
+      }
+    });
+
+    const unsubscribeComplete = jobs.onJobComplete(currentJobId, (completion: JobComplete) => {
+      const isSuccess = completion.status === 'completed';
+      const completionMessage: ChatMessage = {
+        id: `complete-${currentJobId}`,
+        type: isSuccess ? 'assistant' : 'command-error',
+        content: isSuccess 
+          ? `✅ Job completed successfully!`
+          : `❌ Job failed: ${completion.error || 'Unknown error'}`,
+        timestamp: completion.timestamp,
+        status: 'sent'
+      };
+      
+      setMessages(prev => [...prev, completionMessage]);
+      setIsSubmitting(false);
+      setCurrentJobId(null);
+    });
+
     return () => {
-      if (currentJob) {
-        apiClient.unsubscribeFromJob(currentJob.id);
-      }
-      apiClient.disconnectWebSocket();
-      isConnectedRef.current = false;
+      unsubscribeProgress();
+      unsubscribeComplete();
     };
-  }, [currentJob]);
+  }, [currentJobId, jobs]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!currentMessage.trim() || isSubmitting) {
+    if (!currentMessage.trim() || isSubmitting || isCheckingForActiveJob || currentJobId) {
       return;
     }
 
@@ -112,21 +219,16 @@ export default function IterationFeedback({
     setCurrentMessage('');
     setIsSubmitting(true);
 
-    // Unsubscribe from previous job if any
-    if (currentJob) {
-      apiClient.unsubscribeFromJob(currentJob.id);
-    }
-
     try {
-      // Create job using API client
-      const job = await apiClient.iteratePrototype(
+      // Create job using centralized job system
+      const job = await jobs.iteratePrototype(
         conceptId,
         userMessage.content,
         version,
         createIteration
       );
       
-      setCurrentJob(job);
+      setCurrentJobId(job.id);
       
       // Add job started message
       const jobMessage: ChatMessage = {
@@ -137,90 +239,13 @@ export default function IterationFeedback({
         status: 'sent'
       };
       setMessages(prev => [...prev, jobMessage]);
-
-      // Subscribe to job updates
-      apiClient.subscribeToJob(job.id);
-      
-      // Handle job progress updates
-      const handleJobProgress = (message: JobProgressMessage) => {
-        if (message.jobId !== job.id) return;
-        
-        const messageId = `${message.timestamp}-${message.type || 'progress'}`;
-        
-        // Try to parse Claude Code output from job progress
-        const content = message.output || '';
-        const parsedMessage = MessageParser.parseClaudeOutput(
-          content,
-          'assistant'
-        );
-        
-        if (parsedMessage) {
-          parsedMessage.id = messageId;
-          setMessages(prev => {
-            const exists = prev.find(msg => msg.id === messageId);
-            if (exists) return prev;
-            return [...prev, parsedMessage];
-          });
-        } else if (content) {
-          // Fallback to original message format
-          const newMessage: ChatMessage = {
-            id: messageId,
-            type: message.error ? 'command-error' : 'assistant',
-            content: content,
-            timestamp: new Date(message.timestamp),
-            status: 'sent'
-          };
-          
-          setMessages(prev => {
-            const exists = prev.find(msg => msg.id === messageId);
-            if (exists) return prev;
-            return [...prev, newMessage];
-          });
-        }
-      };
-      
-      // Handle job completion
-      const handleJobComplete = (message: JobCompleteMessage) => {
-        if (message.jobId !== job.id) return;
-        
-        const isSuccess = message.result.status === 'completed';
-        const completionMessage: ChatMessage = {
-          id: `complete-${job.id}`,
-          type: isSuccess ? 'assistant' : 'command-error',
-          content: isSuccess 
-            ? `✅ ${createIteration ? 'New iteration' : 'Modification'} completed successfully!`
-            : `❌ Job failed: ${message.result.error || 'Unknown error'}`,
-          timestamp: new Date(),
-          status: 'sent'
-        };
-        
-        setMessages(prev => [...prev, completionMessage]);
-        setIsSubmitting(false);
-        setCurrentJob(null);
-        
-        // Call completion callback if provided
-        if (onIterationComplete && isSuccess) {
-          onIterationComplete([message.result.output || 'Iteration completed']);
-        }
-        
-        // Clean up listeners
-        apiClient.offJobProgress(handleJobProgress);
-        apiClient.offJobComplete(handleJobComplete);
-        apiClient.unsubscribeFromJob(job.id);
-      };
-      
-      // Register event listeners
-      apiClient.onJobProgress(handleJobProgress);
-      apiClient.onJobComplete(handleJobComplete);
       
     } catch (error) {
       console.error('Error creating job:', error);
       
       let errorMessage = 'Error: Failed to start iteration job.';
-      if (error instanceof APIError) {
-        errorMessage = `API Error: ${error.message}`;
-      } else if (error instanceof NetworkError) {
-        errorMessage = 'Network Error: Unable to connect to server.';
+      if (error instanceof Error) {
+        errorMessage = `Error: ${error.message}`;
       }
       
       setMessages(prev => [...prev, {
@@ -232,7 +257,7 @@ export default function IterationFeedback({
       }]);
       
       setIsSubmitting(false);
-      setCurrentJob(null);
+      setCurrentJobId(null);
     }
   };
 
@@ -424,7 +449,7 @@ export default function IterationFeedback({
               size="sm"
               onClick={() => setCreateIteration(false)}
               className="h-6 text-xs px-2"
-              disabled={isSubmitting}
+              disabled={isSubmitting || isCheckingForActiveJob || !!currentJobId}
             >
               <Edit3 className="h-3 w-3 mr-1" />
               Modify
@@ -434,7 +459,7 @@ export default function IterationFeedback({
               size="sm"
               onClick={() => setCreateIteration(true)}
               className="h-6 text-xs px-2"
-              disabled={isSubmitting}
+              disabled={isSubmitting || isCheckingForActiveJob || !!currentJobId}
             >
               <GitBranch className="h-3 w-3 mr-1" />
               New Iteration
@@ -461,20 +486,39 @@ export default function IterationFeedback({
             }
             rows={3}
             className="flex-1 px-3 py-2 text-sm border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
-            disabled={isSubmitting}
+            disabled={isSubmitting || isCheckingForActiveJob || !!currentJobId}
           />
           <Button
             type="submit"
             size="sm"
-            disabled={isSubmitting || !currentMessage.trim()}
+            disabled={isSubmitting || isCheckingForActiveJob || !!currentJobId || !currentMessage.trim()}
             className="flex items-center space-x-1"
           >
-            {isSubmitting ? (
-              <Loader2 className="h-3 w-3 animate-spin" />
+            {isCheckingForActiveJob ? (
+              <>
+                <Loader2 className="h-3 w-3 animate-spin" />
+                <span>Checking...</span>
+              </>
+            ) : currentJobId ? (
+              <>
+                <Loader2 className="h-3 w-3 animate-spin" />
+                <span>Job Running</span>
+              </>
+            ) : isSubmitting ? (
+              <>
+                <Loader2 className="h-3 w-3 animate-spin" />
+                <span>Starting...</span>
+              </>
             ) : createIteration ? (
-              <GitBranch className="h-3 w-3" />
+              <>
+                <GitBranch className="h-3 w-3" />
+                <span>Create</span>
+              </>
             ) : (
-              <Send className="h-3 w-3" />
+              <>
+                <Send className="h-3 w-3" />
+                <span>Send</span>
+              </>
             )}
           </Button>
         </form>

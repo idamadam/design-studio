@@ -99,6 +99,22 @@ export interface ParsedClaudeMessage {
 export class MessageParser {
   // Filter out unwanted system messages
   static shouldFilterMessage(content: string, _originalType: 'stdout' | 'stderr' | 'assistant' | 'user'): boolean {
+    // Ensure content is a string
+    if (typeof content !== 'string') {
+      console.warn('MessageParser.shouldFilterMessage received non-string content:', typeof content, content);
+      return false;
+    }
+    
+    // Filter JSON system init messages
+    try {
+      const parsed = JSON.parse(content.trim());
+      if (parsed.type === 'system' && parsed.subtype === 'init') {
+        return true; // Filter out system initialization messages
+      }
+    } catch {
+      // Not JSON, continue with other filters
+    }
+
     // Filter generic todo success messages
     if (content.includes('Todos have been modified successfully') && 
         content.includes('Ensure that you continue to use the todo list')) {
@@ -130,6 +146,12 @@ export class MessageParser {
   }
 
   static parseClaudeOutput(content: string, originalType: 'stdout' | 'stderr' | 'assistant' | 'user'): ParsedClaudeMessage | null {
+    // Ensure content is a string
+    if (typeof content !== 'string') {
+      console.warn('MessageParser.parseClaudeOutput received non-string content:', typeof content, content);
+      return null;
+    }
+    
     // Filter unwanted messages
     if (this.shouldFilterMessage(content, originalType)) {
       return null;

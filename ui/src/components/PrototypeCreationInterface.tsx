@@ -11,8 +11,8 @@ import {
   CheckCircle,
   AlertCircle
 } from "lucide-react";
-import { apiClient, APIError, NetworkError } from "@/lib/api-client";
-import { Job, JobProgressMessage, JobCompleteMessage } from "@/lib/types";
+import { usePrototypeJobs } from "@/hooks/useJobs";
+import { JobProgress, JobComplete } from "@/contexts/JobContext";
 
 interface ChatMessage {
   id: string;
@@ -42,10 +42,11 @@ export default function PrototypeCreationInterface({
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isCreating, setIsCreating] = useState(false);
   const [showChat, setShowChat] = useState(false);
-  const [currentJob, setCurrentJob] = useState<Job | null>(null);
+  const [currentJobId, setCurrentJobId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const isConnectedRef = useRef(false);
+  
+  const jobs = usePrototypeJobs();
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -55,30 +56,56 @@ export default function PrototypeCreationInterface({
     scrollToBottom();
   }, [messages]);
 
-  // WebSocket connection management
+  // Job progress event handler
   useEffect(() => {
-    const connectWebSocket = async () => {
-      if (!isConnectedRef.current) {
-        try {
-          await apiClient.connectWebSocket();
-          isConnectedRef.current = true;
-        } catch (error) {
-          console.error('Failed to connect WebSocket:', error);
-        }
+    if (!currentJobId) return;
+
+    const unsubscribeProgress = jobs.onJobProgress(currentJobId, (progress: JobProgress) => {
+      const messageId = `${progress.timestamp.getTime()}-${progress.type}`;
+      const newMessage: ChatMessage = {
+        id: messageId,
+        type: progress.type === 'error' ? 'command-error' : 'assistant',
+        content: progress.content,
+        timestamp: progress.timestamp,
+        status: 'sent'
+      };
+      
+      setMessages(prev => {
+        const exists = prev.find(msg => msg.id === messageId);
+        if (exists) return prev;
+        return [...prev, newMessage];
+      });
+    });
+
+    const unsubscribeComplete = jobs.onJobComplete(currentJobId, (completion: JobComplete) => {
+      const isSuccess = completion.status === 'completed';
+      const completionMessage: ChatMessage = {
+        id: `complete-${currentJobId}`,
+        type: isSuccess ? 'success' : 'error',
+        content: isSuccess 
+          ? '✅ Prototype created successfully!'
+          : `❌ Creation failed: ${completion.error || 'Unknown error'}`,
+        timestamp: completion.timestamp,
+        status: 'sent'
+      };
+      
+      setMessages(prev => [...prev, completionMessage]);
+      setIsCreating(false);
+      setCurrentJobId(null);
+      
+      // Call completion callback if provided
+      if (onPrototypeCreated && isSuccess) {
+        // Extract prototype ID from job result - this would need to be in the job output
+        const prototypeId = 'new-prototype'; // Simplified for now
+        onPrototypeCreated(prototypeId);
       }
-    };
+    });
 
-    connectWebSocket();
-
-    // Cleanup on unmount
     return () => {
-      if (currentJob) {
-        apiClient.unsubscribeFromJob(currentJob.id);
-      }
-      apiClient.disconnectWebSocket();
-      isConnectedRef.current = false;
+      unsubscribeProgress();
+      unsubscribeComplete();
     };
-  }, [currentJob]);
+  }, [currentJobId, jobs, onPrototypeCreated]);
 
   // Focus textarea on mount
   useEffect(() => {
@@ -108,16 +135,11 @@ export default function PrototypeCreationInterface({
     setCurrentIdea('');
     setIsCreating(true);
 
-    // Unsubscribe from previous job if any
-    if (currentJob) {
-      apiClient.unsubscribeFromJob(currentJob.id);
-    }
-
     try {
-      // Create prototype using API client
-      const job = await apiClient.createPrototype(userMessage.content);
+      // Create prototype using centralized job system
+      const job = await jobs.createPrototype(userMessage.content);
       
-      setCurrentJob(job);
+      setCurrentJobId(job.id);
       
       // Add job started message
       const jobMessage: ChatMessage = {
@@ -129,73 +151,12 @@ export default function PrototypeCreationInterface({
       };
       setMessages(prev => [...prev, jobMessage]);
       
-      // Subscribe to job updates
-      apiClient.subscribeToJob(job.id);
-      
-      // Handle job progress updates
-      const handleJobProgress = (message: JobProgressMessage) => {
-        if (message.jobId !== job.id) return;
-        
-        const messageId = `${message.timestamp}-${message.type || 'progress'}`;
-        const newMessage: ChatMessage = {
-          id: messageId,
-          type: message.error ? 'command-error' : 'assistant',
-          content: message.output || '',
-          timestamp: new Date(message.timestamp),
-          status: 'sent'
-        };
-        
-        setMessages(prev => {
-          const exists = prev.find(msg => msg.id === messageId);
-          if (exists) return prev;
-          return [...prev, newMessage];
-        });
-      };
-      
-      // Handle job completion
-      const handleJobComplete = (message: JobCompleteMessage) => {
-        if (message.jobId !== job.id) return;
-        
-        const isSuccess = message.result.status === 'completed';
-        const completionMessage: ChatMessage = {
-          id: `complete-${job.id}`,
-          type: isSuccess ? 'success' : 'error',
-          content: isSuccess 
-            ? '✅ Prototype created successfully!'
-            : `❌ Creation failed: ${message.result.error || 'Unknown error'}`,
-          timestamp: new Date(),
-          status: 'sent'
-        };
-        
-        setMessages(prev => [...prev, completionMessage]);
-        setIsCreating(false);
-        setCurrentJob(null);
-        
-        // Call completion callback if provided
-        if (onPrototypeCreated && isSuccess) {
-          // Extract prototype ID from job result - this would need to be in the job output
-          const prototypeId = 'new-prototype'; // Simplified for now
-          onPrototypeCreated(prototypeId);
-        }
-        
-        // Clean up listeners
-        apiClient.offJobProgress(handleJobProgress);
-        apiClient.offJobComplete(handleJobComplete);
-        apiClient.unsubscribeFromJob(job.id);
-      };
-      
-      // Register event listeners
-      apiClient.onJobProgress(handleJobProgress);
-      apiClient.onJobComplete(handleJobComplete);
-      
     } catch (error) {
       console.error('Error creating prototype:', error);
       
       let errorMessage = 'Error: Failed to start prototype creation.';
-      if (error instanceof APIError) {
-        errorMessage = `API Error: ${error.message}`;
-      } else if (error instanceof NetworkError) {
-        errorMessage = 'Network Error: Unable to connect to server.';
+      if (error instanceof Error) {
+        errorMessage = `Error: ${error.message}`;
       }
       
       setMessages(prev => [...prev, {
@@ -207,7 +168,7 @@ export default function PrototypeCreationInterface({
       }]);
       
       setIsCreating(false);
-      setCurrentJob(null);
+      setCurrentJobId(null);
     }
   };
 
@@ -223,10 +184,7 @@ export default function PrototypeCreationInterface({
     setMessages([]);
     setCurrentIdea('');
     setIsCreating(false);
-    if (currentJob) {
-      apiClient.unsubscribeFromJob(currentJob.id);
-      setCurrentJob(null);
-    }
+    setCurrentJobId(null); // This will trigger unsubscription in useJob hook
   };
 
   const formatTime = (date: Date) => {

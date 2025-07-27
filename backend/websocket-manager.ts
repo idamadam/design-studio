@@ -70,7 +70,12 @@ export default class WebSocketManager {
 
   broadcastToJob(jobId: string, message: WebSocketMessage): void {
     const subscribers = this.jobSubscriptions.get(jobId);
-    if (!subscribers) return;
+    console.log(`Broadcasting to job ${jobId}: ${subscribers?.size || 0} subscribers`);
+    
+    if (!subscribers) {
+      console.log(`No subscribers found for job ${jobId}`);
+      return;
+    }
 
     const messageStr = JSON.stringify(message);
     
@@ -78,12 +83,15 @@ export default class WebSocketManager {
       const client = this.clients.get(clientId);
       if (client && client.ws.readyState === WebSocket.OPEN) {
         try {
+          console.log(`Sending message to client ${clientId} for job ${jobId}`);
           client.ws.send(messageStr);
         } catch (error) {
           console.error(`Error sending message to client ${clientId}:`, error);
           // Remove client if send fails
           this.removeClient(clientId);
         }
+      } else {
+        console.log(`Client ${clientId} not found or connection not open`);
       }
     });
   }

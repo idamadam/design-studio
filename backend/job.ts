@@ -37,7 +37,12 @@ export default class Job {
 
     // Run claude with stream-json output
     this.process = spawn('claude', ['-p', this.command, '--verbose', '--output-format', 'stream-json'], {
-      stdio: ["inherit", "pipe", "pipe"]
+      stdio: ["inherit", "pipe", "pipe"],
+      env: {
+        ...process.env,
+        NODE_OPTIONS: undefined, // Remove debugger options
+        VSCODE_INSPECTOR_OPTIONS: undefined // Remove VS Code inspector options
+      }
     });
 
     if (this.process.pid) {
@@ -67,16 +72,12 @@ export default class Job {
             // Log parsed action
             console.log(`[Job ${this.id}] action:`, action.type, action.parameters ? Object.keys(action.parameters) : 'no parameters');
             
-            // Send to websocket
-            if (this.websocket?.readyState === WebSocket.OPEN) {
-              this.sendWebSocketMessage('action', action);
-            }
+            // Send to websocket (always try to send via WebSocket manager)
+            this.sendWebSocketMessage('action', action);
           } catch (e) {
             // Not valid JSON, treat as regular output
             console.log(`[Job ${this.id}] output:`, line);
-            if (this.websocket?.readyState === WebSocket.OPEN) {
-              this.sendWebSocketMessage('output', line);
-            }
+            this.sendWebSocketMessage('output', line);
           }
         }
       }
@@ -88,9 +89,7 @@ export default class Job {
       // Log stderr data
       console.error(`[Job ${this.id}] stderr:`, chunk.trim());
       
-      if (this.websocket?.readyState === WebSocket.OPEN) {
-        this.sendWebSocketMessage('error', chunk);
-      }
+      this.sendWebSocketMessage('error', chunk);
     });
 
     this.process.on('close', (code: number | null) => {
@@ -105,22 +104,18 @@ export default class Job {
         this.db.updateJobOutput(this.id, JSON.stringify(this.actions));
         this.db.updateJobStatus(this.id, 'completed');
         
-        if (this.websocket?.readyState === WebSocket.OPEN) {
-          this.sendWebSocketMessage('complete', {
-            status: 'completed',
-            actions: this.actions
-          });
-        }
+        this.sendWebSocketMessage('complete', {
+          status: 'completed',
+          actions: this.actions
+        });
       } else {
         console.error(`[Job ${this.id}] Failed with exit code:`, code);
         this.db.updateJobStatus(this.id, 'failed');
         this.db.updateJobError(this.id, `Process exited with code ${code}`);
         
-        if (this.websocket?.readyState === WebSocket.OPEN) {
-          this.sendWebSocketMessage('complete', {
-            status: 'failed'
-          });
-        }
+        this.sendWebSocketMessage('complete', {
+          status: 'failed'
+        });
       }
     });
 
@@ -144,14 +139,22 @@ export default class Job {
       timestamp: Date.now()
     };
 
+    console.log(`[Job ${this.id}] Sending WebSocket message:`, { type, hasData: !!data, hasWsManager: !!this.wsManager, hasDirectWs: !!this.websocket });
+
     // Send via WebSocket manager (to all subscribers)
     if (this.wsManager) {
+      console.log(`[Job ${this.id}] Broadcasting to job subscribers via wsManager`);
       this.wsManager.broadcastToJob(this.id, message);
+    } else {
+      console.log(`[Job ${this.id}] No wsManager available for broadcasting`);
     }
     
     // Also send directly to websocket if provided (backward compatibility)
     if (this.websocket?.readyState === WebSocket.OPEN) {
+      console.log(`[Job ${this.id}] Sending direct to websocket`);
       this.websocket.send(JSON.stringify(message));
+    } else {
+      console.log(`[Job ${this.id}] No direct websocket connection or not open`);
     }
   }
 }
