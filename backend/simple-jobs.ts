@@ -27,8 +27,8 @@ export default class SimpleJobManager {
     });
   }
 
-  async createAndStartJob(command: string, websocket: WebSocket | null = null, jobType: string = 'general', prototypeId?: string, version?: string, parameters?: any): Promise<string> {
-    const job = new Job(command, this.db, websocket, jobType, prototypeId, version, parameters, this.wsManager);
+  async createAndStartJob(command: string, websocket: WebSocket | null = null, jobType: string = 'general', prototypeId?: string, parameters?: any): Promise<string> {
+    const job = new Job(command, this.db, websocket, jobType, prototypeId, parameters, this.wsManager);
     
     try {
       const jobId = await job.start();
@@ -38,7 +38,6 @@ export default class SimpleJobManager {
         command: command.length > 100 ? command.substring(0, 100) + '...' : command,
         jobType,
         prototypeId,
-        version,
         hasWebSocket: websocket !== null,
         hasParameters: parameters !== undefined
       });

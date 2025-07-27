@@ -42,7 +42,6 @@ app.post('/api/jobs', async (req: Request<{}, any, CreateJobRequest>, res: Respo
     
     let jobCommand: string;
     let prototypeId: string | undefined;
-    let version: string | undefined;
     
     switch (type) {
       case 'prototype-create':
@@ -51,16 +50,14 @@ app.post('/api/jobs', async (req: Request<{}, any, CreateJobRequest>, res: Respo
         
       case 'prototype-iterate':
         prototypeId = params.prototypeId;
-        version = params.version || 'v1';
         jobCommand = params.createIteration 
-          ? `/iteration "${prototypeId}/${version} ${params.feedback}"`
-          : `"${prototypeId}/${version} ${params.feedback}"`;
+          ? `/iteration "${prototypeId} ${params.feedback}"`
+          : `"${prototypeId} ${params.feedback}"`;
         break;
         
       case 'prototype-modify':
         prototypeId = params.prototypeId;
-        version = params.version || 'v1';
-        jobCommand = `/modify "${prototypeId}/${version} ${JSON.stringify(params.changes)}"`;
+        jobCommand = `/modify "${prototypeId} ${JSON.stringify(params.changes)}"`;
         break;
         
       case 'general':
@@ -73,7 +70,7 @@ app.post('/api/jobs', async (req: Request<{}, any, CreateJobRequest>, res: Respo
         return res.status(400).json({ error: `Unsupported job type: ${type}` });
     }
     
-    const jobId = await jobManager.createAndStartJob(jobCommand, null, type, prototypeId, version, params);
+    const jobId = await jobManager.createAndStartJob(jobCommand, null, type, prototypeId, params);
     const job = jobManager.getJob(jobId);
     
     if (!job) {
@@ -145,7 +142,6 @@ app.post('/api/jobs/stream', async (req: Request<{}, any, CreateJobRequest>, res
     
     let jobCommand: string;
     let prototypeId: string | undefined;
-    let version: string | undefined;
     
     switch (type) {
       case 'prototype-create':
@@ -154,16 +150,14 @@ app.post('/api/jobs/stream', async (req: Request<{}, any, CreateJobRequest>, res
         
       case 'prototype-iterate':
         prototypeId = params.prototypeId;
-        version = params.version || 'v1';
         jobCommand = params.createIteration 
-          ? `/iteration "${prototypeId}/${version} ${params.feedback}"`
-          : `"${prototypeId}/${version} ${params.feedback}"`;
+          ? `/iteration "${prototypeId} ${params.feedback}"`
+          : `"${prototypeId} ${params.feedback}"`;
         break;
         
       case 'prototype-modify':
         prototypeId = params.prototypeId;
-        version = params.version || 'v1';
-        jobCommand = `/modify "${prototypeId}/${version} ${JSON.stringify(params.changes)}"`;
+        jobCommand = `/modify "${prototypeId} ${JSON.stringify(params.changes)}"`;
         break;
         
       case 'general':
@@ -177,7 +171,7 @@ app.post('/api/jobs/stream', async (req: Request<{}, any, CreateJobRequest>, res
     }
 
     // Return job ID immediately, WebSocket will handle streaming
-    const jobId = await jobManager.createAndStartJob(jobCommand, null, type, prototypeId, version, params);
+    const jobId = await jobManager.createAndStartJob(jobCommand, null, type, prototypeId, params);
     return res.status(201).json({ jobId });
   } catch (err) {
     console.error('Error creating streaming job:', err);
@@ -346,8 +340,7 @@ wss.on('connection', (ws: WebSocket) => {
             // Convert to command format (same logic as REST API)
             let jobCommand: string;
             let prototypeId: string | undefined;
-            let version: string | undefined;
-            
+                    
             switch (jobType) {
               case 'prototype-create':
                 jobCommand = `/prototype "${params.idea}"`;
@@ -355,16 +348,14 @@ wss.on('connection', (ws: WebSocket) => {
                 
               case 'prototype-iterate':
                 prototypeId = params.prototypeId;
-                version = params.version || 'v1';
-                jobCommand = params.createIteration 
-                  ? `/iteration "${prototypeId}/${version} ${params.feedback}"`
-                  : `"${prototypeId}/${version} ${params.feedback}"`;
+                        jobCommand = params.createIteration 
+                  ? `/iteration "${prototypeId} ${params.feedback}"`
+                  : `"${prototypeId} ${params.feedback}"`;
                 break;
                 
               case 'prototype-modify':
                 prototypeId = params.prototypeId;
-                version = params.version || 'v1';
-                jobCommand = `/modify "${prototypeId}/${version} ${JSON.stringify(params.changes)}"`;
+                        jobCommand = `/modify "${prototypeId} ${JSON.stringify(params.changes)}"`;
                 break;
                 
               case 'general':
@@ -380,7 +371,7 @@ wss.on('connection', (ws: WebSocket) => {
             
             console.log(`Starting job with WebSocket streaming: ${jobCommand}`);
             try {
-              const jobId = await jobManager.createAndStartJob(jobCommand, ws, jobType, prototypeId, version, params);
+              const jobId = await jobManager.createAndStartJob(jobCommand, ws, jobType, prototypeId, params);
               
               // Auto-subscribe client to the job they started
               wsManager.subscribeToJob(clientId, jobId);
