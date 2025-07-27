@@ -140,6 +140,12 @@ import { checkpointManager } from './checkpoint-manager';
 - Checkpoint creation is non-blocking - job continues even if checkpoint fails
 - All API endpoints updated to work without version parameters
 
+**⚠️ Critical Issue Discovered:** 
+Workspace isolation was disabled due to missing environment configuration. Fixed by:
+- Created `.env` file with `WORKSPACES_DIR=/path/to/workspaces`
+- Created `.env.example` for documentation
+- **Requires backend restart** to pick up new environment variables
+
 ### Task 4: Frontend Simplification ✅
 **Status**: Completed  
 **Completed**: 2025-01-27  
