@@ -21,7 +21,7 @@ interface PrototypeComponentProps {
 
 export default function DynamicPrototype({ conceptId, version, viewport, activeState, stateProps }: DynamicPrototypeProps) {
   const PrototypeComponent = dynamic(
-    () => import(`../../../../../../prototypes/${conceptId}/${version}.tsx`)
+    () => import(`../../../../../prototypes/${conceptId}/current.tsx`)
       .then(mod => mod.default as ComponentType<PrototypeComponentProps>)
       .catch(() => {
         // Return a fallback component if the import fails
@@ -31,7 +31,7 @@ export default function DynamicPrototype({ conceptId, version, viewport, activeS
               Prototype Component Not Found
             </h2>
             <p className="text-neutral-600 mb-6">
-              The prototype component for &quot;{conceptId}/{version}&quot; could not be loaded.
+              The prototype component for &quot;{conceptId}&quot; could not be loaded.
             </p>
           </div>
         );

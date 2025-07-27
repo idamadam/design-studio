@@ -11,8 +11,8 @@ import {
   Monitor, Menu, Home
 } from 'lucide-react';
 
-import { EditAIResponseForm } from './components/EditAIResponseForm';
-import { HandleHumanForm } from './components/HandleHumanForm';
+import { EditAIResponseForm } from '../components/EditAIResponseForm';
+import { HandleHumanForm } from '../components/HandleHumanForm';
 
 export interface CustomerMessage {
   id: string;

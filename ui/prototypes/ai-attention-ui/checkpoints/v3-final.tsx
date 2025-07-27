@@ -7,8 +7,8 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
-import { AIFocusProvider, useAIFocus } from './components/AIFocusProvider';
-import { ChatSidebar, ChatMessage } from './components/ChatSidebar';
+import { AIFocusProvider, useAIFocus } from '../components/AIFocusProvider';
+import { ChatSidebar, ChatMessage } from '../components/ChatSidebar';
 import { RotateCcw, Sparkles, Mail, Lock, User, Phone, FileText, Calendar } from 'lucide-react';
 
 type FormState = 'drab' | 'step1' | 'step2' | 'step3' | 'step4' | 'enhanced';

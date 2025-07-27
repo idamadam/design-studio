@@ -2,10 +2,10 @@
 
 import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
-import { AIFocusProvider, useAIFocus } from './components/AIFocusProvider';
-import { LoginForm } from './components/LoginForm';
-import { ChatSidebar, ChatMessage } from './components/ChatSidebar';
-import { useAIAnimation } from './components/useAIAnimation';
+import { AIFocusProvider, useAIFocus } from '../components/AIFocusProvider';
+import { LoginForm } from '../components/LoginForm';
+import { ChatSidebar, ChatMessage } from '../components/ChatSidebar';
+import { useAIAnimation } from '../components/useAIAnimation';
 import { RotateCcw } from 'lucide-react';
 
 interface AIAttentionUIV1Props {

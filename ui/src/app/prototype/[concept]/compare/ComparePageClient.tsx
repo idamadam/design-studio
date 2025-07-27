@@ -10,8 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChevronRight, ArrowLeft, Calendar, GitBranch, Eye } from "lucide-react";
-import DynamicPrototype from "../[version]/components/DynamicPrototype";
-import PrototypeFrame from "../[version]/components/PrototypeFrame";
+import DynamicPrototype from "../components/DynamicPrototype";
+import PrototypeFrame from "../components/PrototypeFrame";
 
 interface ComparePageClientProps {
   prototype: Prototype;

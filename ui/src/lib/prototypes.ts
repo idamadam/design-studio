@@ -147,6 +147,25 @@ export async function getLatestIteration(prototypeId: string): Promise<Iteration
   }
 }
 
+export async function getCurrentPrototype(prototypeId: string): Promise<Iteration | undefined> {
+  try {
+    // Try to get current.tsx iteration directly
+    const currentIteration = await apiClient.getIteration(prototypeId, 'current');
+    return currentIteration;
+  } catch (error) {
+    console.error(`Failed to fetch current prototype for ${prototypeId}:`, handleAPIError(error));
+    
+    // Fallback to latest iteration if current.tsx doesn't exist yet
+    try {
+      const latestIteration = await getLatestIteration(prototypeId);
+      return latestIteration;
+    } catch (fallbackError) {
+      console.error(`Failed to fetch fallback iteration for ${prototypeId}:`, handleAPIError(fallbackError));
+      return undefined;
+    }
+  }
+}
+
 // Job-based operations for prototype creation and modification
 export async function createPrototype(idea: string): Promise<string | null> {
   try {

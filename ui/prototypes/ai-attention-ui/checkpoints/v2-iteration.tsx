@@ -2,11 +2,11 @@
 
 import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
-import { AIFocusProvider, useAIFocus } from './components/AIFocusProvider';
-import { ChatSidebar, ChatMessage } from './components/ChatSidebar';
-import { useAIAnimation } from './components/useAIAnimation';
+import { AIFocusProvider, useAIFocus } from '../components/AIFocusProvider';
+import { ChatSidebar, ChatMessage } from '../components/ChatSidebar';
+import { useAIAnimation } from '../components/useAIAnimation';
 import { RotateCcw, Sparkles } from 'lucide-react';
-import { ModernLoginForm } from './components/ModernLoginForm';
+import { ModernLoginForm } from '../components/ModernLoginForm';
 
 interface AIAttentionUIV2Props {
   viewport?: 'mobile' | 'desktop' | 'large';

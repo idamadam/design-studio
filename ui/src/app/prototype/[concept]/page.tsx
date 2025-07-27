@@ -1,5 +1,8 @@
-import { notFound, redirect } from "next/navigation";
-import { getPrototype, getLatestIteration } from "@/lib/prototypes";
+import { notFound } from "next/navigation";
+import { getPrototype } from "@/lib/prototypes";
+import { getCurrentPrototype } from "@/lib/prototypes";
+import { getIterationNotes } from "@/lib/notes";
+import IterationPageClient from "./IterationPageClient";
 
 interface PrototypePageProps {
   params: Promise<{ concept: string }>;
@@ -13,12 +16,25 @@ export default async function PrototypePage({ params }: PrototypePageProps) {
     notFound();
   }
 
-  const latestIteration = await getLatestIteration(conceptId);
+  // Load current prototype instead of specific version
+  const currentPrototype = await getCurrentPrototype(conceptId);
   
-  if (!latestIteration) {
+  if (!currentPrototype) {
     notFound();
   }
 
-  // Redirect to the latest version
-  redirect(`/prototype/${conceptId}/${latestIteration.version}`);
+  // Load design notes for current prototype
+  const designNotes = await getIterationNotes(conceptId, 'current');
+
+  return (
+    <IterationPageClient 
+      prototype={prototype} 
+      iteration={currentPrototype} 
+      currentIndex={0} 
+      allIterations={[currentPrototype]} 
+      designNotes={designNotes} 
+      conceptId={conceptId} 
+      version="current" 
+    />
+  );
 }
