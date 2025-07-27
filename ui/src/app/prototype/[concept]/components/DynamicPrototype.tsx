@@ -10,18 +10,27 @@ interface DynamicPrototypeProps {
   version: string;
   viewport?: ViewportSize;
   activeState?: string | null;
-  stateProps?: Record<string, any>;
+  stateProps?: Record<string, unknown>;
 }
 
 interface PrototypeComponentProps {
   viewport?: ViewportSize;
   activeState?: string | null;
-  stateProps?: Record<string, any>;
+  stateProps?: Record<string, unknown>;
 }
 
 export default function DynamicPrototype({ conceptId, version, viewport, activeState, stateProps }: DynamicPrototypeProps) {
+  // Determine import path based on version
+  const getImportPath = () => {
+    if (version === 'current') {
+      return `../../../../../prototypes/${conceptId}/current.tsx`;
+    }
+    // For checkpoint versions (timestamp format), load from checkpoints folder
+    return `../../../../../prototypes/${conceptId}/checkpoints/${version}.tsx`;
+  };
+
   const PrototypeComponent = dynamic(
-    () => import(`../../../../../prototypes/${conceptId}/current.tsx`)
+    () => import(getImportPath())
       .then(mod => mod.default as ComponentType<PrototypeComponentProps>)
       .catch(() => {
         // Return a fallback component if the import fails
@@ -31,7 +40,13 @@ export default function DynamicPrototype({ conceptId, version, viewport, activeS
               Prototype Component Not Found
             </h2>
             <p className="text-neutral-600 mb-6">
-              The prototype component for &quot;{conceptId}&quot; could not be loaded.
+              The prototype component for &quot;{conceptId}&quot; {version === 'current' ? '' : `(checkpoint: ${version})`} could not be loaded.
+            </p>
+            <p className="text-sm text-neutral-500">
+              {version === 'current' ? 
+                'Make sure current.tsx exists in the prototype folder.' :
+                'Make sure the checkpoint file exists in the checkpoints folder.'
+              }
             </p>
           </div>
         );

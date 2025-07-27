@@ -99,6 +99,7 @@ export default function IterationPageClient({
           iteration={iteration}
           conceptId={conceptId}
           isCurrentCheckpoint={isCurrentCheckpoint}
+          currentCheckpointId={checkpointId}
         />
       </div>
 
