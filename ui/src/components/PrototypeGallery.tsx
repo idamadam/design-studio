@@ -1,5 +1,5 @@
 import PrototypeCard from "@/components/PrototypeCard";
-import { Prototype } from "@/lib/prototypes";
+import { Prototype } from "@/lib/types";
 import { Sparkles, Terminal } from "lucide-react";
 
 interface PrototypeGalleryProps {

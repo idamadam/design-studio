@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { PrototypeState } from '@/lib/prototypes';
+import { PrototypeState } from '@/lib/types';
 
 export interface StatesManagerState {
   activeState: string | null;

@@ -4,7 +4,7 @@ import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import PrototypeLayout from "@/components/PrototypeLayout";
-import { Prototype, Iteration } from "@/lib/prototypes";
+import { Prototype, Iteration } from "@/lib/types";
 import { useViewportPersistence } from "@/hooks/useViewportPersistence";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";

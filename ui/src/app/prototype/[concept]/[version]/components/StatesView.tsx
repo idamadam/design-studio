@@ -1,6 +1,6 @@
 'use client';
 
-import { PrototypeState } from '@/lib/prototypes';
+import { PrototypeState } from '@/lib/types';
 import { Circle, Dot } from 'lucide-react';
 
 interface StatesViewProps {

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ChevronRight, ChevronDown, Eye, GitBranch } from "lucide-react";
-import { Prototype, Iteration } from "@/lib/prototypes";
+import { Prototype, Iteration } from "@/lib/types";
 import {
   DropdownMenu,
   DropdownMenuContent,

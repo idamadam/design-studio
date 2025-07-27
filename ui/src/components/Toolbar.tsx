@@ -39,7 +39,7 @@ export default function Toolbar({ onViewportChange, currentViewport, onFullscree
           </Link>
           
           <div className="flex items-center space-x-2">
-            {isIterationPage && currentPrototype?.viewport.responsive && onViewportChange && (
+            {isIterationPage && currentPrototype?.viewport?.responsive && onViewportChange && (
               <div className="flex items-center space-x-1">
                 <ViewportControls onViewportChange={onViewportChange} currentViewport={currentViewport} />
                 {onFullscreenToggle && (
@@ -92,7 +92,7 @@ export default function Toolbar({ onViewportChange, currentViewport, onFullscree
           </div>
 
           <div className="ml-auto flex items-center space-x-4">
-            {isIterationPage && currentPrototype?.viewport.responsive && onViewportChange && (
+            {isIterationPage && currentPrototype?.viewport?.responsive && onViewportChange && (
               <div className="flex items-center space-x-2">
                 <ViewportControls onViewportChange={onViewportChange} currentViewport={currentViewport} />
                 {onFullscreenToggle && (

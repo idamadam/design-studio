@@ -1,0 +1,157 @@
+import { spawn, ChildProcess } from 'child_process';
+import { randomUUID } from 'crypto';
+import { WebSocket } from 'ws';
+import JobDatabase from './database';
+import WebSocketManager from './websocket-manager';
+import { ClaudeAction, WebSocketMessage } from './types';
+
+export default class Job {
+  public readonly id: string;
+  public readonly command: string;
+  public readonly jobType: string;
+  public readonly prototypeId?: string;
+  public readonly version?: string;
+  public readonly parameters?: any;
+  private db: JobDatabase;
+  private websocket: WebSocket | null;
+  private wsManager?: WebSocketManager;
+  private process: ChildProcess | null = null;
+  private actions: ClaudeAction[] = [];
+
+  constructor(command: string, db: JobDatabase, websocket: WebSocket | null = null, jobType: string = 'general', prototypeId?: string, version?: string, parameters?: any, wsManager?: WebSocketManager) {
+    this.id = randomUUID();
+    this.command = command;
+    this.jobType = jobType;
+    this.prototypeId = prototypeId;
+    this.version = version;
+    this.parameters = parameters;
+    this.db = db;
+    this.websocket = websocket;
+    this.wsManager = wsManager;
+  }
+
+  start(): string {
+    // Save to database as running
+    this.db.createJob(this.id, this.command, this.jobType, this.prototypeId, this.version, this.parameters);
+    this.db.updateJobStatus(this.id, 'running');
+
+    // Run claude with stream-json output
+    this.process = spawn('claude', ['-p', this.command, '--verbose', '--output-format', 'stream-json'], {
+      stdio: ["inherit", "pipe", "pipe"]
+    });
+
+    if (this.process.pid) {
+      this.db.updateJobPid(this.id, this.process.pid);
+    }
+
+    let buffer = '';
+
+    // Parse JSON objects from stdout stream
+    this.process.stdout?.on('data', (data: Buffer) => {
+      const chunk = data.toString();
+      buffer += chunk;
+      
+      // Log stdout data
+      console.log(`[Job ${this.id}] stdout:`, chunk.trim());
+      
+      // Try to parse complete JSON objects
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || ''; // Keep incomplete line in buffer
+      
+      for (const line of lines) {
+        if (line.trim()) {
+          try {
+            const action: ClaudeAction = JSON.parse(line);
+            this.actions.push(action);
+            
+            // Log parsed action
+            console.log(`[Job ${this.id}] action:`, action.type, action.parameters ? Object.keys(action.parameters) : 'no parameters');
+            
+            // Send to websocket
+            if (this.websocket?.readyState === WebSocket.OPEN) {
+              this.sendWebSocketMessage('action', action);
+            }
+          } catch (e) {
+            // Not valid JSON, treat as regular output
+            console.log(`[Job ${this.id}] output:`, line);
+            if (this.websocket?.readyState === WebSocket.OPEN) {
+              this.sendWebSocketMessage('output', line);
+            }
+          }
+        }
+      }
+    });
+
+    this.process.stderr?.on('data', (data: Buffer) => {
+      const chunk = data.toString();
+      
+      // Log stderr data
+      console.error(`[Job ${this.id}] stderr:`, chunk.trim());
+      
+      if (this.websocket?.readyState === WebSocket.OPEN) {
+        this.sendWebSocketMessage('error', chunk);
+      }
+    });
+
+    this.process.on('close', (code: number | null) => {
+      console.log(`[Job ${this.id}] Process closed with code:`, code);
+      
+      if (!this.db.isOpen()) {
+        return; // Database is closed, skip database updates
+      }
+      
+      if (code === 0) {
+        console.log(`[Job ${this.id}] Completed successfully with ${this.actions.length} actions`);
+        this.db.updateJobOutput(this.id, JSON.stringify(this.actions));
+        this.db.updateJobStatus(this.id, 'completed');
+        
+        if (this.websocket?.readyState === WebSocket.OPEN) {
+          this.sendWebSocketMessage('complete', {
+            status: 'completed',
+            actions: this.actions
+          });
+        }
+      } else {
+        console.error(`[Job ${this.id}] Failed with exit code:`, code);
+        this.db.updateJobStatus(this.id, 'failed');
+        this.db.updateJobError(this.id, `Process exited with code ${code}`);
+        
+        if (this.websocket?.readyState === WebSocket.OPEN) {
+          this.sendWebSocketMessage('complete', {
+            status: 'failed'
+          });
+        }
+      }
+    });
+
+    return this.id;
+  }
+
+  stop(): void {
+    if (this.process) {
+      this.process.kill('SIGTERM');
+      if (this.db.isOpen()) {
+        this.db.updateJobStatus(this.id, 'cancelled');
+      }
+    }
+  }
+
+  private sendWebSocketMessage(type: WebSocketMessage['type'], data: any): void {
+    const message: WebSocketMessage = {
+      type,
+      jobId: this.id,
+      data,
+      timestamp: Date.now()
+    };
+
+    // Send via WebSocket manager (to all subscribers)
+    if (this.wsManager) {
+      this.wsManager.broadcastToJob(this.id, message);
+    }
+    
+    // Also send directly to websocket if provided (backward compatibility)
+    if (this.websocket?.readyState === WebSocket.OPEN) {
+      this.websocket.send(JSON.stringify(message));
+    }
+  }
+}

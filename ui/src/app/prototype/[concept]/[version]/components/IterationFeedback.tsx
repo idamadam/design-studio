@@ -17,6 +17,8 @@ import { ResultMessageBubble } from "./ResultMessageBubble";
 import { ToolMessageBlock } from "./ToolMessageBlock";
 import { TodoMessageBubble } from "./TodoMessageBubble";
 import { MarkdownRenderer } from "@/components/ui/MarkdownRenderer";
+import { apiClient, APIError, NetworkError } from "@/lib/api-client";
+import { Job, JobProgressMessage, JobCompleteMessage } from "@/lib/types";
 
 interface IterationFeedbackProps {
   conceptId: string;
@@ -53,8 +55,9 @@ export default function IterationFeedback({
     }
   ]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [currentJob, setCurrentJob] = useState<Job | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const abortControllerRef = useRef<AbortController | null>(null);
+  const isConnectedRef = useRef(false);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -64,14 +67,30 @@ export default function IterationFeedback({
     scrollToBottom();
   }, [messages]);
 
-  // Cleanup on unmount
+  // WebSocket connection management
   useEffect(() => {
-    return () => {
-      if (abortControllerRef.current) {
-        abortControllerRef.current.abort();
+    const connectWebSocket = async () => {
+      if (!isConnectedRef.current) {
+        try {
+          await apiClient.connectWebSocket();
+          isConnectedRef.current = true;
+        } catch (error) {
+          console.error('Failed to connect WebSocket:', error);
+        }
       }
     };
-  }, []);
+
+    connectWebSocket();
+
+    // Cleanup on unmount
+    return () => {
+      if (currentJob) {
+        apiClient.unsubscribeFromJob(currentJob.id);
+      }
+      apiClient.disconnectWebSocket();
+      isConnectedRef.current = false;
+    };
+  }, [currentJob]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -93,116 +112,127 @@ export default function IterationFeedback({
     setCurrentMessage('');
     setIsSubmitting(true);
 
-    // Abort existing request if any
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
+    // Unsubscribe from previous job if any
+    if (currentJob) {
+      apiClient.unsubscribeFromJob(currentJob.id);
     }
 
-    // Create new abort controller
-    abortControllerRef.current = new AbortController();
-
     try {
-      // Start streaming request
-      const response = await fetch('/api/feedback/stream', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          conceptId,
-          version,
-          feedback: userMessage.content,
-          viewport,
-          createIteration
-        }),
-        signal: abortControllerRef.current.signal,
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-
-      // Create EventSource from the response
-      const reader = response.body?.getReader();
-      if (!reader) {
-        throw new Error('No response body');
-      }
-
-      const decoder = new TextDecoder();
-      let buffer = '';
+      // Create job using API client
+      const job = await apiClient.iteratePrototype(
+        conceptId,
+        userMessage.content,
+        version,
+        createIteration
+      );
       
-      try {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split('\n');
-          
-          // Keep the last incomplete line in buffer
-          buffer = lines.pop() || '';
-          
-          for (const line of lines) {
-            if (line.startsWith('data: ')) {
-              try {
-                const data = JSON.parse(line.slice(6));
-                
-                const messageId = `${data.timestamp}-${data.type}`;
-                
-                // Try to parse Claude Code output
-                const parsedMessage = MessageParser.parseClaudeOutput(
-                  data.content, 
-                  data.type === 'stdout' ? 'stdout' : data.type === 'stderr' ? 'stderr' : 'assistant'
-                );
-                
-                if (parsedMessage) {
-                  parsedMessage.id = messageId;
-                  setMessages(prev => {
-                    // Avoid duplicates
-                    const exists = prev.find(msg => msg.id === messageId);
-                    if (exists) return prev;
-                    return [...prev, parsedMessage];
-                  });
-                } else {
-                  // Fallback to original message format
-                  const newMessage: ChatMessage = {
-                    id: messageId,
-                    type: data.type === 'stdout' ? 'command-output' : 
-                          data.type === 'stderr' ? 'command-error' : 'assistant',
-                    content: data.content,
-                    timestamp: new Date(data.timestamp),
-                    status: 'sent'
-                  };
+      setCurrentJob(job);
+      
+      // Add job started message
+      const jobMessage: ChatMessage = {
+        id: `job-${job.id}`,
+        type: 'assistant',
+        content: `Starting ${createIteration ? 'new iteration' : 'modification'} job...`,
+        timestamp: new Date(),
+        status: 'sent'
+      };
+      setMessages(prev => [...prev, jobMessage]);
 
-                  setMessages(prev => {
-                    // Avoid duplicates
-                    const exists = prev.find(msg => msg.id === messageId);
-                    if (exists) return prev;
-                    return [...prev, newMessage];
-                  });
-                }
-                
-              } catch (parseError) {
-                console.error('Error parsing SSE data:', parseError);
-              }
-            }
-          }
+      // Subscribe to job updates
+      apiClient.subscribeToJob(job.id);
+      
+      // Handle job progress updates
+      const handleJobProgress = (message: JobProgressMessage) => {
+        if (message.jobId !== job.id) return;
+        
+        const messageId = `${message.timestamp}-${message.type || 'progress'}`;
+        
+        // Try to parse Claude Code output from job progress
+        const content = message.output || '';
+        const parsedMessage = MessageParser.parseClaudeOutput(
+          content,
+          'assistant'
+        );
+        
+        if (parsedMessage) {
+          parsedMessage.id = messageId;
+          setMessages(prev => {
+            const exists = prev.find(msg => msg.id === messageId);
+            if (exists) return prev;
+            return [...prev, parsedMessage];
+          });
+        } else if (content) {
+          // Fallback to original message format
+          const newMessage: ChatMessage = {
+            id: messageId,
+            type: message.error ? 'command-error' : 'assistant',
+            content: content,
+            timestamp: new Date(message.timestamp),
+            status: 'sent'
+          };
+          
+          setMessages(prev => {
+            const exists = prev.find(msg => msg.id === messageId);
+            if (exists) return prev;
+            return [...prev, newMessage];
+          });
         }
-      } finally {
-        reader.releaseLock();
-      }
+      };
+      
+      // Handle job completion
+      const handleJobComplete = (message: JobCompleteMessage) => {
+        if (message.jobId !== job.id) return;
+        
+        const isSuccess = message.result.status === 'completed';
+        const completionMessage: ChatMessage = {
+          id: `complete-${job.id}`,
+          type: isSuccess ? 'assistant' : 'command-error',
+          content: isSuccess 
+            ? `✅ ${createIteration ? 'New iteration' : 'Modification'} completed successfully!`
+            : `❌ Job failed: ${message.result.error || 'Unknown error'}`,
+          timestamp: new Date(),
+          status: 'sent'
+        };
+        
+        setMessages(prev => [...prev, completionMessage]);
+        setIsSubmitting(false);
+        setCurrentJob(null);
+        
+        // Call completion callback if provided
+        if (onIterationComplete && isSuccess) {
+          onIterationComplete([message.result.output || 'Iteration completed']);
+        }
+        
+        // Clean up listeners
+        apiClient.offJobProgress(handleJobProgress);
+        apiClient.offJobComplete(handleJobComplete);
+        apiClient.unsubscribeFromJob(job.id);
+      };
+      
+      // Register event listeners
+      apiClient.onJobProgress(handleJobProgress);
+      apiClient.onJobComplete(handleJobComplete);
       
     } catch (error) {
-      console.error('Error with streaming:', error);
+      console.error('Error creating job:', error);
+      
+      let errorMessage = 'Error: Failed to start iteration job.';
+      if (error instanceof APIError) {
+        errorMessage = `API Error: ${error.message}`;
+      } else if (error instanceof NetworkError) {
+        errorMessage = 'Network Error: Unable to connect to server.';
+      }
+      
       setMessages(prev => [...prev, {
         id: Date.now().toString(),
-        type: 'assistant',
-        content: 'Error: Failed to connect to streaming service.',
+        type: 'command-error',
+        content: errorMessage,
         timestamp: new Date(),
         status: 'error'
       }]);
-    } finally {
+      
       setIsSubmitting(false);
+      setCurrentJob(null);
     }
   };
 

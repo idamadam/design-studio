@@ -8,13 +8,13 @@ interface ComparePageProps {
 
 export default async function ComparePage({ params }: ComparePageProps) {
   const { concept: conceptId } = await params;
-  const prototype = getPrototype(conceptId);
+  const prototype = await getPrototype(conceptId);
 
   if (!prototype) {
     notFound();
   }
 
-  const allIterations = getAllIterations(conceptId);
+  const allIterations = await getAllIterations(conceptId);
 
   return (
     <ComparePageClient 

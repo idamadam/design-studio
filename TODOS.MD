@@ -1,5 +1,7 @@
 # Soon
 
+Finish backend and get it working with good tests
+
 - DONE: Complete the Claude stuff that didnt finish last night
 - DONE: Simplify design notes, there's a lot in them at the moment. COuld it be condensed down into a a couple of bullet points or something. I could ask Claude for a good format for the notes considering it will be small text. After a new structure is suggested, the old ones can be manually rewritten by a subagent. the format will also needed be updated in .claude/commands folder too as well as claude.md
 - DONE: I think the whole component of notes could just be shown in the right sidebar, above chat and simpler.

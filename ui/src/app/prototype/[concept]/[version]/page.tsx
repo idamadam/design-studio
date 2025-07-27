@@ -9,14 +9,14 @@ interface IterationPageProps {
 
 export default async function IterationPage({ params }: IterationPageProps) {
   const { concept: conceptId, version } = await params;
-  const prototype = getPrototype(conceptId);
-  const iteration = getIteration(conceptId, version);
+  const prototype = await getPrototype(conceptId);
+  const iteration = await getIteration(conceptId, version);
 
   if (!prototype || !iteration) {
     notFound();
   }
 
-  const allIterations = getAllIterations(conceptId);
+  const allIterations = await getAllIterations(conceptId);
   const currentIndex = allIterations.findIndex(i => i.version === version);
 
   // Load design notes for this iteration

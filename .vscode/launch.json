@@ -10,6 +10,7 @@
       "name": "Start UI Server",
       "program": "${workspaceFolder}/ui/node_modules/.bin/next",
       "args": ["dev"],
+      "cwd": "${workspaceFolder}/ui",
       "console": "integratedTerminal",
       "skipFiles": [
         "<node_internals>/**"
@@ -17,6 +18,28 @@
       "env": {
         "NODE_ENV": "development"
       }
+    },
+    {
+      "type": "node",
+      "request": "launch",
+      "name": "Start Backend Server",
+      "program": "${workspaceFolder}/backend/node_modules/.bin/ts-node",
+      "args": ["server.ts"],
+      "cwd": "${workspaceFolder}/backend",
+      "console": "integratedTerminal",
+      "skipFiles": [
+        "<node_internals>/**"
+      ],
+      "env": {
+        "NODE_ENV": "development"
+      }
+    }
+  ],
+  "compounds": [
+    {
+      "name": "Start Full Stack (UI + Backend)",
+      "configurations": ["Start UI Server", "Start Backend Server"],
+      "stopAll": true
     }
   ]
 }

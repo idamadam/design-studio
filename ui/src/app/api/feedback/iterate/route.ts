@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { spawn } from 'child_process';
+
+// Backend API URL - should be configurable via environment variables
+const BACKEND_API_URL = process.env.BACKEND_API_URL || 'http://localhost:3001';
 
 export async function POST(request: NextRequest) {
   try {
@@ -7,69 +9,65 @@ export async function POST(request: NextRequest) {
     console.log('\n🔄 Processing feedback request');
     console.log('📥 Request body:', body);
     
-    const { conceptId = 'ai-human-support', version = 'v5', feedback = 'test feedback', createIteration = false } = body;
+    const { conceptId, version = 'v1', feedback, createIteration = false } = body;
     
-    // Determine the prompt based on whether we want to create a new iteration
-    const prompt = createIteration 
-      ? `/iteration "${conceptId}/${version} ${feedback}"`  // Creates new iteration
-      : `"${conceptId}/${version} ${feedback}"`;           // Modifies current prototype
+    // Validate required fields
+    if (!conceptId || !feedback) {
+      return NextResponse.json({
+        success: false,
+        error: 'conceptId (prototypeId) and feedback are required'
+      }, { status: 400 });
+    }
     
-    console.log(`🎯 ${createIteration ? 'Creating new iteration' : 'Modifying current prototype'}`);
+    console.log(`🎯 ${createIteration ? 'Creating new iteration' : 'Modifying current prototype'} for ${conceptId}/${version}`);
     
-    const result = await runCommand('claude', [
-      '-p', prompt,
-      '--verbose',
-      '--output-format', 'stream-json', 
-      '--permission-mode', 'acceptEdits'
-    ]);
+    // Create job request for backend
+    const jobRequest = {
+      type: 'prototype-iterate' as const,
+      params: {
+        prototypeId: conceptId,
+        version,
+        feedback: feedback.trim(),
+        createIteration
+      }
+    };
+    
+    // Send request to backend job system
+    const backendResponse = await fetch(`${BACKEND_API_URL}/api/jobs`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(jobRequest),
+    });
+    
+    if (!backendResponse.ok) {
+      const errorText = await backendResponse.text();
+      console.error('Backend API error:', backendResponse.status, errorText);
+      
+      return NextResponse.json({
+        success: false,
+        error: `Backend API error: ${backendResponse.status} ${backendResponse.statusText}`,
+        details: errorText
+      }, { status: backendResponse.status });
+    }
+    
+    const result = await backendResponse.json();
     
     return NextResponse.json({
       success: true,
-      message: `${createIteration ? 'Iteration created' : 'Prototype modified'}`,
-      output: result.stdout,
-      error: result.stderr,
+      message: `${createIteration ? 'Iteration job created' : 'Prototype modification job created'}`,
+      jobId: result.job?.id,
+      job: result.job,
       iterationCreated: createIteration
     });
     
   } catch (error) {
-    console.error('❌ Error:', error);
+    console.error('❌ Error processing feedback request:', error);
     return NextResponse.json({
       success: false,
-      error: error instanceof Error ? error.message : 'Unknown error'
+      error: error instanceof Error ? error.message : 'Unknown error',
+      details: 'Failed to communicate with backend job system'
     }, { status: 500 });
   }
-}
-
-function runCommand(command: string, args: string[]): Promise<{stdout: string, stderr: string}> {
-  return new Promise((resolve, reject) => {
-    console.log(`🚀 Running: ${command} ${args.join(' ')}`);
-    
-    const process = spawn(command, args, {
-      stdio: ["inherit", "pipe", "pipe"],
-    });
-    let stdout = '';
-    let stderr = '';
-    
-    process.stdout.on('data', (data) => {
-      const chunk = data.toString();
-      stdout += chunk;
-      console.log('📤 stdout:', chunk.trim());
-    });
-    
-    process.stderr.on('data', (data) => {
-      const chunk = data.toString();
-      stderr += chunk;
-      console.log('⚠️  stderr:', chunk.trim());
-    });
-    
-    process.on('close', (code) => {
-      console.log(`🏁 Process closed with code: ${code}`);
-      resolve({ stdout, stderr });
-    });
-    
-    process.on('error', (error) => {
-      console.log('❌ Process error:', error.message);
-      reject(error);
-    });
-  });
 }

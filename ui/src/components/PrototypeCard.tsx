@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { ExternalLink, Calendar, GitBranch } from "lucide-react";
-import { Prototype } from "@/lib/prototypes";
+import { Prototype } from "@/lib/types";
 
 interface PrototypeCardProps {
   prototype: Prototype;
@@ -55,7 +55,7 @@ export default function PrototypeCard({ prototype }: PrototypeCardProps) {
             </div>
             <div className="flex items-center text-xs text-neutral-600">
               <GitBranch className="mr-1 h-3 w-3" />
-              {prototype.iterations.length} iteration{prototype.iterations.length !== 1 ? 's' : ''}
+              {prototype.iterations?.length || 0} iteration{(prototype.iterations?.length || 0) !== 1 ? 's' : ''}
             </div>
           </div>
           

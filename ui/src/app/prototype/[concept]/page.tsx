@@ -7,13 +7,13 @@ interface PrototypePageProps {
 
 export default async function PrototypePage({ params }: PrototypePageProps) {
   const { concept: conceptId } = await params;
-  const prototype = getPrototype(conceptId);
+  const prototype = await getPrototype(conceptId);
 
   if (!prototype) {
     notFound();
   }
 
-  const latestIteration = getLatestIteration(conceptId);
+  const latestIteration = await getLatestIteration(conceptId);
   
   if (!latestIteration) {
     notFound();

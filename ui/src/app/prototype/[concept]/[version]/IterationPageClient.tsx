@@ -6,7 +6,7 @@ import DesignNotesSimple from "./components/DesignNotesSimple";
 import { DesignNotes } from "@/lib/notes";
 import DynamicPrototype from "./components/DynamicPrototype";
 import PrototypeFrame from "./components/PrototypeFrame";
-import { Prototype, Iteration } from "@/lib/prototypes";
+import { Prototype, Iteration } from "@/lib/types";
 import { useViewportPersistence } from "@/hooks/useViewportPersistence";
 import { useStatesManager } from "@/hooks/useStatesManager";
 import IterationHeader from "./components/IterationHeader";

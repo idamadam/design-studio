@@ -13,13 +13,13 @@ interface IterationsPageProps {
 
 export default async function IterationsPage({ params }: IterationsPageProps) {
   const { concept: conceptId } = await params;
-  const prototype = getPrototype(conceptId);
+  const prototype = await getPrototype(conceptId);
 
   if (!prototype) {
     notFound();
   }
 
-  const iterations = getAllIterations(conceptId);
+  const iterations = await getAllIterations(conceptId);
   const latestIteration = iterations[0];
 
   return (
