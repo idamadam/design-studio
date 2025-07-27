@@ -82,87 +82,17 @@ Since Claude requests can be agentic and run for longer periods, the backend inc
 - **Simple Queue**: Basic job processing for Claude API requests
 - **Status Updates**: Check job progress via API endpoints
 
-## Adding New Prototypes
+## 🎨 Prototype Creation
 
-1. Create a new folder in `ui/prototypes/` with your prototype name
-2. Add your prototype React component as `v1.tsx` (or appropriate version)
-3. Add concept description in `concept.md`
-4. Create a `components/` folder for prototype-specific components
-5. Register in `ui/src/lib/prototypes.ts` with ISO timestamps (e.g., "2025-07-19T14:00:00Z")
-6. Add thumbnail to `ui/public/thumbnails/`
-7. Create design notes file `[version].notes.md` following the simplified format
+For prototype creation and development instructions, see the **workspace-specific instructions** at `/backend/workspaces/CLAUDE.md`. This file contains comprehensive guidance for:
 
-### Design Notes Format
+- Prototype development workflow and file structure
+- Design system usage with shadcn/ui components
+- Viewport controls and responsive design patterns
+- Component architecture and best practices
+- Design notes format and quality standards
 
-Design notes should be concise and actionable, limited to 3-4 bullet points maximum. Use this structure:
-
-```markdown
-# [version]: [Iteration Title] - Design Notes
-
-- Goal: [One sentence describing the main design goal or problem being solved]
-- Decision: [Key design or technical decision made and why]
-- Trade-off: [What was sacrificed or considered but not implemented]
-- Next: [Optional: One potential improvement for future iterations]
-
-Created: [current date]
-```
-
-**Examples:**
-```markdown
-# v2: Mobile Responsive Form - Design Notes
-
-- Goal: Improve form usability on mobile devices (375px viewport)
-- Decision: Used CSS Grid instead of Flexbox for better responsive control
-- Trade-off: Simplified visual hierarchy to fit mobile constraints
-- Next: Add touch-friendly input validation feedback
-
-Created: 2025-07-20
-```
-
-**Key Principles:**
-- Keep each bullet point to one clear, actionable sentence
-- Focus on the "why" behind decisions, not just the "what"
-- Document trade-offs to help future iterations
-- Notes appear in the right sidebar above chat for quick reference
-
-### Viewport Controls Integration
-
-For prototypes that need to be responsive to viewport controls:
-
-1. **Configure as responsive** in `ui/src/lib/prototypes.ts`:
-   ```typescript
-   viewport: {
-     responsive: true,
-     targetPlatform: 'web'
-   }
-   ```
-
-2. **Add viewport prop to your prototype component**:
-   ```typescript
-   interface YourPrototypeProps {
-     viewport?: 'mobile' | 'desktop' | 'large';
-   }
-   
-   export default function YourPrototype({ viewport = 'desktop' }: YourPrototypeProps) {
-     const isMobile = viewport === 'mobile';
-     // Use viewport-based logic instead of CSS media queries
-     return isMobile ? <MobileView /> : <DesktopView />;
-   }
-   ```
-
-3. **IMPORTANT**: Use viewport prop logic instead of CSS media queries (like `md:hidden`) for responsive behavior within the prototype frame.
-
-### Fixed-Size Prototypes
-
-For prototypes with fixed dimensions:
-
-```typescript
-viewport: {
-  responsive: false,
-  defaultSize: { width: 400, height: 600 },
-  targetPlatform: 'mobile'
-}
-```
+**Note**: When working in job workspaces, Claude processes automatically receive the workspace-specific instructions optimized for prototype creation.
 
 ## Design Principles
 
@@ -181,56 +111,60 @@ This project is structured to work seamlessly with AI assistants for:
 
 The consistent folder structure and naming conventions make it easy for LLMs to understand and extend the codebase.
 
-## Viewport Controls System
+## 📚 Documentation
 
-The Design Studio includes a sophisticated viewport controls system for responsive design testing:
+**Comprehensive documentation is available in the `/docs` folder:**
 
-### Architecture
+- **[Getting Started](docs/getting-started.md)** - Setup and initial configuration
+- **[Architecture Overview](docs/architecture/overview.md)** - System design and patterns
+- **[Development Guides](docs/development/)** - Frontend and backend development
+- **[Architecture Decisions](docs/decisions/)** - ADRs and technical decisions  
+- **[Implementation Guides](docs/implementation/)** - Detailed implementation docs
+- **[Current Roadmap](docs/roadmap/current-priorities.md)** - Active development priorities
 
-- **ViewportControls Component**: Provides mobile (375px), desktop (1024px), and large (2560px) viewport options
-- **PrototypeFrame Component**: Applies viewport constraints to prototype containers
-- **DynamicPrototype Component**: Passes viewport state to prototype components
-- **useViewportPersistence Hook**: Persists viewport preferences across sessions
+For Claude Code users: This CLAUDE.md file contains the core project instructions, while the `/docs` folder provides comprehensive technical documentation.
 
-### Key Components
+## 🔄 Documentation Maintenance
 
-1. **ViewportControls** (`ui/src/components/ViewportControls.tsx`): Interactive controls with emoji buttons
-2. **PrototypeFrame** (`ui/src/app/prototype/[concept]/[version]/components/PrototypeFrame.tsx`): Applies viewport dimensions
-3. **DynamicPrototype** (`ui/src/app/prototype/[concept]/[version]/components/DynamicPrototype.tsx`): Passes viewport prop to prototypes
+When making changes to the Design Studio platform, **always consider updating relevant documentation**:
 
-### Best Practices
+### When to Update Documentation
+- **Architecture changes**: Update ADRs in `/docs/decisions/` 
+- **New features**: Update development guides in `/docs/development/`
+- **API changes**: Update backend guide and implementation docs
+- **Process changes**: Update getting started guide and roadmap
+- **Configuration changes**: Update setup instructions and deployment guides
 
-- **Responsive Prototypes**: Use viewport prop instead of CSS media queries
-- **Fixed Prototypes**: Use defaultSize for consistent dimensions
-- **Mobile-First**: Consider mobile experience when designing responsive prototypes
-- **Viewport Testing**: Test prototypes at all viewport sizes during development
+### Documentation Update Workflow
+1. **Identify impact**: Determine which docs are affected by your changes
+2. **Update content**: Modify relevant documentation files
+3. **Cross-reference**: Ensure links between documents remain accurate
+4. **Validate structure**: Follow established patterns in `/docs/README.md`
 
-### Viewport-Aware Hooks
+### Key Documentation Areas
+- **`/docs/decisions/`**: Architecture Decision Records (ADRs)
+- **`/docs/implementation/`**: Technical implementation guides  
+- **`/docs/development/`**: Frontend and backend development guides
+- **`/docs/roadmap/`**: Current priorities and project status
 
-Use the `useViewportAware` hook for easier viewport-based logic:
+**Remember**: Good documentation is as important as good code for project maintainability.
 
-```typescript
-import { useViewportAware } from '@/hooks/useViewportAware';
+## Development Workflow
 
-export default function YourPrototype({ viewport }: { viewport?: ViewportSize }) {
-  const { isMobile, isDesktop, viewportWidth } = useViewportAware(viewport);
-  
-  return (
-    <div className={`p-4 ${isMobile ? 'flex-col' : 'flex-row'}`}>
-      {isMobile ? <MobileLayout /> : <DesktopLayout />}
-    </div>
-  );
-}
-```
+### Platform Development Focus
 
-For responsive classes:
+When working on the Design Studio platform itself (backend, frontend, architecture), focus on:
 
-```typescript
-import { useViewportClasses } from '@/hooks/useViewportAware';
+1. **System Architecture**: Job management, API design, database schema
+2. **Developer Experience**: Setup, testing, documentation, development tools
+3. **Integration**: Frontend-backend communication, WebSocket streaming, workspace management
+4. **Performance**: Application performance, bundle optimization, database queries
+5. **Quality**: Type safety, error handling, testing coverage
 
-const containerClasses = useViewportClasses(viewport, {
-  mobile: 'p-4 flex-col',
-  desktop: 'p-8 flex-row gap-6',
-  large: 'p-12 flex-row gap-8'
-});
-```
+### Code Quality Standards
+
+- **TypeScript**: Strict mode, proper typing, no `any` types
+- **Testing**: Comprehensive unit and integration test coverage
+- **Documentation**: Update relevant docs when making changes (see Documentation Maintenance section)
+- **Architecture**: Follow established patterns and ADRs
+- **Performance**: Consider impact on application performance and user experience
