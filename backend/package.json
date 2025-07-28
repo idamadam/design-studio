@@ -1,20 +1,14 @@
 {
   "name": "backend",
-  "version": "1.0.0",
-  "main": "server.js",
+  "version": "2.0.0",
+  "main": "simple-server.js",
   "scripts": {
     "build": "tsc",
-    "start": "node dist/server.js",
-    "dev": "ts-node server.ts",
-    "dev:watch": "ts-node --watch server.ts",
-    "test": "jest",
-    "test:watch": "jest --watch",
+    "start": "node dist/simple-server.js",
+    "dev": "ts-node simple-server.ts",
+    "dev:watch": "ts-node --watch simple-server.ts",
     "typecheck": "tsc --noEmit",
-    "migrate:prototypes": "ts-node scripts/migrate-prototypes.ts",
-    "migrate:rollback": "ts-node scripts/migrate-prototypes.ts rollback",
-    "migrate:dry-run": "ts-node scripts/migrate-prototypes.ts --dry-run",
-    "migrate:prototype-data": "ts-node scripts/migrate-prototype-data.ts",
-    "validate:migration": "ts-node scripts/validate-migration.ts"
+    "migrate:to-simple": "ts-node scripts/migrate-to-simple.ts"
   },
   "keywords": [],
   "author": "",
@@ -22,27 +16,16 @@
   "type": "commonjs",
   "description": "",
   "dependencies": {
-    "@anthropic-ai/claude-code": "^1.0.61",
-    "@types/fs-extra": "^11.0.4",
     "better-sqlite3": "^12.2.0",
     "cors": "^2.8.5",
     "dotenv": "^17.2.0",
-    "express": "^5.1.0",
-    "fs-extra": "^11.3.0",
-    "ws": "^8.18.3",
-    "zod": "^4.0.10"
+    "express": "^5.1.0"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.13",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.3",
-    "@types/jest": "^30.0.0",
     "@types/node": "^24.0.15",
-    "@types/supertest": "^6.0.3",
-    "@types/ws": "^8.18.1",
-    "jest": "^30.0.4",
-    "supertest": "^7.1.3",
-    "ts-jest": "^29.4.0",
     "ts-node": "^10.9.2",
     "typescript": "^5.8.3"
   }
