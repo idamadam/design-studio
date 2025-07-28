@@ -294,6 +294,36 @@ npx ts-node scripts/migrate-to-simple.ts
 sqlite3 prototypes.db "SELECT COUNT(*) FROM prototypes;"
 ```
 
+### Prototype Migration from File System
+
+To import existing prototypes from `ui/prototypes/` directory into the database:
+
+```bash
+# Navigate to backend directory
+cd backend
+
+# Ensure database schema is up to date (add files_json column if needed)
+sqlite3 prototypes.db "ALTER TABLE prototypes ADD COLUMN files_json TEXT;"
+
+# Run prototype migration script
+npx ts-node migrate-prototypes.ts
+
+# Verify imported prototypes
+sqlite3 prototypes.db "SELECT id, title, LENGTH(files_json) as files_size FROM prototypes;"
+```
+
+**Migration Features:**
+- **Multi-File Support**: Automatically collects all text files from prototype directories
+- **Smart Metadata**: Extracts titles and descriptions from `concept.md` and `metadata.ts`
+- **File Structure**: Preserves directory structure (components/, utils/, etc.)
+- **Error Handling**: Graceful handling of missing files and malformed directories
+- **Verification**: Shows file counts and validates database structure
+
+**Files Collected:**
+- Text files: `.tsx`, `.ts`, `.js`, `.jsx`, `.css`, `.md`, `.json`, `.html`, `.txt`
+- Excludes: `.git`, `node_modules`, `checkpoints/` directories
+- Preserves: Nested directory structures and relative paths
+
 ## Development Workflow
 
 ### Running in Development
