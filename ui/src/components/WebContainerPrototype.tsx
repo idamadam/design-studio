@@ -424,51 +424,15 @@ async function createProjectStructure(prototype: PrototypeData, apiKey?: string)
           dependencies: {
             'react': '^18.2.0',
             'react-dom': '^18.2.0',
-            '@anthropic-ai/claude-code': '^1.0.56',
-            '@radix-ui/react-accordion': '^1.2.11',
-            '@radix-ui/react-alert-dialog': '^1.1.14',
-            '@radix-ui/react-aspect-ratio': '^1.1.7',
-            '@radix-ui/react-avatar': '^1.1.10',
-            '@radix-ui/react-checkbox': '^1.3.2',
-            '@radix-ui/react-collapsible': '^1.1.11',
-            '@radix-ui/react-context-menu': '^2.2.15',
+            '@radix-ui/react-slot': '^1.2.3',
             '@radix-ui/react-dialog': '^1.1.14',
             '@radix-ui/react-dropdown-menu': '^2.1.15',
-            '@radix-ui/react-hover-card': '^1.1.14',
-            '@radix-ui/react-label': '^2.1.7',
-            '@radix-ui/react-menubar': '^1.1.15',
-            '@radix-ui/react-navigation-menu': '^1.2.13',
             '@radix-ui/react-popover': '^1.1.14',
-            '@radix-ui/react-progress': '^1.1.7',
-            '@radix-ui/react-radio-group': '^1.3.7',
-            '@radix-ui/react-scroll-area': '^1.2.9',
-            '@radix-ui/react-select': '^2.2.5',
-            '@radix-ui/react-separator': '^1.1.7',
-            '@radix-ui/react-slider': '^1.3.5',
-            '@radix-ui/react-slot': '^1.2.3',
-            '@radix-ui/react-switch': '^1.2.5',
             '@radix-ui/react-tabs': '^1.1.12',
-            '@radix-ui/react-toggle': '^1.1.9',
-            '@radix-ui/react-toggle-group': '^1.1.10',
-            '@radix-ui/react-tooltip': '^1.2.7',
             'class-variance-authority': '^0.7.1',
             'clsx': '^2.1.1',
-            'cmdk': '^1.1.1',
-            'date-fns': '^4.1.0',
-            'embla-carousel-react': '^8.6.0',
-            'input-otp': '^1.4.2',
             'lucide-react': '^0.525.0',
-            'next': '15.4.1',
-            'next-themes': '^0.4.6',
-            'react-day-picker': '^9.7.2',
-            'react-hook-form': '^7.56.0',
-            'react-resizable-panels': '^2.2.4',
-            'recharts': '^2.15.0',
-            'sonner': '^1.7.5',
-            'tailwind-merge': '^2.8.0',
-            'tailwindcss-animate': '^1.0.7',
-            'vaul': '^1.1.3',
-            'zod': '^3.25.2'
+            'tailwind-merge': '^2.8.0'
           },
           devDependencies: {
             '@types/react': '^18.2.0',
@@ -734,30 +698,72 @@ function createNestedPath(baseFiles: any, filePath: string, content: string | ob
 async function installDependencies(container: WebContainer) {
   console.log('Installing dependencies... This may take 2-3 minutes in WebContainers');
   
-  // Use npm ci for faster installs and add performance flags
-  const installProcess = await container.spawn('npm', [
-    'install', 
-    '--prefer-offline',
-    '--no-audit',
-    '--no-fund',
-    '--legacy-peer-deps'
-  ]);
+  // Verify package.json exists and is valid
+  try {
+    const packageJsonContent = await container.fs.readFile('package.json', 'utf-8');
+    const packageJson = JSON.parse(packageJsonContent);
+    console.log('📦 package.json valid:', Object.keys(packageJson.dependencies || {}).length, 'dependencies');
+  } catch (error) {
+    console.error('❌ Invalid package.json:', error);
+    throw new Error('package.json is missing or invalid');
+  }
   
-  // Stream install progress with minimal logging
+  try {
+    // Try full install first
+    await attemptInstall(container, [
+      'install', 
+      '--prefer-offline',
+      '--no-audit',
+      '--no-fund',
+      '--legacy-peer-deps'
+    ]);
+  } catch (error) {
+    console.warn('Full install failed, trying minimal install...', error);
+    
+    // Fallback to essential dependencies only
+    await attemptInstall(container, [
+      'install', 
+      'react@^18.2.0',
+      'react-dom@^18.2.0', 
+      '@radix-ui/react-slot@^1.2.3',
+      'class-variance-authority@^0.7.1',
+      'clsx@^2.1.1',
+      'lucide-react@^0.525.0',
+      'tailwind-merge@^2.8.0',
+      '--no-audit',
+      '--no-fund'
+    ]);
+  }
+}
+
+async function attemptInstall(container: WebContainer, args: string[]) {
+  const installProcess = await container.spawn('npm', args);
+  
+  // Stream install progress with error capture
   let installOutput = '';
+  let errorOutput = '';
+  
   installProcess.output.pipeTo(new WritableStream({
     write(data) {
       installOutput += data;
-      // Only log important messages, not every package
-      if (data.includes('added') || data.includes('packages') || data.includes('vulnerabilities')) {
-        console.log('📦', data.trim());
-      }
+      // Log all output during error debugging
+      console.log('📦 npm:', data.trim());
+    }
+  }));
+
+  // Capture error output
+  installProcess.error?.pipeTo(new WritableStream({
+    write(data) {
+      errorOutput += data;
+      console.error('📦 npm error:', data.trim());
     }
   }));
 
   const exitCode = await installProcess.exit;
   if (exitCode !== 0) {
-    throw new Error(`npm install failed with exit code ${exitCode}`);
+    console.error('Full npm install output:', installOutput);
+    console.error('Full npm error output:', errorOutput);
+    throw new Error(`npm install failed with exit code ${exitCode}. Check console for details.`);
   }
   
   console.log('✅ Dependencies installed successfully');
