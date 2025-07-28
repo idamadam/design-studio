@@ -3,6 +3,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { WebContainer } from '@webcontainer/api';
 import { apiClient, PrototypeData } from '@/lib/simple-api-client';
+import { ClaudeWebContainerIntegration } from '@/lib/claude-webcontainer';
+import { secretStore } from '@/lib/secret-store';
 
 interface ViewportSize {
   width: number;
@@ -12,6 +14,8 @@ interface ViewportSize {
 interface WebContainerPrototypeProps {
   prototypeId: string;
   viewport?: ViewportSize;
+  apiKey?: string;
+  onClaudeOutput?: (output: string) => void;
 }
 
 // Global WebContainer instance management
@@ -44,12 +48,16 @@ async function getWebContainerInstance(): Promise<WebContainer> {
 
 export default function WebContainerPrototype({ 
   prototypeId, 
-  viewport 
+  viewport,
+  apiKey,
+  onClaudeOutput
 }: WebContainerPrototypeProps) {
   const [webcontainer, setWebcontainer] = useState<WebContainer | null>(null);
   const [url, setUrl] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [claudeIntegration, setClaudeIntegration] = useState<ClaudeWebContainerIntegration | null>(null);
+  const [claudeReady, setClaudeReady] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const initializingRef = useRef(false);
 
@@ -66,14 +74,42 @@ export default function WebContainerPrototype({
         const container = await getWebContainerInstance();
         setWebcontainer(container);
 
+        // Store API key in secret store if provided
+        if (apiKey) {
+          secretStore.setSecret('ANTHROPIC_API_KEY', apiKey);
+        }
+
         // Load prototype data
         const prototype = await apiClient.getPrototype(prototypeId);
         
         // Mount file system (this will replace previous files)
-        await mountPrototypeFiles(container, prototype);
+        await mountPrototypeFiles(container, prototype, apiKey);
         
         // Install dependencies
         await installDependencies(container);
+        
+        // Initialize Claude integration
+        const claude = new ClaudeWebContainerIntegration(container);
+        setClaudeIntegration(claude);
+        
+        // Set up Claude output forwarding
+        if (onClaudeOutput) {
+          claude.onFileChange((event) => {
+            onClaudeOutput(`File ${event.type}: ${event.path}`);
+          });
+        }
+        
+        // Install Claude CLI if API key is available
+        if (apiKey) {
+          try {
+            await claude.installClaude();
+            setClaudeReady(true);
+            onClaudeOutput?.('Claude CLI installed and ready');
+          } catch (error) {
+            console.error('Failed to install Claude CLI:', error);
+            onClaudeOutput?.(`Claude CLI installation failed: ${error}`);
+          }
+        }
         
         // Start dev server
         const serverUrl = await startDevServer(container);
@@ -94,8 +130,50 @@ export default function WebContainerPrototype({
     // Don't teardown on unmount since other components might be using it
     return () => {
       // Component cleanup but keep WebContainer alive
+      claudeIntegration?.destroy();
     };
   }, [prototypeId]);
+
+  // Effect to handle API key changes
+  useEffect(() => {
+    if (apiKey && claudeIntegration && !claudeReady) {
+      secretStore.setSecret('ANTHROPIC_API_KEY', apiKey);
+      
+      claudeIntegration.installClaude()
+        .then(() => {
+          setClaudeReady(true);
+          onClaudeOutput?.('Claude CLI installed and ready');
+        })
+        .catch((error) => {
+          console.error('Failed to install Claude CLI:', error);
+          onClaudeOutput?.(`Claude CLI installation failed: ${error}`);
+        });
+    }
+  }, [apiKey, claudeIntegration, claudeReady, onClaudeOutput]);
+
+  // Expose Claude integration methods
+  const executeClaudeCommand = async (command: string) => {
+    if (!claudeIntegration) {
+      throw new Error('Claude integration not initialized');
+    }
+    
+    return claudeIntegration.executeClaudeCommand(command, onClaudeOutput);
+  };
+
+  // Attach methods to window for external access (for testing/debugging)
+  useEffect(() => {
+    if (typeof window !== 'undefined' && claudeIntegration) {
+      (window as any).claudeWebContainer = {
+        executeCommand: executeClaudeCommand,
+        modifyFile: claudeIntegration.modifyFile.bind(claudeIntegration),
+        createFile: claudeIntegration.createFile.bind(claudeIntegration),
+        askQuestion: claudeIntegration.askQuestion.bind(claudeIntegration),
+        readFile: claudeIntegration.readFile.bind(claudeIntegration),
+        writeFile: claudeIntegration.writeFile.bind(claudeIntegration),
+        isReady: claudeReady
+      };
+    }
+  }, [claudeIntegration, claudeReady]);
 
   if (loading) {
     return <div className="flex items-center justify-center h-96">
@@ -121,12 +199,182 @@ export default function WebContainerPrototype({
   );
 }
 
+function createShadcnComponents(): Record<string, any> {
+  // Core shadcn/ui components with essential functionality
+  return {
+    'button.tsx': {
+      file: {
+        contents: `import * as React from "react"
+import { Slot } from "@radix-ui/react-slot"
+import { cva, type VariantProps } from "class-variance-authority"
+import { cn } from "@/lib/utils"
+
+const buttonVariants = cva(
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  {
+    variants: {
+      variant: {
+        default: "bg-primary text-primary-foreground shadow hover:bg-primary/90",
+        destructive: "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90",
+        outline: "border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground",
+        secondary: "bg-secondary text-secondary-foreground shadow-sm hover:bg-secondary/80",
+        ghost: "hover:bg-accent hover:text-accent-foreground",
+        link: "text-primary underline-offset-4 hover:underline",
+      },
+      size: {
+        default: "h-9 px-4 py-2",
+        sm: "h-8 rounded-md px-3 text-xs",
+        lg: "h-10 rounded-md px-8",
+        icon: "h-9 w-9",
+      },
+    },
+    defaultVariants: {
+      variant: "default",
+      size: "default",
+    },
+  }
+)
+
+export interface ButtonProps
+  extends React.ButtonHTMLAttributes<HTMLButtonElement>,
+    VariantProps<typeof buttonVariants> {
+  asChild?: boolean
+}
+
+const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
+  ({ className, variant, size, asChild = false, ...props }, ref) => {
+    const Comp = asChild ? Slot : "button"
+    return (
+      <Comp
+        className={cn(buttonVariants({ variant, size, className }))}
+        ref={ref}
+        {...props}
+      />
+    )
+  }
+)
+Button.displayName = "Button"
+
+export { Button, buttonVariants }`
+      }
+    },
+    'input.tsx': {
+      file: {
+        contents: `import * as React from "react"
+import { cn } from "@/lib/utils"
+
+export interface InputProps
+  extends React.InputHTMLAttributes<HTMLInputElement> {}
+
+const Input = React.forwardRef<HTMLInputElement, InputProps>(
+  ({ className, type, ...props }, ref) => {
+    return (
+      <input
+        type={type}
+        className={cn(
+          "flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+          className
+        )}
+        ref={ref}
+        {...props}
+      />
+    )
+  }
+)
+Input.displayName = "Input"
+
+export { Input }`
+      }
+    },
+    'card.tsx': {
+      file: {
+        contents: `import * as React from "react"
+import { cn } from "@/lib/utils"
+
+const Card = React.forwardRef<
+  HTMLDivElement,
+  React.HTMLAttributes<HTMLDivElement>
+>(({ className, ...props }, ref) => (
+  <div
+    ref={ref}
+    className={cn(
+      "rounded-xl border bg-card text-card-foreground shadow",
+      className
+    )}
+    {...props}
+  />
+))
+Card.displayName = "Card"
+
+const CardHeader = React.forwardRef<
+  HTMLDivElement,
+  React.HTMLAttributes<HTMLDivElement>
+>(({ className, ...props }, ref) => (
+  <div
+    ref={ref}
+    className={cn("flex flex-col space-y-1.5 p-6", className)}
+    {...props}
+  />
+))
+CardHeader.displayName = "CardHeader"
+
+const CardTitle = React.forwardRef<
+  HTMLParagraphElement,
+  React.HTMLAttributes<HTMLHeadingElement>
+>(({ className, ...props }, ref) => (
+  <h3
+    ref={ref}
+    className={cn("font-semibold leading-none tracking-tight", className)}
+    {...props}
+  />
+))
+CardTitle.displayName = "CardTitle"
+
+const CardDescription = React.forwardRef<
+  HTMLParagraphElement,
+  React.HTMLAttributes<HTMLParagraphElement>
+>(({ className, ...props }, ref) => (
+  <p
+    ref={ref}
+    className={cn("text-sm text-muted-foreground", className)}
+    {...props}
+  />
+))
+CardDescription.displayName = "CardDescription"
+
+const CardContent = React.forwardRef<
+  HTMLDivElement,
+  React.HTMLAttributes<HTMLDivElement>
+>(({ className, ...props }, ref) => (
+  <div ref={ref} className={cn("p-6 pt-0", className)} {...props} />
+))
+CardContent.displayName = "CardContent"
+
+const CardFooter = React.forwardRef<
+  HTMLDivElement,
+  React.HTMLAttributes<HTMLDivElement>
+>(({ className, ...props }, ref) => (
+  <div
+    ref={ref}
+    className={cn("flex items-center p-6 pt-0", className)}
+    {...props}
+  />
+))
+CardFooter.displayName = "CardFooter"
+
+export { Card, CardHeader, CardFooter, CardTitle, CardDescription, CardContent }`
+      }
+    }
+  };
+}
+
 async function mountPrototypeFiles(
   container: WebContainer, 
-  prototype: PrototypeData
+  prototype: PrototypeData,
+  apiKey?: string
 ) {
   // Create project structure
-  const files = await createProjectStructure(prototype);
+  const files = await createProjectStructure(prototype, apiKey);
   
   // Validate file structure before mounting
   console.log('Files structure to mount:', Object.keys(files));
@@ -142,7 +390,7 @@ async function mountPrototypeFiles(
   }
 }
 
-async function createProjectStructure(prototype: PrototypeData) {
+async function createProjectStructure(prototype: PrototypeData, apiKey?: string) {
   // Default project template with correct WebContainer format
   const files = {
     'package.json': {
@@ -159,11 +407,51 @@ async function createProjectStructure(prototype: PrototypeData) {
           dependencies: {
             'react': '^18.2.0',
             'react-dom': '^18.2.0',
-            '@radix-ui/react-slot': '^1.0.2',
-            'class-variance-authority': '^0.7.0',
-            'clsx': '^2.0.0',
-            'lucide-react': '^0.300.0',
-            'tailwind-merge': '^2.0.0'
+            '@anthropic-ai/claude-code': '^1.0.56',
+            '@radix-ui/react-accordion': '^1.2.11',
+            '@radix-ui/react-alert-dialog': '^1.1.14',
+            '@radix-ui/react-aspect-ratio': '^1.1.7',
+            '@radix-ui/react-avatar': '^1.1.10',
+            '@radix-ui/react-checkbox': '^1.3.2',
+            '@radix-ui/react-collapsible': '^1.1.11',
+            '@radix-ui/react-context-menu': '^2.2.15',
+            '@radix-ui/react-dialog': '^1.1.14',
+            '@radix-ui/react-dropdown-menu': '^2.1.15',
+            '@radix-ui/react-hover-card': '^1.1.14',
+            '@radix-ui/react-label': '^2.1.7',
+            '@radix-ui/react-menubar': '^1.1.15',
+            '@radix-ui/react-navigation-menu': '^1.2.13',
+            '@radix-ui/react-popover': '^1.1.14',
+            '@radix-ui/react-progress': '^1.1.7',
+            '@radix-ui/react-radio-group': '^1.3.7',
+            '@radix-ui/react-scroll-area': '^1.2.9',
+            '@radix-ui/react-select': '^2.2.5',
+            '@radix-ui/react-separator': '^1.1.7',
+            '@radix-ui/react-slider': '^1.3.5',
+            '@radix-ui/react-slot': '^1.2.3',
+            '@radix-ui/react-switch': '^1.2.5',
+            '@radix-ui/react-tabs': '^1.1.12',
+            '@radix-ui/react-toggle': '^1.1.9',
+            '@radix-ui/react-toggle-group': '^1.1.10',
+            '@radix-ui/react-tooltip': '^1.2.7',
+            'class-variance-authority': '^0.7.1',
+            'clsx': '^2.1.1',
+            'cmdk': '^1.1.1',
+            'date-fns': '^4.1.0',
+            'embla-carousel-react': '^8.6.0',
+            'input-otp': '^1.4.2',
+            'lucide-react': '^0.525.0',
+            'next': '15.4.1',
+            'next-themes': '^0.4.6',
+            'react-day-picker': '^9.7.2',
+            'react-hook-form': '^7.56.0',
+            'react-resizable-panels': '^2.2.4',
+            'recharts': '^2.15.0',
+            'sonner': '^1.7.5',
+            'tailwind-merge': '^2.8.0',
+            'tailwindcss-animate': '^1.0.7',
+            'vaul': '^1.1.3',
+            'zod': '^3.25.2'
           },
           devDependencies: {
             '@types/react': '^18.2.0',
@@ -182,9 +470,15 @@ async function createProjectStructure(prototype: PrototypeData) {
       file: {
         contents: `import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import path from 'path';
 
 export default defineConfig({
   plugins: [react()],
+  resolve: {
+    alias: {
+      "@": path.resolve(__dirname, "./src"),
+    },
+  },
   server: {
     port: 3000,
     host: true
@@ -239,7 +533,71 @@ root.render(<App />);`
           file: {
             contents: '@tailwind base;\n@tailwind components;\n@tailwind utilities;'
           }
+        },
+        'lib': {
+          directory: {
+            'utils.ts': {
+              file: {
+                contents: `import { clsx, type ClassValue } from "clsx"
+import { twMerge } from "tailwind-merge"
+
+export function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs))
+}`
+              }
+            }
+          }
+        },
+        'components': {
+          directory: {
+            'ui': {
+              directory: createShadcnComponents()
+            }
+          }
         }
+      }
+    },
+    'tsconfig.json': {
+      file: {
+        contents: JSON.stringify({
+          compilerOptions: {
+            target: "ES2020",
+            useDefineForClassFields: true,
+            lib: ["ES2020", "DOM", "DOM.Iterable"],
+            module: "ESNext",
+            skipLibCheck: true,
+            moduleResolution: "bundler",
+            allowImportingTsExtensions: true,
+            resolveJsonModule: true,
+            isolatedModules: true,
+            noEmit: true,
+            jsx: "react-jsx",
+            strict: true,
+            noUnusedLocals: true,
+            noUnusedParameters: true,
+            noFallthroughCasesInSwitch: true,
+            baseUrl: ".",
+            paths: {
+              "@/*": ["./src/*"]
+            }
+          },
+          include: ["src"],
+          references: [{ path: "./tsconfig.node.json" }]
+        }, null, 2)
+      }
+    },
+    'tsconfig.node.json': {
+      file: {
+        contents: JSON.stringify({
+          compilerOptions: {
+            composite: true,
+            skipLibCheck: true,
+            module: "ESNext",
+            moduleResolution: "bundler",
+            allowSyntheticDefaultImports: true
+          },
+          include: ["vite.config.ts"]
+        }, null, 2)
       }
     },
     'index.html': {
@@ -259,6 +617,22 @@ root.render(<App />);`
       }
     }
   };
+
+  // Add API key via .env file if provided
+  if (apiKey) {
+    files['.env'] = {
+      file: {
+        contents: `ANTHROPIC_API_KEY=${apiKey}\nNODE_ENV=development`
+      }
+    };
+    
+    // Add .env to .gitignore
+    files['.gitignore'] = {
+      file: {
+        contents: '.env\nnode_modules/\ndist/\n.DS_Store\n*.log'
+      }
+    };
+  }
 
   // Add multi-file support if available
   if (prototype.files_json) {
