@@ -424,15 +424,15 @@ async function createProjectStructure(prototype: PrototypeData, apiKey?: string)
           dependencies: {
             'react': '^18.2.0',
             'react-dom': '^18.2.0',
-            '@radix-ui/react-slot': '^1.2.3',
-            '@radix-ui/react-dialog': '^1.1.14',
-            '@radix-ui/react-dropdown-menu': '^2.1.15',
-            '@radix-ui/react-popover': '^1.1.14',
-            '@radix-ui/react-tabs': '^1.1.12',
-            'class-variance-authority': '^0.7.1',
-            'clsx': '^2.1.1',
-            'lucide-react': '^0.525.0',
-            'tailwind-merge': '^2.8.0'
+            '@radix-ui/react-slot': '^1.0.2',
+            '@radix-ui/react-dialog': '^1.0.4',
+            '@radix-ui/react-dropdown-menu': '^2.0.6',
+            '@radix-ui/react-popover': '^1.0.6',
+            '@radix-ui/react-tabs': '^1.0.4',
+            'class-variance-authority': '^0.7.0',
+            'clsx': '^2.0.0',
+            'lucide-react': '^0.300.0',
+            'tailwind-merge': '^2.0.0'
           },
           devDependencies: {
             '@types/react': '^18.2.0',
@@ -725,11 +725,11 @@ async function installDependencies(container: WebContainer) {
       'install', 
       'react@^18.2.0',
       'react-dom@^18.2.0', 
-      '@radix-ui/react-slot@^1.2.3',
-      'class-variance-authority@^0.7.1',
-      'clsx@^2.1.1',
-      'lucide-react@^0.525.0',
-      'tailwind-merge@^2.8.0',
+      '@radix-ui/react-slot@^1.0.2',
+      'class-variance-authority@^0.7.0',
+      'clsx@^2.0.0',
+      'lucide-react@^0.300.0',
+      'tailwind-merge@^2.0.0',
       '--no-audit',
       '--no-fund'
     ]);
@@ -746,8 +746,11 @@ async function attemptInstall(container: WebContainer, args: string[]) {
   installProcess.output.pipeTo(new WritableStream({
     write(data) {
       installOutput += data;
-      // Log all output during error debugging
-      console.log('📦 npm:', data.trim());
+      // Clean up ANSI escape sequences and only log meaningful messages
+      const cleaned = data.replace(/\x1b\[[0-9;]*[mGK]/g, '').trim();
+      if (cleaned && !cleaned.match(/^[|/\\-]$/) && cleaned !== '�') {
+        console.log('📦 npm:', cleaned);
+      }
     }
   }));
 
@@ -755,7 +758,10 @@ async function attemptInstall(container: WebContainer, args: string[]) {
   installProcess.error?.pipeTo(new WritableStream({
     write(data) {
       errorOutput += data;
-      console.error('📦 npm error:', data.trim());
+      const cleaned = data.replace(/\x1b\[[0-9;]*[mGK]/g, '').trim();
+      if (cleaned && cleaned !== '�') {
+        console.error('📦 npm error:', cleaned);
+      }
     }
   }));
 
