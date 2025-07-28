@@ -1,39 +1,217 @@
-import { notFound } from "next/navigation";
-import { getPrototype } from "@/lib/prototypes";
-import { getCurrentPrototype } from "@/lib/prototypes";
-import { getIterationNotes } from "@/lib/notes";
-import IterationPageClient from "./IterationPageClient";
+'use client';
 
-interface PrototypePageProps {
-  params: Promise<{ concept: string }>;
-}
+import { useState, useEffect, useRef } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { apiClient, PrototypeData, StreamEvent } from '@/lib/simple-api-client';
+import DatabasePrototype from '@/components/DatabasePrototype';
+import { Button } from '@/components/ui/button';
+import { ArrowLeft, Send, Loader2 } from 'lucide-react';
 
-export default async function PrototypePage({ params }: PrototypePageProps) {
-  const { concept: conceptId } = await params;
-  const prototype = await getPrototype(conceptId);
+export default function PrototypePage() {
+  const { concept: prototypeId } = useParams();
+  const router = useRouter();
+  const [prototype, setPrototype] = useState<PrototypeData | null>(null);
+  const [command, setCommand] = useState('');
+  const [modifying, setModifying] = useState(false);
+  const [output, setOutput] = useState('');
+  const [showOutput, setShowOutput] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  if (!prototype) {
-    notFound();
+  useEffect(() => {
+    if (prototypeId) {
+      loadPrototype();
+    }
+  }, [prototypeId]);
+
+  const loadPrototype = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const data = await apiClient.getPrototype(prototypeId as string);
+      setPrototype(data);
+    } catch (err) {
+      console.error('Failed to load prototype:', err);
+      setError(err instanceof Error ? err.message : 'Failed to load prototype');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleModify = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (!command.trim() || modifying || !prototypeId) {
+      return;
+    }
+
+    setModifying(true);
+    setOutput('');
+    setShowOutput(true);
+
+    try {
+      await apiClient.modifyPrototype(prototypeId as string, command.trim(), (event: StreamEvent) => {
+        if (event.type === 'output' && event.message) {
+          setOutput(prev => prev + event.message + '\n');
+        } else if (event.type === 'error' && event.message) {
+          setOutput(prev => prev + `ERROR: ${event.message}\n`);
+        } else if (event.type === 'complete') {
+          setOutput(prev => prev + `\n✅ Prototype modified successfully! Reloading...\n`);
+          setTimeout(() => {
+            setShowOutput(false);
+            setCommand('');
+            loadPrototype(); // Reload the prototype to show changes
+          }, 1000);
+        } else if (event.type === 'failed') {
+          setOutput(prev => prev + `\n❌ Failed to modify prototype: ${event.error || 'Unknown error'}\n`);
+        }
+      });
+    } catch (error) {
+      console.error('Failed to modify prototype:', error);
+      setOutput(prev => prev + `\n❌ Error: ${error instanceof Error ? error.message : 'Failed to modify prototype'}\n`);
+    } finally {
+      setModifying(false);
+    }
+  };
+
+  const handleCloseOutput = () => {
+    setShowOutput(false);
+    setOutput('');
+    setCommand('');
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-neutral-50 flex items-center justify-center">
+        <div className="animate-spin h-8 w-8 border-2 border-neutral-300 border-t-neutral-900 rounded-full"></div>
+      </div>
+    );
   }
 
-  // Load current prototype instead of specific version
-  const currentPrototype = await getCurrentPrototype(conceptId);
-  
-  if (!currentPrototype) {
-    notFound();
+  if (error || !prototype) {
+    return (
+      <div className="min-h-screen bg-neutral-50 flex items-center justify-center">
+        <div className="text-center">
+          <h1 className="text-2xl font-bold text-neutral-900 mb-4">
+            {error || 'Prototype Not Found'}
+          </h1>
+          <p className="text-neutral-600 mb-6">
+            {error || `No prototype found with ID "${prototypeId}"`}
+          </p>
+          <Button 
+            onClick={() => router.push('/')}
+            className="flex items-center space-x-2"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            <span>Back to Gallery</span>
+          </Button>
+        </div>
+      </div>
+    );
   }
-
-  // Load design notes for current prototype
-  const designNotes = await getIterationNotes(conceptId, 'current');
 
   return (
-    <IterationPageClient 
-      prototype={prototype} 
-      iteration={currentPrototype} 
-      designNotes={designNotes} 
-      conceptId={conceptId} 
-      checkpointId="current"
-      isCurrentCheckpoint={true}
-    />
+    <div className="min-h-screen bg-neutral-50 flex flex-col">
+      {/* Header */}
+      <div className="bg-white border-b border-neutral-200 p-4">
+        <div className="flex items-center justify-between max-w-7xl mx-auto">
+          <div className="flex items-center space-x-4">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => router.push('/')}
+              className="flex items-center space-x-2 text-blue-600 hover:text-blue-700"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span>Back to Gallery</span>
+            </Button>
+            <div className="h-6 w-px bg-neutral-300" />
+            <div>
+              <h1 className="text-xl font-semibold text-neutral-900">{prototype.title}</h1>
+              {prototype.description && (
+                <p className="text-sm text-neutral-600">{prototype.description}</p>
+              )}
+            </div>
+          </div>
+          <div className="text-sm text-neutral-500">
+            Updated {new Date(prototype.updated_at).toLocaleDateString()}
+          </div>
+        </div>
+      </div>
+
+      {/* Main Content */}
+      <div className="flex-1 flex">
+        {/* Prototype Preview */}
+        <div className="flex-1 p-8">
+          <div className="max-w-6xl mx-auto bg-white rounded-lg shadow-lg p-8 min-h-[600px]">
+            <DatabasePrototype prototypeId={prototypeId as string} />
+          </div>
+        </div>
+
+        {/* Command Panel */}
+        <div className="w-80 bg-white border-l border-neutral-200 flex flex-col">
+          <div className="p-4 border-b border-neutral-200">
+            <h2 className="font-semibold text-neutral-900">Modify Prototype</h2>
+            <p className="text-sm text-neutral-600 mt-1">
+              Tell Claude what changes you'd like to make
+            </p>
+          </div>
+
+          <div className="flex-1 p-4">
+            {showOutput ? (
+              <div className="h-full flex flex-col">
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="font-medium text-neutral-900">Claude Output</h3>
+                  {!modifying && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={handleCloseOutput}
+                      className="text-neutral-600"
+                    >
+                      Close
+                    </Button>
+                  )}
+                </div>
+                <div className="flex-1 bg-black text-green-400 rounded text-xs p-3 font-mono whitespace-pre-wrap overflow-auto">
+                  {output}
+                  {modifying && (
+                    <span className="inline-block w-1 h-3 bg-green-400 animate-pulse ml-1"></span>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={handleModify} className="h-full flex flex-col">
+                <div className="flex-1">
+                  <textarea
+                    ref={textareaRef}
+                    value={command}
+                    onChange={(e) => setCommand(e.target.value)}
+                    placeholder="Describe the changes you want to make..."
+                    className="w-full h-full p-3 text-sm border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
+                    disabled={modifying}
+                  />
+                </div>
+                <div className="pt-4">
+                  <Button
+                    type="submit"
+                    disabled={modifying || !command.trim()}
+                    className="w-full flex items-center justify-center space-x-2 bg-blue-600 hover:bg-blue-700"
+                  >
+                    {modifying ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Send className="h-4 w-4" />
+                    )}
+                    <span>{modifying ? 'Modifying...' : 'Run Command'}</span>
+                  </Button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
