@@ -15,14 +15,14 @@ This is a Next.js 15 design studio with:
 The user wants to create a new design concept with the following idea: $ARGUMENTS
 
 ## Process
-1. **Generate a concept ID**: Create a kebab-case ID from their idea (e.g., "dashboard-analytics" or "mobile-onboarding")
+1. **Use the UUID at the start of the prompt as the concept-id**: Use the UUID as the ID for the prototype
 
 2. **Create the checkpoint-based file structure**:
-   - `/prototypes/[concept-id]/current.tsx` - Main React component (always the latest working version)
-   - `/prototypes/[concept-id]/checkpoints/` - Directory for automatic checkpoint history
-   - `/prototypes/[concept-id]/concept.md` - Overall concept documentation
-   - `/prototypes/[concept-id]/metadata.ts` - Prototype configuration and metadata
-   - `/prototypes/[concept-id]/components/` - Directory for prototype-specific components
+   - `./[concept-id]/current.tsx` - Main React component (always the latest working version)
+   - `./[concept-id]/checkpoints/` - Directory for automatic checkpoint history
+   - `./[concept-id]/concept.md` - Overall concept documentation
+   - `./[concept-id]/metadata.ts` - Prototype configuration and metadata
+   - `./[concept-id]/components/` - Directory for prototype-specific components
    - `/public/thumbnails/[concept-id].svg` - Simple SVG thumbnail
 
 3. **Build the prototype**: Create a functional React component in `current.tsx` that demonstrates their idea using:
@@ -30,7 +30,7 @@ The user wants to create a new design concept with the following idea: $ARGUMENT
    - Tailwind CSS classes
    - Responsive design principles
    - Modern interactions and animations
-   - Create prototype-specific components in the `/prototypes/[concept-id]/components/` directory when needed
+   - Create prototype-specific components in the `./[concept-id]/components/` directory when needed
 
 4. **Set up metadata**: Create metadata.ts with:
    - Clear title and description

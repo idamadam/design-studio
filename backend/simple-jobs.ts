@@ -32,6 +32,42 @@ export default class SimpleJobManager {
       // Remove completed/failed jobs from activeJobs to prevent cleanup race condition
       this.activeJobs.delete(completedJobId);
       console.log(`[JobManager] Removed completed job ${completedJobId} from active jobs`);
+      
+      // Register prototype in database if this was a successful prototype-create job
+      if (jobType === 'prototype-create' && prototypeId) {
+        const completedJob = this.db.getJob(completedJobId);
+        if (completedJob && completedJob.status === 'completed') {
+          try {
+            const prototypeData = {
+              id: prototypeId,
+              title: parameters?.idea || 'New Prototype',
+              description: `Prototype created from idea: ${parameters?.idea || 'No description'}`,
+              tags: ['prototype', 'generated'],
+              viewport: {
+                responsive: true,
+                targetPlatform: 'web' as const
+              }
+            };
+            
+            const dbPrototype = this.db.createPrototype(prototypeData);
+            console.log(`[JobManager] Registered prototype ${dbPrototype.id} in database`);
+            
+            // Create the initial "current" iteration
+            const iterationData = {
+              prototypeId: prototypeId,
+              version: 'current',
+              title: 'Initial Implementation',
+              description: `Initial prototype implementation for: ${parameters?.idea || 'New prototype'}`,
+              notes: 'Automatically created from prototype-create job'
+            };
+            
+            const dbIteration = this.db.createIteration(iterationData);
+            console.log(`[JobManager] Created initial iteration ${dbIteration.id} for prototype ${prototypeId}`);
+          } catch (error) {
+            console.error(`[JobManager] Failed to register prototype ${prototypeId}:`, error);
+          }
+        }
+      }
     });
     
     try {

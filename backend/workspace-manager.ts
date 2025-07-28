@@ -25,7 +25,7 @@ export default class WorkspaceManager {
   }
 
   /**
-   * Initialize workspace by copying prototype templates
+   * Initialize workspace by copying prototype templates and workspace-specific files
    */
   async initializeWorkspace(workspaceDir: string): Promise<void> {
     try {
@@ -36,6 +36,21 @@ export default class WorkspaceManager {
         // Skip copying node_modules if they exist
         filter: (src: string) => !src.includes('node_modules')
       });
+
+      // Copy workspace-specific CLAUDE.md with specialized instructions
+      const workspacesConfigDir = path.resolve(__dirname, 'workspaces');
+      const workspaceClaudeMd = path.join(workspacesConfigDir, 'CLAUDE.md');
+      if (await fs.pathExists(workspaceClaudeMd)) {
+        await fs.copy(workspaceClaudeMd, path.join(workspaceDir, 'CLAUDE.md'));
+      }
+
+      // Copy workspace-specific .claude folder
+      const workspaceClaudeFolder = path.join(workspacesConfigDir, '.claude');
+      if (await fs.pathExists(workspaceClaudeFolder)) {
+        await fs.copy(workspaceClaudeFolder, path.join(workspaceDir, '.claude'), {
+          preserveTimestamps: true
+        });
+      }
     } catch (error) {
       console.error(`Failed to initialize workspace ${workspaceDir}:`, error);
       throw new Error(`Workspace initialization failed: ${error instanceof Error ? error.message : 'Unknown error'}`);

@@ -46,6 +46,7 @@ app.post('/api/jobs', async (req: Request<{}, any, CreateJobRequest>, res: Respo
     
     switch (type) {
       case 'prototype-create':
+        prototypeId = randomUUID();
         jobCommand = `/prototype "${params.idea}"`;
         break;
         
@@ -157,7 +158,8 @@ app.post('/api/jobs/stream', async (req: Request<{}, any, CreateJobRequest>, res
     
     switch (type) {
       case 'prototype-create':
-        jobCommand = `/prototype "${params.idea}"`;
+        prototypeId = randomUUID();
+        jobCommand = `/prototype "${prototypeId}" "${params.idea}"`;
         break;
         
       case 'prototype-iterate':
