@@ -29,18 +29,22 @@ git clone <repository-url> design-studio
 cd design-studio
 ```
 
-### 2. Backend Setup
+### 2. Backend Setup (Simplified)
 
 ```bash
 cd backend
 npm install
-npm start          # Starts backend server on port 3001
+npm run build              # Compile TypeScript
+npm run start:simple       # Start simplified server on port 3001
+
+# Or for development with hot reload:
+npm run dev:simple
 ```
 
-The backend provides:
-- Job management API for Claude integration
-- WebSocket streaming for real-time updates
-- SQLite database for metadata storage
+The simplified backend provides:
+- Direct Claude CLI execution with SSE streaming
+- 4 essential REST endpoints for prototype management
+- SQLite database with component code stored directly
 
 ### 3. Frontend Setup
 
@@ -52,47 +56,82 @@ npm run dev        # Starts Next.js dev server on port 3000
 
 The frontend provides:
 - Prototype gallery interface
-- Real-time job progress tracking
+- Real-time streaming feedback during creation/modification
 - Interactive prototype viewer with viewport controls
 
 ### 4. Verify Setup
 
-1. **Backend health**: Visit `http://localhost:3001/api/jobs` - should return empty array
-2. **Frontend**: Visit `http://localhost:3000` - should show prototype gallery
-3. **Integration**: Try creating a prototype through the UI
+1. **Backend health**: Visit `http://localhost:3001/health` - should return `{"status":"ok"}`
+2. **API test**: Visit `http://localhost:3001/api/prototypes` - should return prototype list
+3. **Frontend**: Visit `http://localhost:3000` - should show prototype gallery
+4. **Integration**: Try creating a prototype through command input
 
-## Development Workflow
+### 5. Database Migration (If Upgrading)
+
+If migrating from the complex system:
+
+```bash
+cd backend
+npx ts-node scripts/migrate-to-simple.ts
+
+# Verify migration
+sqlite3 prototypes.db "SELECT COUNT(*) FROM prototypes;"
+```
+
+## Development Workflow (Simplified)
 
 ### Creating New Prototypes
 
-1. **Via UI**: Use the "Create Prototype" interface in the gallery
-2. **Via API**: Send POST request to `/api/jobs` with prototype creation job
-3. **Via Claude Code**: Use the workspace system for AI-assisted development
+1. **Command-Based (Recommended)**: Use natural language commands via API or UI
+   - Example: `"Create a modern contact form with validation"`
+   - Real-time streaming shows Claude's work
+   - Component code stored directly in database
 
-### Working with Workspaces
+2. **Legacy File-Based**: For advanced users preferring direct code editing
+   - Uses workspace system with auto-checkpointing
+   - Files in `ui/prototypes/concept-name/current.tsx`
+   - Will be deprecated in Phase 4
 
-Design Studio uses isolated workspaces for Claude processes:
+### API Usage
+
+The simplified backend provides 4 endpoints:
 
 ```bash
-backend/
-├── workspaces/          # Job-specific working directories
-│   ├── job-abc123/     # Isolated workspace for each Claude job
-│   └── job-def456/
-└── templates/           # Master copy of prototype templates
-    ├── ai-attention-ui/
-    └── starter-form/
+# Create prototype with streaming
+curl -X POST http://localhost:3001/api/prototypes/create \
+  -H "Content-Type: application/json" \
+  -d '{"idea": "A todo app with dark mode"}'
+
+# Modify existing prototype  
+curl -X POST http://localhost:3001/api/prototypes/{id}/modify \
+  -H "Content-Type: application/json" \
+  -d '{"command": "Add delete button to each item"}'
+
+# List all prototypes
+curl http://localhost:3001/api/prototypes
+
+# Get single prototype with code
+curl http://localhost:3001/api/prototypes/{id}
 ```
 
-### File Organization
+### Database Structure
 
-Prototypes follow this structure:
+Component code is now stored directly in the database:
+
+```
+prototypes.db
+├── prototypes           # Main prototype data + component code
+└── prototype_history    # Modification history
+```
+
+### Legacy File Structure (Deprecated)
+
+For the legacy system that will be removed in Phase 4:
 
 ```
 ui/prototypes/concept-name/
 ├── current.tsx           # Latest version (auto-checkpointing)
 ├── checkpoints/          # Auto-saved history
-│   ├── 2025-01-27-14-30.tsx
-│   └── 2025-01-27-15-45.tsx
 ├── components/           # Prototype-specific components
 ├── concept.md           # Concept description
 └── metadata.ts          # Prototype metadata
@@ -100,64 +139,97 @@ ui/prototypes/concept-name/
 
 ## Environment Configuration
 
-### Backend Environment Variables
+### Backend Environment Variables (Simplified)
 
 Create `backend/.env` (optional):
 
 ```bash
-# Workspace configuration
-WORKSPACES_DIR=/app/workspaces     # Production workspace location
-PROTOTYPES_DIR=/app/templates      # Template source location
-
-# Database
-DATABASE_PATH=./jobs.db            # SQLite database file
-
 # Server
 PORT=3001                          # Backend server port
+
+# Database (uses prototypes.db by default)
+# DATABASE_PATH=./prototypes.db    # Optional custom database path
+
+# Claude CLI must be available in PATH
 ```
 
 ### Production Deployment
 
-For production deployment where backend and frontend are separated:
+For production deployment:
 
 ```bash
-# Production environment
-WORKSPACES_DIR=/app/workspaces
-PROTOTYPES_DIR=/app/templates
+# Simplified production environment
+PORT=3001
 
-# Copy prototype templates to production location
-cp -r ui/prototypes/* /app/templates/
+# Ensure Claude CLI is installed and configured
+which claude
+
+# Database will be created automatically
+# No workspace or template copying needed
 ```
 
 ## Testing
 
-### Backend Tests
+### Backend Testing
 
 ```bash
 cd backend
-npm test              # Run all tests
-npm run test:watch    # Watch mode for development
+
+# Test simplified endpoints
+curl http://localhost:3001/health
+curl http://localhost:3001/api/prototypes
+
+# Type checking
+npm run typecheck
+
+# Legacy tests (for complex system)
+npm test              # Run all tests (if available)
 ```
 
-**Test Coverage:**
-- Unit tests for individual components (Job, Database, JobManager)
-- Integration tests for API endpoints
-- WebSocket streaming tests
-- 48 total tests with ~1 second execution time
-
-### Frontend Tests
+### Frontend Testing
 
 ```bash
 cd ui
-npm test              # Run frontend tests
+npm run build         # Test build process
+npm run typecheck     # TypeScript validation
 ```
+
+## Troubleshooting
+
+### Common Issues
+
+#### Backend Won't Start
+- Ensure Node.js 18+ is installed: `node --version`
+- Install dependencies: `npm install`
+- Check port availability: `lsof -i :3001`
+
+#### Claude CLI Not Found
+- Install Claude Code CLI
+- Ensure it's in PATH: `which claude`
+- Test Claude commands: `claude --version`
+
+#### Database Issues
+- Check database file exists: `ls -la prototypes.db`
+- Run migration if upgrading: `npx ts-node scripts/migrate-to-simple.ts`
+- View database contents: `sqlite3 prototypes.db "SELECT * FROM prototypes;"`
+
+#### API Endpoints Not Working
+- Check backend is running: `curl http://localhost:3001/health`
+- Verify TypeScript compilation: `npm run build`
+- Check server logs for errors
+
+### Getting Help
+
+- **Documentation**: See `/docs` folder for detailed guides
+- **Architecture Decisions**: Check `/docs/decisions/` for ADRs  
+- **Implementation Details**: See development guides in `/docs/development/`
 
 ## Development Tools
 
 ### Recommended VS Code Extensions
 
 - **TypeScript**: Enhanced TypeScript support
-- **Tailwind CSS IntelliSense**: CSS class suggestions
+- **Tailwind CSS IntelliSense**: CSS class suggestions  
 - **ES7+ React/Redux/React-Native**: React snippets
 
 ### Debugging
@@ -165,43 +237,6 @@ npm test              # Run frontend tests
 1. **Backend debugging**: VS Code debugger configuration available
 2. **Frontend debugging**: Next.js built-in debugging support
 3. **Network debugging**: Browser dev tools for API calls
-
-## Common Issues
-
-### Port Conflicts
-
-If ports 3000 or 3001 are in use:
-
-```bash
-# Frontend - change port
-cd ui && npm run dev -- -p 3002
-
-# Backend - set PORT environment variable
-cd backend && PORT=3002 npm start
-```
-
-### Database Issues
-
-Reset the database if needed:
-
-```bash
-cd backend
-rm jobs.db                    # Delete existing database
-npm start                     # Will recreate with fresh schema
-```
-
-### Hot Reload Not Working
-
-Ensure file watchers are working:
-
-```bash
-# Check file watcher limits (Linux)
-cat /proc/sys/fs/inotify/max_user_watches
-
-# Increase if needed
-echo fs.inotify.max_user_watches=524288 | sudo tee -a /etc/sysctl.conf
-sudo sysctl -p
-```
 
 ## Next Steps
 

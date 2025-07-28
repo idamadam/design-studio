@@ -1,187 +1,272 @@
 # Backend Development Guide
 
-The Design Studio backend is a Node.js/TypeScript Express server that provides a job management system for running Claude commands and streaming real-time results.
+The Design Studio backend is a Node.js/TypeScript Express server that provides direct Claude execution with real-time streaming (Phase 1 of radical simplification completed).
 
-**Related**: [Getting Started](../getting-started.md), [Architecture Overview](../architecture/overview.md), [Job-Centric Architecture](../decisions/adr-001-job-centric-architecture.md)
+**Related**: [Getting Started](../getting-started.md), [Radical Simplification](../decisions/adr-004-unified-database-architecture.md)
 
-## Architecture Overview
+## Simplified Architecture Overview
 
 ```
 ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
-│   Frontend      │    │    Backend      │    │   Workspaces    │
-│   API Calls     │◄──►│   Express       │◄──►│   Claude        │
-│   WebSocket     │    │   Server        │    │   Processes     │
+│   Frontend      │    │  Simple Backend │    │   Temp          │
+│   Fetch + SSE   │◄──►│   4 Endpoints   │◄──►│   Claude CLI    │
+│   Streaming     │    │   Direct Exec   │    │   Process       │
 └─────────────────┘    └─────────────────┘    └─────────────────┘
                                 │
                                 ▼
                     ┌─────────────────┐
                     │   SQLite DB     │
-                    │   Job Storage   │
+                    │   2 Tables      │
+                    │   prototypes +  │
+                    │   history       │
                     └─────────────────┘
 ```
 
-### Core Components
+### Core Components (Simplified)
 
-- **Job Management**: Create, track, and manage Claude code generation jobs
-- **WebSocket Streaming**: Real-time progress updates for job execution
-- **Database Layer**: SQLite storage with full type safety and runtime validation
-- **API Layer**: RESTful endpoints with Zod validation
-- **Workspace Isolation**: Job-specific working directories for Claude processes
+- **Direct Claude Execution**: No job queues, spawn Claude CLI directly with SSE
+- **Server-Sent Events**: Real-time streaming output from Claude commands
+- **Simple Database**: 2-table SQLite schema storing component code directly
+- **4 Essential Endpoints**: Create, modify, list, get prototypes
+- **Temporary Workspaces**: Auto-cleanup after each Claude operation
+
+### Key Files
+
+- `simple-claude-runner.ts` - Direct Claude CLI execution with SSE streaming
+- `simple-server.ts` - Express server with 4 endpoints
+- `simple-database.ts` - 2-table SQLite database layer
+- `scripts/migrate-to-simple.ts` - Migration from complex to simple schema
 
 ## Quick Start
 
 ### Prerequisites
 - Node.js 18+
-- Claude Code CLI installed
+- Claude Code CLI installed and configured
 - SQLite (included with Node.js)
 
 ### Setup
 ```bash
 cd backend
 npm install
-npm start          # Starts server on port 3001
+
+# Build TypeScript files
+npm run build
+
+# Start simplified server
+npm run start:simple    # Production (compiled)
+npm run dev:simple      # Development (ts-node)
+
+# Start legacy server (will be removed in Phase 4)
+npm run dev             # Legacy complex system
 ```
 
 ### Environment Configuration
 ```bash
 # .env (optional for development)
 PORT=3001
-DATABASE_PATH=./jobs.db
+# No additional config needed for simplified system
+```
 
-# Production workspace configuration (see Workspace Isolation)
-WORKSPACES_DIR=/app/workspaces
-PROTOTYPES_TEMPLATE_DIR=/app/templates
+### Database Migration
+If migrating from the complex system:
+```bash
+# Creates backup and migrates to simplified schema
+npx ts-node scripts/migrate-to-simple.ts
+
+# Verify migration
+sqlite3 prototypes.db "SELECT COUNT(*) FROM prototypes;"
 ```
 
 ### Verify Setup
 ```bash
 # Test API health
-curl http://localhost:3001/api/jobs
-# Should return: []
+curl http://localhost:3001/health
+# Should return: {"status":"ok","timestamp":"..."}
 
-# Test job creation
-curl -X POST http://localhost:3001/api/jobs \
-  -H "Content-Type: application/json" \
-  -d '{"type": "general", "params": {"command": "echo hello"}}'
+# Test list prototypes
+curl http://localhost:3001/api/prototypes
+# Should return: [{"id":"...", "title":"...", ...}]
+
+# Test get single prototype
+curl http://localhost:3001/api/prototypes/{id}
+# Should return prototype with component_code
 ```
 
-## API Reference
+## API Reference (Simplified)
 
-### Job Management
+### Prototype Management
 
-#### Create Job
+#### Create Prototype with Streaming
 ```http
-POST /api/jobs
+POST /api/prototypes/create
 Content-Type: application/json
+Accept: text/event-stream
 
 {
-  "type": "prototype-create",
-  "params": {
-    "idea": "A todo app with dark mode"
+  "idea": "A modern contact form with validation"
+}
+```
+
+**Response**: Server-Sent Events stream with real-time Claude output
+```
+data: {"type": "output", "message": "Creating prototype..."}
+data: {"type": "complete", "id": "uuid-here"}
+```
+
+#### Modify Prototype with Streaming
+```http
+POST /api/prototypes/{id}/modify
+Content-Type: application/json
+Accept: text/event-stream
+
+{
+  "command": "Add dark mode toggle"
+}
+```
+
+**Response**: Server-Sent Events stream with modification progress
+
+#### List All Prototypes
+```http
+GET /api/prototypes
+```
+
+**Response**: Array of prototypes with metadata (no component code)
+```json
+[
+  {
+    "id": "starter-form",
+    "title": "Starter Form", 
+    "description": "A clean, modern web form with validation",
+    "created_at": "2025-01-15T10:30:00Z",
+    "updated_at": "2025-01-15T11:45:00Z"
+  }
+]
+```
+
+#### Get Single Prototype
+```http
+GET /api/prototypes/{id}
+```
+
+**Response**: Full prototype including component code
+```json
+{
+  "id": "starter-form",
+  "title": "Starter Form",
+  "description": "A clean, modern web form with validation", 
+  "component_code": "export default function StarterForm() { ... }",
+  "created_at": "2025-01-15T10:30:00Z",
+  "updated_at": "2025-01-15T11:45:00Z"
+}
+```
+
+#### Get Prototype History (Bonus)
+```http
+GET /api/prototypes/{id}/history
+```
+
+**Response**: Array of modification history entries
+
+### Server-Sent Events (SSE)
+
+The create and modify endpoints use SSE for real-time streaming:
+
+```javascript
+// Frontend SSE handling example
+const response = await fetch('/api/prototypes/create', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ idea: 'A todo app' })
+});
+
+const reader = response.body.getReader();
+const decoder = new TextDecoder();
+
+while (true) {
+  const { done, value } = await reader.read();
+  if (done) break;
+  
+  const chunk = decoder.decode(value);
+  const lines = chunk.split('\n');
+  
+  for (const line of lines) {
+    if (line.startsWith('data: ')) {
+      const data = JSON.parse(line.slice(6));
+      console.log(data.type, data.message);
+    }
   }
 }
 ```
 
-**Job Types:**
-- `general` - Generic command execution
-- `prototype-create` - Create new prototype from idea
-- `prototype-iterate` - Iterate on existing prototype
-- `prototype-modify` - Modify specific prototype aspects
+**SSE Message Types:**
+- `output` - Claude command output
+- `error` - Error messages  
+- `complete` - Operation completed with prototype ID
+- `failed` - Operation failed
 
-#### Get Job Status
-```http
-GET /api/jobs/{jobId}
-```
+## Database Schema (Simplified)
 
-Returns job details with current status, output, and metadata.
+The backend uses SQLite with a radically simplified 2-table schema:
 
-#### List Jobs
-```http
-GET /api/jobs?limit=20&offset=0
-```
-
-#### Stop Job
-```http
-POST /api/jobs/{jobId}/stop
-```
-
-### WebSocket Streaming
-
-Connect to WebSocket for real-time job progress:
-
-```javascript
-const ws = new WebSocket('ws://localhost:3001');
-
-// Start job via WebSocket
-ws.send(JSON.stringify({
-  type: 'start-job',
-  data: {
-    type: 'prototype-create',
-    params: { idea: 'Login form with validation' }
-  }
-}));
-
-// Receive progress updates
-ws.onmessage = (event) => {
-  const message = JSON.parse(event.data);
-  console.log(message.type, message.data);
-};
-```
-
-**WebSocket Message Types:**
-- `action` - Claude tool execution
-- `output` - Command output  
-- `error` - Error messages
-- `complete` - Job completion
-
-## Database Schema
-
-The backend uses SQLite with a type-safe, camelCase schema:
-
-### Jobs Table
-```sql
-CREATE TABLE jobs (
-  id TEXT PRIMARY KEY,
-  status TEXT CHECK(status IN ('pending', 'running', 'completed', 'failed', 'cancelled')),
-  jobType TEXT NOT NULL,
-  prototypeId TEXT,
-  version TEXT,
-  parameters TEXT,    -- JSON string with job-specific params
-  output TEXT,        -- JSON array of Claude actions
-  error TEXT,
-  pid INTEGER,
-  createdAt INTEGER NOT NULL,
-  updatedAt INTEGER NOT NULL
-);
-```
-
-### Prototypes Table  
+### Prototypes Table
 ```sql
 CREATE TABLE prototypes (
   id TEXT PRIMARY KEY,
   title TEXT NOT NULL,
   description TEXT,
-  tags TEXT,          -- JSON array of strings
-  viewport TEXT,      -- JSON object with viewport config
-  createdAt INTEGER NOT NULL,
-  updatedAt INTEGER NOT NULL
+  component_code TEXT NOT NULL,    -- TSX component code stored directly
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 ```
 
-### Type-Safe Database Operations
+### Prototype History Table
+```sql
+CREATE TABLE prototype_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  prototype_id TEXT NOT NULL,
+  command TEXT,                    -- The modification command that was run
+  component_code TEXT NOT NULL,   -- The resulting component code
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (prototype_id) REFERENCES prototypes(id)
+);
+```
 
-All database operations use Zod schemas for runtime validation:
+### Database Operations
+
+Simple, direct database operations with prepared statements:
 
 ```typescript
-// Example: Type-safe job creation
-const jobData = DatabaseJobSchema.parse({
-  id: randomUUID(),
-  status: 'pending',
-  jobType: 'prototype-create',
-  // ... other fields
-});
+// Example: Save new prototype
+async savePrototype(id: string, title: string, code: string): Promise<void> {
+  const stmt = this.db.prepare(`
+    INSERT OR REPLACE INTO prototypes (id, title, component_code, updated_at)
+    VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+  `);
+  stmt.run(id, title, code);
+}
 
-const job = database.createJob(jobData);
+// Example: Get prototype with component code
+async getPrototype(id: string): Promise<any> {
+  const stmt = this.db.prepare('SELECT * FROM prototypes WHERE id = ?');
+  return stmt.get(id);
+}
+```
+
+### Migration from Complex System
+
+To migrate from the old complex system:
+
+```bash
+# Backup existing data
+cp jobs.db jobs.db.backup
+
+# Run migration script  
+npx ts-node scripts/migrate-to-simple.ts
+
+# Verify migration
+sqlite3 prototypes.db "SELECT COUNT(*) FROM prototypes;"
 ```
 
 ## Development Workflow
@@ -189,337 +274,61 @@ const job = database.createJob(jobData);
 ### Running in Development
 
 ```bash
-# Start with hot reload
-npm run dev
+# Start simplified server with hot reload
+npm run dev:simple
 
-# Run tests
-npm test
-
-# Run tests in watch mode  
-npm run test:watch
-
-# Type checking
-npm run type-check
-
-# Linting
-npm run lint
-```
-
-### Code Structure
-
-```
-backend/
-├── src/
-│   └── shared-types.ts      # Types exported to frontend
-├── database.ts              # Database layer with type safety
-├── job.ts                   # Individual job management
-├── simple-jobs.ts           # Job manager and lifecycle
-├── server.ts                # Express server and API routes
-├── types.ts                 # Backend type definitions
-├── websocket-manager.ts     # WebSocket connection handling
-└── __tests__/               # Comprehensive test suite
-    ├── database.test.ts
-    ├── job.test.ts
-    ├── server.test.ts
-    └── integration.test.ts
-```
-
-### Adding New Job Types
-
-1. **Define job parameters schema**:
-```typescript
-// types.ts
-const MyNewJobParamsSchema = z.object({
-  customParam: z.string(),
-  optionalParam: z.number().optional()
-});
-
-type MyNewJobParams = z.infer<typeof MyNewJobParamsSchema>;
-```
-
-2. **Add to job request union**:
-```typescript
-const CreateJobRequestSchema = z.discriminatedUnion('type', [
-  // ... existing job types
-  z.object({
-    type: z.literal('my-new-job'),
-    params: MyNewJobParamsSchema
-  })
-]);
-```
-
-3. **Handle in job creation**:
-```typescript
-// server.ts - in job creation endpoint
-case 'my-new-job':
-  const { customParam } = params as MyNewJobParams;
-  command = `/my-command "${customParam}"`;
-  break;
-```
-
-4. **Add tests**:
-```typescript
-// __tests__/server.test.ts
-describe('My New Job Type', () => {
-  it('should create job with custom parameters', async () => {
-    const response = await request(app)
-      .post('/api/jobs')
-      .send({
-        type: 'my-new-job',
-        params: { customParam: 'test value' }
-      });
-    
-    expect(response.status).toBe(200);
-  });
-});
-```
-
-## Testing
-
-### Test Suite Overview
-
-**48 total tests** covering:
-- **Unit Tests**: Individual component testing (Job, Database, JobManager)
-- **Integration Tests**: End-to-end API flows with mocked Claude execution
-- **WebSocket Tests**: Real-time streaming functionality
-- **Type Safety Tests**: Runtime validation with malformed data
-
-### Running Tests
-
-```bash
-# Run all tests
-npm test
-
-# Run specific test file
-npm test database.test.ts
-
-# Run with coverage
-npm run test:coverage
-
-# Watch mode for development
-npm run test:watch
-```
-
-### Test Structure
-
-```typescript
-// Example test structure
-describe('Job Management', () => {
-  beforeEach(() => {
-    // Setup test database
-    database = new JobDatabase(':memory:');
-  });
-
-  afterEach(() => {
-    // Cleanup
-    database.close();
-  });
-
-  it('should create job with valid parameters', () => {
-    // Test implementation
-  });
-});
-```
-
-### Mocking Claude Execution
-
-Tests use mocked Claude processes to avoid external dependencies:
-
-```typescript
-// Mock successful Claude execution
-jest.spyOn(childProcess, 'spawn').mockImplementation(() => {
-  const mockProcess = new EventEmitter();
-  // Simulate Claude output
-  setTimeout(() => {
-    mockProcess.emit('close', 0);
-  }, 100);
-  return mockProcess as any;
-});
-```
-
-## Workspace System
-
-### Current Implementation
-
-Jobs run in configurable workspace directories:
-
-```typescript
-// Development: Uses shared directory
-cwd: path.resolve(__dirname, '../ui/prototypes')
-
-// Production: Uses isolated workspaces  
-cwd: path.join(process.env.WORKSPACES_DIR, jobId)
-```
-
-### Workspace Lifecycle
-
-1. **Job Creation**: Create isolated workspace directory
-2. **Initialization**: Copy prototype templates to workspace
-3. **Execution**: Claude runs in isolated environment
-4. **Completion**: Sync changes back (optional)
-5. **Cleanup**: Remove workspace directory
-
-### Environment Configuration
-
-```bash
-# Production workspace setup
-WORKSPACES_DIR=/app/workspaces           # Job workspace root
-PROTOTYPES_TEMPLATE_DIR=/app/templates   # Template source
-```
-
-**Related**: [Workspace Isolation ADR](../decisions/adr-002-workspace-isolation.md), [Implementation Guide](../implementation/workspace-mvp.md)
-
-## Performance & Monitoring
-
-### Performance Characteristics
-
-- **Job Creation**: <100ms for typical jobs
-- **Database Operations**: <10ms for queries
-- **WebSocket Latency**: <50ms for message delivery
-- **Memory Usage**: ~50MB base, +10MB per active job
-
-### Monitoring & Logging
-
-```typescript
-// Structured logging example
-console.log(`[Job ${jobId}] Status changed:`, {
-  from: oldStatus,
-  to: newStatus,
-  duration: Date.now() - startTime
-});
-```
-
-### Health Checks
-
-```bash
-# Basic health check
-curl http://localhost:3001/api/jobs
-
-# Database health
-curl http://localhost:3001/api/jobs?limit=1
-```
-
-## Deployment
-
-### Development Deployment
-```bash
-cd backend
-npm install
-npm start
-```
-
-### Production Deployment
-
-```bash
-# Build (if needed)
+# Or compile and run for production testing
 npm run build
+npm run start:simple
 
-# Production environment
-NODE_ENV=production
-WORKSPACES_DIR=/app/workspaces
-PROTOTYPES_TEMPLATE_DIR=/app/templates
+# Check database contents
+sqlite3 prototypes.db "SELECT id, title FROM prototypes;"
 
-# Start production server
-npm start
+# View prototype history
+sqlite3 prototypes.db "SELECT * FROM prototype_history WHERE prototype_id = 'starter-form';"
 ```
 
-### Docker Deployment
-
-```dockerfile
-FROM node:18
-WORKDIR /app
-COPY package*.json ./
-RUN npm install --production
-COPY . .
-
-# Setup workspace directories
-RUN mkdir -p /app/workspaces /app/templates
-
-ENV WORKSPACES_DIR=/app/workspaces
-ENV PROTOTYPES_TEMPLATE_DIR=/app/templates
-
-EXPOSE 3001
-CMD ["npm", "start"]
-```
-
-## Troubleshooting
-
-### Common Issues
-
-**Job Creation Fails**
-```bash
-# Check Claude CLI installation
-claude --version
-
-# Verify working directory permissions
-ls -la ui/prototypes/
-```
-
-**Database Connection Issues**
-```bash
-# Check database file permissions
-ls -la jobs.db
-
-# Reset database
-rm jobs.db && npm start
-```
-
-**WebSocket Connection Problems**
-```bash
-# Check if port is available
-lsof -i :3001
-
-# Test WebSocket connection
-wscat -c ws://localhost:3001
-```
-
-### Debug Mode
+### Testing Endpoints
 
 ```bash
-# Enable debug logging
-DEBUG=design-studio:* npm start
+# Test health endpoint
+curl http://localhost:3001/health
 
-# Database debug mode
-SQLITE_DEBUG=1 npm start
+# List all prototypes
+curl http://localhost:3001/api/prototypes
+
+# Get specific prototype
+curl http://localhost:3001/api/prototypes/starter-form
+
+# Test create (will stream)
+curl -X POST http://localhost:3001/api/prototypes/create \
+  -H "Content-Type: application/json" \
+  -d '{"idea": "A simple counter app"}'
+
+# Test modify (will stream)  
+curl -X POST http://localhost:3001/api/prototypes/starter-form/modify \
+  -H "Content-Type: application/json" \
+  -d '{"command": "Change button color to blue"}'
 ```
 
-### Log Analysis
+## Architecture Benefits
 
-```bash
-# View recent job activity
-grep "Job.*created" logs/app.log | tail -10
+The simplified architecture provides:
 
-# Check error patterns
-grep "ERROR" logs/app.log | grep -v "404"
-```
+- **Reduced Complexity**: 70% fewer files, no job management overhead
+- **Direct Flow**: Command → Claude → Database → Response
+- **Real-time Feedback**: SSE streaming maintains user experience
+- **Simple Debugging**: Easy to trace requests through the system
+- **Fast Startup**: No complex initialization or workspace setup
+- **Easy Testing**: Simple endpoints, predictable behavior
 
-## Contributing
+## Legacy System (To Be Removed)
 
-### Code Style
+The old complex system is still available but deprecated:
+- `server.ts` - Complex job management server
+- `job.ts`, `simple-jobs.ts` - Job management classes  
+- `websocket-manager.ts` - WebSocket handling
+- `workspace-manager.ts` - Workspace isolation
+- `checkpoint-manager.ts` - Checkpoint system
 
-- **TypeScript**: Strict mode enabled
-- **ESLint**: Standard configuration
-- **Prettier**: Consistent formatting
-- **Zod**: Runtime validation for all external data
-
-### Pull Request Process
-
-1. **Feature branch**: Create from `main`
-2. **Tests**: Add/update tests for new functionality  
-3. **Type safety**: Ensure zero `any` types
-4. **Documentation**: Update relevant docs
-5. **Review**: Submit PR with description
-
-### Architecture Decisions
-
-Major changes should be documented as ADRs:
-- [ADR Template](../decisions/adr-001-job-centric-architecture.md)
-- Follow established patterns for consistency
-
----
-
-**Related Documentation**:
-- [Frontend Development Guide](frontend-guide.md)
-- [Architecture Decisions](../decisions/)
-- [Implementation Guides](../implementation/)
-- [Current Priorities](../roadmap/current-priorities.md)
+These will be removed in Phase 4 of the simplification.

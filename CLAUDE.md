@@ -67,29 +67,47 @@ design-studio/
 4. Visit `http://localhost:3000` to see the prototype gallery
 5. Navigate to `/prototype/starter-form` to see the example prototype
 
-### Backend (Production Ready)
+### Backend (Simplified Architecture)
 
-The backend handles Claude API integration, prototype persistence, and job management with automatic checkpointing:
+The backend provides a simplified, direct interface to Claude with real-time streaming:
 
 1. Navigate to the `backend/` directory: `cd backend`
 2. Install dependencies: `npm install`
 3. Configure environment variables (see `.env.example`)
-4. Start the API server: `npm run dev`
-5. The UI connects to the backend for AI-powered prototype generation
+4. Start the simplified API server: `npm run dev:simple`
+5. The UI connects to the backend for direct Claude-powered prototype generation
 
-#### Job Management & Auto-Checkpointing
+#### Simplified Architecture
 
-The backend features a complete job system with automatic checkpoint creation:
+The backend now uses a radically simplified approach (Phase 1 completed):
 
-- **Job States**: pending, running, completed, failed
-- **Workspace Isolation**: Each job runs in isolated environment 
-- **Auto-Checkpointing**: Automatic backup creation before each job
-- **Real-time Updates**: WebSocket status updates to frontend
-- **Checkpoint Management**: Full history preservation and restoration
+- **Direct Claude Execution**: No job queues, direct CLI spawning with SSE streaming
+- **4 Essential Endpoints**: Create, modify, list, and get prototypes
+- **SQLite Database**: Simple 2-table schema (prototypes + history)
+- **Real-time Streaming**: Server-Sent Events for live Claude output
+- **Temporary Workspaces**: Automatic cleanup after each operation
+
+#### API Endpoints
+
+- `POST /api/prototypes/create` - Create new prototype with streaming output
+- `POST /api/prototypes/:id/modify` - Modify existing prototype with streaming
+- `GET /api/prototypes` - List all prototypes
+- `GET /api/prototypes/:id` - Get single prototype with component code
+
+**Legacy System**: The old complex job system is still available via `npm run dev` but will be removed in Phase 4.
 
 ## 🎨 Prototype Creation
 
-For prototype creation and development instructions, see the **workspace-specific instructions** at `/backend/workspaces/CLAUDE.md`. This file contains comprehensive guidance for:
+The simplified system supports two creation modes:
+
+### Command-Based Creation (Simplified)
+- Users interact exclusively through Claude commands
+- Direct prototype generation via natural language
+- Real-time streaming feedback during creation
+- Component code stored directly in database
+
+### Legacy File-Based Creation
+For advanced users who prefer direct code editing, see the **workspace-specific instructions** at `/backend/workspaces/CLAUDE.md`. This file contains comprehensive guidance for:
 
 - **Current.tsx Workflow**: Work on `current.tsx` with automatic checkpoint creation
 - Prototype development workflow and file structure
@@ -98,7 +116,7 @@ For prototype creation and development instructions, see the **workspace-specifi
 - Component architecture and best practices
 - Checkpoint management and restoration workflows
 
-**Note**: When working in job workspaces, Claude processes automatically receive the workspace-specific instructions optimized for the current.tsx + checkpointing workflow.
+**Note**: The legacy system will be deprecated in Phase 4 of the simplification. New users should use the command-based approach.
 
 ## Design Principles
 
