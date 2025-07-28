@@ -4,8 +4,9 @@ import { useState, useEffect, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { apiClient, PrototypeData, StreamEvent } from '@/lib/simple-api-client';
 import DatabasePrototype from '@/components/DatabasePrototype';
+import WebContainerPrototype from '@/components/WebContainerPrototype';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Send, Loader2 } from 'lucide-react';
+import { ArrowLeft, Send, Loader2, Terminal, Monitor } from 'lucide-react';
 
 export default function PrototypePage() {
   const { concept: prototypeId } = useParams();
@@ -17,6 +18,7 @@ export default function PrototypePage() {
   const [showOutput, setShowOutput] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [useWebContainer, setUseWebContainer] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -134,8 +136,30 @@ export default function PrototypePage() {
               )}
             </div>
           </div>
-          <div className="text-sm text-neutral-500">
-            Updated {new Date(prototype.updated_at).toLocaleDateString()}
+          <div className="flex items-center space-x-4">
+            <div className="flex items-center space-x-2">
+              <Button
+                variant={!useWebContainer ? "default" : "outline"}
+                size="sm"
+                onClick={() => setUseWebContainer(false)}
+                className="flex items-center space-x-1"
+              >
+                <Monitor className="h-3 w-3" />
+                <span>Database</span>
+              </Button>
+              <Button
+                variant={useWebContainer ? "default" : "outline"}
+                size="sm"
+                onClick={() => setUseWebContainer(true)}
+                className="flex items-center space-x-1"
+              >
+                <Terminal className="h-3 w-3" />
+                <span>WebContainer</span>
+              </Button>
+            </div>
+            <div className="text-sm text-neutral-500">
+              Updated {new Date(prototype.updated_at).toLocaleDateString()}
+            </div>
           </div>
         </div>
       </div>
@@ -145,7 +169,11 @@ export default function PrototypePage() {
         {/* Prototype Preview */}
         <div className="flex-1 p-8">
           <div className="max-w-6xl mx-auto bg-white rounded-lg shadow-lg p-8 min-h-[600px]">
-            <DatabasePrototype prototypeId={prototypeId as string} />
+            {useWebContainer ? (
+              <WebContainerPrototype prototypeId={prototypeId as string} />
+            ) : (
+              <DatabasePrototype prototypeId={prototypeId as string} />
+            )}
           </div>
         </div>
 
