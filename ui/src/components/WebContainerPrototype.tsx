@@ -18,9 +18,10 @@ interface WebContainerPrototypeProps {
   onClaudeOutput?: (output: string) => void;
 }
 
-// Global WebContainer instance management
+// Global WebContainer instance management with caching
 let globalWebContainer: WebContainer | null = null;
 let initializationPromise: Promise<WebContainer> | null = null;
+let dependenciesInstalled = false;
 
 async function getWebContainerInstance(): Promise<WebContainer> {
   // If already initializing, wait for that to complete
@@ -85,8 +86,13 @@ export default function WebContainerPrototype({
         // Mount file system (this will replace previous files)
         await mountPrototypeFiles(container, prototype, apiKey);
         
-        // Install dependencies
-        await installDependencies(container);
+        // Install dependencies (only if not already installed)
+        if (!dependenciesInstalled) {
+          await installDependencies(container);
+          dependenciesInstalled = true;
+        } else {
+          console.log('📦 Using cached dependencies');
+        }
         
         // Initialize Claude integration
         const claude = new ClaudeWebContainerIntegration(container);
@@ -176,9 +182,20 @@ export default function WebContainerPrototype({
   }, [claudeIntegration, claudeReady]);
 
   if (loading) {
-    return <div className="flex items-center justify-center h-96">
-      <div className="animate-spin h-8 w-8 border-2 border-neutral-300 border-t-neutral-900 rounded-full" />
-    </div>;
+    return (
+      <div className="flex flex-col items-center justify-center h-96 space-y-4">
+        <div className="animate-spin h-8 w-8 border-2 border-neutral-300 border-t-neutral-900 rounded-full" />
+        <div className="text-center">
+          <p className="text-lg font-medium text-neutral-900">Setting up WebContainer</p>
+          <p className="text-sm text-neutral-600 mt-1">
+            Installing dependencies... This takes 2-3 minutes ⏳
+          </p>
+          <p className="text-xs text-neutral-500 mt-2">
+            WebContainers run a full Node.js environment in your browser
+          </p>
+        </div>
+      </div>
+    );
   }
 
   if (error) {
@@ -715,12 +732,26 @@ function createNestedPath(baseFiles: any, filePath: string, content: string | ob
 }
 
 async function installDependencies(container: WebContainer) {
-  const installProcess = await container.spawn('npm', ['install']);
+  console.log('Installing dependencies... This may take 2-3 minutes in WebContainers');
   
-  // Stream install progress
+  // Use npm ci for faster installs and add performance flags
+  const installProcess = await container.spawn('npm', [
+    'install', 
+    '--prefer-offline',
+    '--no-audit',
+    '--no-fund',
+    '--legacy-peer-deps'
+  ]);
+  
+  // Stream install progress with minimal logging
+  let installOutput = '';
   installProcess.output.pipeTo(new WritableStream({
     write(data) {
-      console.log('npm install:', data);
+      installOutput += data;
+      // Only log important messages, not every package
+      if (data.includes('added') || data.includes('packages') || data.includes('vulnerabilities')) {
+        console.log('📦', data.trim());
+      }
     }
   }));
 
@@ -728,6 +759,8 @@ async function installDependencies(container: WebContainer) {
   if (exitCode !== 0) {
     throw new Error(`npm install failed with exit code ${exitCode}`);
   }
+  
+  console.log('✅ Dependencies installed successfully');
 }
 
 async function startDevServer(container: WebContainer): Promise<string> {
@@ -741,10 +774,13 @@ async function startDevServer(container: WebContainer): Promise<string> {
   // Start the development server
   const serverProcess = await container.spawn('npm', ['run', 'dev']);
   
-  // Stream server output
+  // Stream server output with filtered logging
   serverProcess.output.pipeTo(new WritableStream({
     write(data) {
-      console.log('dev server:', data);
+      // Only log server startup and important messages, not hot reload spam
+      if (data.includes('Local:') || data.includes('ready') || data.includes('compiled') || data.includes('error')) {
+        console.log('🚀 dev server:', data.trim());
+      }
     }
   }));
 

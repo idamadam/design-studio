@@ -39,10 +39,13 @@ export class ClaudeWebContainerIntegration {
         'install', '@anthropic-ai/claude-code', '--save-dev'
       ]);
       
-      // Stream install output
+      // Stream install output with minimal logging
       installProcess.output.pipeTo(new WritableStream({
         write(data) {
-          console.log('Claude CLI install:', data);
+          // Only log completion messages
+          if (data.includes('added') || data.includes('packages')) {
+            console.log('🤖 Claude CLI:', data.trim());
+          }
         }
       }));
 
@@ -116,7 +119,11 @@ export class ClaudeWebContainerIntegration {
         write(data) {
           output += data;
           onOutput?.(data);
-          console.log('Claude output:', data);
+          // Only log significant Claude output, not verbose details
+          const trimmed = data.trim();
+          if (trimmed.length > 0 && !trimmed.startsWith('[') && !trimmed.includes('token')) {
+            console.log('🤖 Claude:', trimmed);
+          }
         }
       }));
 
@@ -124,7 +131,7 @@ export class ClaudeWebContainerIntegration {
       process.error?.pipeTo(new WritableStream({
         write(data) {
           errorOutput += data;
-          console.error('Claude error:', data);
+          console.error('🤖 Claude error:', data.trim());
         }
       }));
 
