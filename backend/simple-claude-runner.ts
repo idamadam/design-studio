@@ -7,6 +7,44 @@ import { randomUUID } from 'crypto';
 export class SimpleClaudeRunner {
   private tempRoot = '/tmp/design-studio';
 
+  private async collectAllFiles(tempDir: string): Promise<Record<string, string>> {
+    const files: Record<string, string> = {};
+    
+    const scanDirectory = async (dir: string, basePath: string = ''): Promise<void> => {
+      const entries = await fs.readdir(dir, { withFileTypes: true });
+      
+      for (const entry of entries) {
+        const fullPath = path.join(dir, entry.name);
+        const relativePath = basePath ? path.join(basePath, entry.name) : entry.name;
+        
+        // Skip system files and directories
+        if (entry.name.startsWith('.') || entry.name === 'node_modules') {
+          continue;
+        }
+        
+        if (entry.isDirectory()) {
+          await scanDirectory(fullPath, relativePath);
+        } else if (entry.isFile()) {
+          // Only collect text files (tsx, ts, js, jsx, css, md, etc.)
+          const ext = path.extname(entry.name).toLowerCase();
+          const textExtensions = ['.tsx', '.ts', '.js', '.jsx', '.css', '.md', '.json', '.html', '.txt'];
+          
+          if (textExtensions.includes(ext)) {
+            try {
+              files[relativePath] = await fs.readFile(fullPath, 'utf-8');
+            } catch (error) {
+              // Skip files that can't be read
+              console.warn(`Could not read file ${relativePath}:`, error);
+            }
+          }
+        }
+      }
+    };
+    
+    await scanDirectory(tempDir);
+    return files;
+  }
+
   async runCreate(idea: string, res: Response): Promise<string> {
     // Setup SSE
     res.writeHead(200, {
@@ -55,12 +93,22 @@ export class SimpleClaudeRunner {
         claude.on('close', async (code) => {
           if (code === 0) {
             try {
-              // Read generated files and save to database
-              const currentPath = path.join(tempDir, 'current.tsx');
-              const code = await fs.readFile(currentPath, 'utf-8');
+              // Collect all generated files
+              const allFiles = await this.collectAllFiles(tempDir);
               
-              // Save to database
-              await this.savePrototype(id, idea, code);
+              // Get main component code (fallback to current.tsx if available)
+              const currentPath = path.join(tempDir, 'current.tsx');
+              let mainCode = '';
+              try {
+                mainCode = await fs.readFile(currentPath, 'utf-8');
+              } catch {
+                // If no current.tsx, use first .tsx file found
+                const tsxFile = Object.keys(allFiles).find(f => f.endsWith('.tsx'));
+                mainCode = tsxFile ? allFiles[tsxFile] : '';
+              }
+              
+              // Save to database with all files
+              await this.savePrototype(id, idea, mainCode, undefined, allFiles);
               
               res.write(`data: ${JSON.stringify({ type: 'complete', id })}\n\n`);
               resolve(id);
@@ -109,9 +157,22 @@ export class SimpleClaudeRunner {
         return;
       }
 
-      // Write existing code to temp directory
-      const currentPath = path.join(tempDir, 'current.tsx');
-      await fs.writeFile(currentPath, prototype.component_code);
+      // Restore full workspace context
+      if (prototype.files) {
+        // Restore all files from previous workspace
+        for (const [filePath, content] of Object.entries(prototype.files)) {
+          const fullPath = path.join(tempDir, filePath);
+          const dirPath = path.dirname(fullPath);
+          
+          // Ensure directory exists
+          await fs.mkdir(dirPath, { recursive: true });
+          await fs.writeFile(fullPath, content as string);
+        }
+      } else {
+        // Fallback: write main component as current.tsx
+        const currentPath = path.join(tempDir, 'current.tsx');
+        await fs.writeFile(currentPath, prototype.component_code);
+      }
 
       // Run Claude modification command
       const claude = spawn('claude', [
@@ -146,12 +207,22 @@ export class SimpleClaudeRunner {
       claude.on('close', async (code) => {
         if (code === 0) {
           try {
-            // Read modified files and update database
-            const modifiedCode = await fs.readFile(currentPath, 'utf-8');
+            // Collect all modified files
+            const allFiles = await this.collectAllFiles(tempDir);
             
-            // Save history entry and update prototype
-            await this.savePrototypeHistory(prototypeId, command, modifiedCode);
-            await this.updatePrototype(prototypeId, modifiedCode);
+            // Get main component code (fallback logic)
+            let mainCode = '';
+            if (allFiles['current.tsx']) {
+              mainCode = allFiles['current.tsx'];
+            } else {
+              // Use first .tsx file found
+              const tsxFile = Object.keys(allFiles).find(f => f.endsWith('.tsx'));
+              mainCode = tsxFile ? allFiles[tsxFile] : prototype.component_code;
+            }
+            
+            // Save history entry and update prototype with all files
+            await this.savePrototypeHistory(prototypeId, command, mainCode);
+            await this.updatePrototype(prototypeId, mainCode, allFiles);
             
             res.write(`data: ${JSON.stringify({ type: 'complete', id: prototypeId })}\n\n`);
           } catch (error: any) {
@@ -172,11 +243,11 @@ export class SimpleClaudeRunner {
     }
   }
 
-  private async savePrototype(id: string, title: string, code: string): Promise<void> {
+  private async savePrototype(id: string, title: string, code: string, description?: string, files?: Record<string, string>): Promise<void> {
     // This will be implemented when we create the SimpleDatabase class
     const { SimpleDatabase } = await import('./simple-database');
     const db = new SimpleDatabase();
-    await db.savePrototype(id, title, code);
+    await db.savePrototype(id, title, code, description, files);
   }
 
   private async getPrototype(id: string): Promise<any> {
@@ -193,10 +264,10 @@ export class SimpleClaudeRunner {
     await db.savePrototypeHistory(prototypeId, command, code);
   }
 
-  private async updatePrototype(id: string, code: string): Promise<void> {
+  private async updatePrototype(id: string, code: string, files?: Record<string, string>): Promise<void> {
     // This will be implemented when we create the SimpleDatabase class
     const { SimpleDatabase } = await import('./simple-database');
     const db = new SimpleDatabase();
-    await db.updatePrototype(id, code);
+    await db.updatePrototype(id, code, files);
   }
 }

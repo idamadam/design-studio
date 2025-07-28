@@ -16,6 +16,7 @@ export class SimpleDatabase {
         title TEXT NOT NULL,
         description TEXT,
         component_code TEXT NOT NULL,
+        files_json TEXT,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
@@ -31,18 +32,23 @@ export class SimpleDatabase {
     `);
   }
 
-  async savePrototype(id: string, title: string, code: string, description?: string): Promise<void> {
+  async savePrototype(id: string, title: string, code: string, description?: string, files?: Record<string, string>): Promise<void> {
     const stmt = this.db.prepare(`
-      INSERT OR REPLACE INTO prototypes (id, title, description, component_code, updated_at)
-      VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+      INSERT OR REPLACE INTO prototypes (id, title, description, component_code, files_json, updated_at)
+      VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
     `);
     
-    stmt.run(id, title, description || '', code);
+    const filesJson = files ? JSON.stringify(files) : null;
+    stmt.run(id, title, description || '', code, filesJson);
   }
 
   async getPrototype(id: string): Promise<any> {
     const stmt = this.db.prepare('SELECT * FROM prototypes WHERE id = ?');
-    return stmt.get(id);
+    const result = stmt.get(id) as any;
+    if (result && result.files_json) {
+      result.files = JSON.parse(result.files_json);
+    }
+    return result;
   }
 
   async getAllPrototypes(): Promise<any[]> {
@@ -50,14 +56,15 @@ export class SimpleDatabase {
     return stmt.all();
   }
 
-  async updatePrototype(id: string, code: string): Promise<void> {
+  async updatePrototype(id: string, code: string, files?: Record<string, string>): Promise<void> {
     const stmt = this.db.prepare(`
       UPDATE prototypes 
-      SET component_code = ?, updated_at = CURRENT_TIMESTAMP 
+      SET component_code = ?, files_json = ?, updated_at = CURRENT_TIMESTAMP 
       WHERE id = ?
     `);
     
-    stmt.run(code, id);
+    const filesJson = files ? JSON.stringify(files) : null;
+    stmt.run(code, filesJson, id);
   }
 
   async savePrototypeHistory(prototypeId: string, command: string, code: string): Promise<void> {

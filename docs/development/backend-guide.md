@@ -149,13 +149,18 @@ GET /api/prototypes
 GET /api/prototypes/{id}
 ```
 
-**Response**: Full prototype including component code
+**Response**: Full prototype including component code and files
 ```json
 {
   "id": "starter-form",
   "title": "Starter Form",
   "description": "A clean, modern web form with validation", 
   "component_code": "export default function StarterForm() { ... }",
+  "files": {
+    "current.tsx": "export default function StarterForm() { ... }",
+    "components/Button.tsx": "import React from 'react'...",
+    "utils/validation.ts": "export const validateEmail = ..."
+  },
   "created_at": "2025-01-15T10:30:00Z",
   "updated_at": "2025-01-15T11:45:00Z"
 }
@@ -215,11 +220,25 @@ CREATE TABLE prototypes (
   id TEXT PRIMARY KEY,
   title TEXT NOT NULL,
   description TEXT,
-  component_code TEXT NOT NULL,    -- TSX component code stored directly
+  component_code TEXT NOT NULL,    -- Main TSX component code
+  files_json TEXT,                 -- JSON object containing all workspace files
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 ```
+
+**Multi-File Support**: The `files_json` column stores a JSON object containing all files from Claude's workspace:
+
+```json
+{
+  "current.tsx": "export default function Component() {...}",
+  "components/Button.tsx": "import React from 'react'...",
+  "utils/helpers.ts": "export const formatDate = ...",
+  "styles/component.css": ".container { margin: 0 auto; }"
+}
+```
+
+This enables Claude to work with a complete file structure (components/, utils/, styles/) while maintaining the simple 2-table architecture.
 
 ### Prototype History Table
 ```sql
@@ -238,19 +257,25 @@ CREATE TABLE prototype_history (
 Simple, direct database operations with prepared statements:
 
 ```typescript
-// Example: Save new prototype
-async savePrototype(id: string, title: string, code: string): Promise<void> {
+// Example: Save new prototype with multi-file support
+async savePrototype(id: string, title: string, code: string, description?: string, files?: Record<string, string>): Promise<void> {
   const stmt = this.db.prepare(`
-    INSERT OR REPLACE INTO prototypes (id, title, component_code, updated_at)
-    VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+    INSERT OR REPLACE INTO prototypes (id, title, description, component_code, files_json, updated_at)
+    VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
   `);
-  stmt.run(id, title, code);
+  
+  const filesJson = files ? JSON.stringify(files) : null;
+  stmt.run(id, title, description || '', code, filesJson);
 }
 
-// Example: Get prototype with component code
+// Example: Get prototype with component code and files
 async getPrototype(id: string): Promise<any> {
   const stmt = this.db.prepare('SELECT * FROM prototypes WHERE id = ?');
-  return stmt.get(id);
+  const result = stmt.get(id) as any;
+  if (result && result.files_json) {
+    result.files = JSON.parse(result.files_json);
+  }
+  return result;
 }
 ```
 
@@ -321,6 +346,34 @@ The simplified architecture provides:
 - **Simple Debugging**: Easy to trace requests through the system
 - **Fast Startup**: No complex initialization or workspace setup
 - **Easy Testing**: Simple endpoints, predictable behavior
+
+## Multi-File Workspace System
+
+The simplified backend now supports full multi-file workspaces for Claude:
+
+### Claude Workspace Flow
+
+1. **Creation**: Claude gets a temp directory and can create any file structure
+2. **Collection**: All text files (.tsx, .ts, .js, .jsx, .css, .md, etc.) are collected
+3. **Storage**: Files stored as single JSON object in `files_json` column
+4. **Restoration**: For modifications, complete workspace is restored to new temp directory
+
+### File Collection Logic
+
+```typescript
+// Recursively scans temp directory, filtering for text files
+private async collectAllFiles(tempDir: string): Promise<Record<string, string>> {
+  // Skips: .git, node_modules, binary files
+  // Includes: .tsx, .ts, .js, .jsx, .css, .md, .json, .html, .txt
+}
+```
+
+### Benefits
+
+- **Complete Workspace**: Claude can organize code into components/, utils/, styles/
+- **Context Preservation**: Full workspace restored for modifications
+- **Simple Storage**: Single JSON field maintains 2-table architecture
+- **Backward Compatible**: Existing single-file prototypes still work
 
 ## Legacy System (To Be Removed)
 

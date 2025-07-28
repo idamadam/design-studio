@@ -801,6 +801,29 @@ Update main `CLAUDE.md` to reflect new simplified architecture.
 - ✅ **Phase 1**: Backend Simplification (4 hours)
 - ✅ **Phase 3**: Database Migration (included in Phase 1)
 - ✅ **Documentation**: Complete update across all guides
+- ✅ **Multi-File Support**: Added full workspace capabilities
+
+### 📁 Multi-File Workspace Enhancement
+
+**Added on 2025-07-28**: Extended the simplified backend to support multi-file workspaces for Claude:
+
+#### Changes Made
+- **Database Schema**: Added `files_json` column to store complete file collections
+- **File Collection**: Implemented recursive directory scanning for all text files
+- **Workspace Restoration**: Full workspace context restored for prototype modifications
+- **API Enhancement**: Updated endpoints to handle file collections alongside component code
+
+#### Technical Details
+```sql
+-- New schema supports both single files and complete workspaces
+ALTER TABLE prototypes ADD COLUMN files_json TEXT;
+```
+
+#### Benefits
+- **Proper Workspace**: Claude can create components/, utils/, styles/ directories
+- **Context Preservation**: Complete file structure maintained across modifications
+- **Simple Storage**: Single JSON field maintains 2-table architecture
+- **Backward Compatible**: Existing single-file prototypes continue working
 
 ### 🔄 Next Steps
 - **Phase 2**: Frontend Simplification (Est. 4 hours)
