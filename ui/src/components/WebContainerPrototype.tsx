@@ -6,10 +6,7 @@ import { apiClient, PrototypeData } from '@/lib/simple-api-client';
 import { ClaudeWebContainerIntegration } from '@/lib/claude-webcontainer';
 import { secretStore } from '@/lib/secret-store';
 
-interface ViewportSize {
-  width: number;
-  height: number;
-}
+import { ViewportSize } from '@/components/ViewportControls';
 
 interface WebContainerPrototypeProps {
   prototypeId: string;

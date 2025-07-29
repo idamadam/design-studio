@@ -4,12 +4,11 @@ import { useState, useEffect, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { apiClient, PrototypeData, StreamEvent } from '@/lib/simple-api-client';
 import DatabasePrototype from '@/components/DatabasePrototype';
-import WebContainerPrototype from '@/components/WebContainerPrototype';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { ArrowLeft, Send, Loader2, Terminal, Monitor, Key, Eye, EyeOff } from 'lucide-react';
-import { secretStore, SecretStore } from '@/lib/secret-store';
+import { ArrowLeft, Send, Loader2 } from 'lucide-react';
 import MessageRenderer from '@/components/MessageRenderer';
+import ViewportControls, { ViewportSize } from '@/components/ViewportControls';
 
 export default function PrototypePage() {
   const { concept: prototypeId } = useParams();
@@ -21,25 +20,28 @@ export default function PrototypePage() {
   const [showOutput, setShowOutput] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [useWebContainer, setUseWebContainer] = useState(false);
-  const [apiKey, setApiKey] = useState('');
-  const [apiKeyStored, setApiKeyStored] = useState(false);
-  const [showApiKey, setShowApiKey] = useState(false);
-  const [claudeOutput, setClaudeOutput] = useState('');
   const [refreshTrigger, setRefreshTrigger] = useState(0); // Trigger to refresh prototype
+  const [viewport, setViewport] = useState<ViewportSize>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('prototype-viewport');
+      return (saved as ViewportSize) || 'desktop';
+    }
+    return 'desktop';
+  });
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     if (prototypeId) {
       loadPrototype();
     }
-    
-    // Check if API key is already stored
-    const storedKey = secretStore.getSecret('ANTHROPIC_API_KEY');
-    if (storedKey) {
-      setApiKeyStored(true);
-    }
   }, [prototypeId]);
+
+  // Save viewport preference to localStorage
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('prototype-viewport', viewport);
+    }
+  }, [viewport]);
 
   const loadPrototype = async () => {
     try {
@@ -94,31 +96,6 @@ export default function PrototypePage() {
     setCommand('');
   };
 
-  const handleStoreApiKey = () => {
-    if (!apiKey.trim()) {
-      return;
-    }
-
-    if (!SecretStore.validateApiKey(apiKey)) {
-      setClaudeOutput('Invalid API key format. Anthropic keys should start with "sk-ant-"');
-      return;
-    }
-
-    secretStore.setSecret('ANTHROPIC_API_KEY', apiKey);
-    setApiKeyStored(true);
-    setApiKey(''); // Clear the input for security
-    setClaudeOutput('API key stored securely (expires in 1 hour)');
-  };
-
-  const handleRemoveApiKey = () => {
-    secretStore.removeSecret('ANTHROPIC_API_KEY');
-    setApiKeyStored(false);
-    setClaudeOutput('API key removed from secure storage');
-  };
-
-  const handleClaudeOutput = (output: string) => {
-    setClaudeOutput(prev => prev + output + '\n');
-  };
 
   if (loading) {
     return (
@@ -174,87 +151,10 @@ export default function PrototypePage() {
             </div>
           </div>
           <div className="flex items-center space-x-4">
-            {/* API Key Section */}
-            {useWebContainer && (
-              <div className="flex items-center space-x-2">
-                {apiKeyStored ? (
-                  <div className="flex items-center space-x-2">
-                    <div className="flex items-center space-x-1 text-green-600 text-sm">
-                      <Key className="h-3 w-3" />
-                      <span>API Key Active</span>
-                    </div>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={handleRemoveApiKey}
-                      className="text-red-600 hover:text-red-700 hover:bg-red-50"
-                    >
-                      Remove
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="flex items-center space-x-2">
-                    <div className="relative">
-                      <Input
-                        type={showApiKey ? "text" : "password"}
-                        value={apiKey}
-                        onChange={(e) => setApiKey(e.target.value)}
-                        placeholder="Enter Anthropic API key..."
-                        className="pr-20 w-64 text-sm"
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            handleStoreApiKey();
-                          }
-                        }}
-                      />
-                      <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center space-x-1">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setShowApiKey(!showApiKey)}
-                          className="h-6 w-6 p-0"
-                        >
-                          {showApiKey ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
-                        </Button>
-                      </div>
-                    </div>
-                    <Button
-                      onClick={handleStoreApiKey}
-                      disabled={!apiKey.trim()}
-                      size="sm"
-                      className="flex items-center space-x-1"
-                    >
-                      <Key className="h-3 w-3" />
-                      <span>Store</span>
-                    </Button>
-                  </div>
-                )}
-              </div>
-            )}
-            
-            <div className="h-6 w-px bg-neutral-300" />
-            
-            <div className="flex items-center space-x-2">
-              <Button
-                variant={!useWebContainer ? "default" : "outline"}
-                size="sm"
-                onClick={() => setUseWebContainer(false)}
-                className="flex items-center space-x-1"
-              >
-                <Monitor className="h-3 w-3" />
-                <span>Database</span>
-              </Button>
-              <Button
-                variant={useWebContainer ? "default" : "outline"}
-                size="sm"
-                onClick={() => setUseWebContainer(true)}
-                className="flex items-center space-x-1"
-              >
-                <Terminal className="h-3 w-3" />
-                <span>WebContainer</span>
-              </Button>
-            </div>
+            <ViewportControls 
+              onViewportChange={setViewport}
+              currentViewport={viewport}
+            />
             <div className="text-sm text-neutral-500">
               Updated {new Date(prototype.updated_at).toLocaleDateString()}
             </div>
@@ -266,54 +166,23 @@ export default function PrototypePage() {
       <div className="flex-1 flex">
         {/* Prototype Preview */}
         <div className="flex-1 p-8">
-          <div className="max-w-6xl mx-auto bg-white rounded-lg shadow-lg p-8 min-h-[600px]">
-            {useWebContainer ? (
-              <WebContainerPrototype 
-                prototypeId={prototypeId as string}
-                apiKey={apiKeyStored ? secretStore.getSecret('ANTHROPIC_API_KEY') : undefined}
-                onClaudeOutput={handleClaudeOutput}
-              />
-            ) : (
-              <DatabasePrototype refreshTrigger={refreshTrigger} prototypeId={prototypeId as string} />
-            )}
+          <div className="max-w-6xl mx-auto rounded-lg min-h-[600px]">
+            <DatabasePrototype 
+              refreshTrigger={refreshTrigger} 
+              prototypeId={prototypeId as string}
+              viewport={viewport}
+            />
           </div>
         </div>
 
         {/* Command Panel */}
         <div className="w-80 bg-white border-l border-neutral-200 flex flex-col">
           <div className="p-4 border-b border-neutral-200">
-            <h2 className="font-semibold text-neutral-900">
-              {useWebContainer ? 'Claude WebContainer' : 'Modify Prototype'}
-            </h2>
-            <p className="text-sm text-neutral-600 mt-1">
-              {useWebContainer 
-                ? (apiKeyStored 
-                    ? 'Direct Claude CLI execution in browser' 
-                    : 'Add API key to enable Claude CLI'
-                  )
-                : 'Tell Claude what changes you\'d like to make'
-              }
-            </p>
+            <h2 className="font-semibold text-neutral-900">Modify Prototype</h2>
+            <p className="text-sm text-neutral-600 mt-1">Tell Claude what changes you'd like to make</p>
           </div>
 
           <div className="flex-1 p-4">
-            {useWebContainer && claudeOutput && (
-              <div className="mb-4">
-                <h3 className="font-medium text-neutral-900 mb-2">Claude Output</h3>
-                <div className="bg-black text-green-400 rounded text-xs p-3 font-mono whitespace-pre-wrap max-h-32 overflow-auto">
-                  {claudeOutput}
-                </div>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setClaudeOutput('')}
-                  className="mt-2 text-neutral-600"
-                >
-                  Clear Output
-                </Button>
-              </div>
-            )}
-            
             {showOutput ? (
               <div className="h-full flex flex-col">
                 <div className="flex items-center justify-between mb-4">
