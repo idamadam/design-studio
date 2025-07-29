@@ -13,10 +13,12 @@ Design Studio is a modern prototyping environment built for product designers to
 - **[ADR-001: Job-Centric Architecture](decisions/adr-001-job-centric-architecture.md)** - All modifications via jobs
 - **[ADR-002: Workspace Isolation](decisions/adr-002-workspace-isolation.md)** - Production deployment solution
 - **[ADR-003: Auto-Checkpointing](decisions/adr-003-auto-checkpointing.md)** - Simplified versioning system
+- **[ADR-006: WebContainers Migration](decisions/adr-006-webcontainers-migration.md)** - Browser-native Node.js runtime
 
 #### Implementation Guides
 - **[Backend Refactoring Log](implementation/backend-refactoring-log.md)** - Complete refactoring history
 - **[Workspace MVP](implementation/workspace-mvp.md)** - Current workspace implementation
+- **[WebContainers Integration](implementation/webcontainers-integration.md)** - Migration from Sandpack to WebContainers
 
 #### Development
 - **[Backend Development](development/backend-guide.md)** - Backend setup, APIs, testing
@@ -25,10 +27,14 @@ Design Studio is a modern prototyping environment built for product designers to
 #### Project Planning
 - **[Current Priorities](roadmap/current-priorities.md)** - Active development tasks
 
+### 📐 Architecture Documentation
+
+#### System Design
+- **[WebContainers Architecture](architecture/webcontainers-system-design.md)** - Browser-native Node.js runtime architecture
+
 ### 🚧 Planned Documentation
 
 #### Architecture & Design
-- **System Architecture** - Overall system design (coming soon)
 - **Hybrid Data Model** - Database + file system approach (coming soon) 
 - **Workspace Isolation** - Job workspace system (coming soon)
 - **Job Management** - Claude integration and job processing (coming soon)
@@ -50,33 +56,33 @@ Design Studio is a modern prototyping environment built for product designers to
 
 ## 🏗️ Quick Architecture Overview
 
-Design Studio uses a **hybrid architecture**:
+Design Studio uses a **simplified direct architecture** (Phase 1 complete):
 
 ```
 ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
-│   Frontend      │    │    Backend      │    │   Workspaces    │
-│   (Next.js)     │◄──►│   (Express)     │◄──►│   (Claude)      │
+│   Frontend      │    │    Backend      │    │  WebContainers  │
+│   (Next.js)     │◄──►│  (Simplified)   │◄──►│  (Browser VM)   │
 │                 │    │                 │    │                 │
-│ • Prototype UI  │    │ • Job Management│    │ • Isolated dirs │
-│ • Gallery       │    │ • Claude API    │    │ • Auto-checkpoint│
-│ • Real-time     │    │ • WebSocket     │    │ • File sync     │
+│ • Prototype UI  │    │ • Direct Claude │    │ • Node.js runtime│
+│ • Gallery       │    │ • SSE Streaming │    │ • Real toolchain│
+│ • WebContainers │    │ • SQLite DB     │    │ • Live dev server│
 └─────────────────┘    └─────────────────┘    └─────────────────┘
          │                       │
          ▼                       ▼
 ┌─────────────────┐    ┌─────────────────┐
-│   File System   │    │   Database      │
-│                 │    │                 │
-│ • React code    │    │ • Metadata      │
-│ • Components    │    │ • Job history   │
-│ • Live reload   │    │ • States        │
+│   Database      │    │  Legacy System  │
+│   (SQLite)      │    │  (Deprecated)   │
+│ • Prototypes    │    │ • File-based    │
+│ • History       │    │ • Job queues    │
+│ • Components    │    │ • Complex flow  │
 └─────────────────┘    └─────────────────┘
 ```
 
 **Key Principles:**
-- **Job-centric workflow**: All AI-assisted modifications go through the job system
-- **Workspace isolation**: Each Claude process gets its own working directory
-- **Auto-checkpointing**: Automatic version management with rollback capability
-- **Type safety**: End-to-end TypeScript with runtime validation
+- **Direct execution**: Claude CLI runs directly, no job queues
+- **Real-time streaming**: Server-Sent Events for live feedback
+- **WebContainers**: True Node.js runtime with real npm/toolchain
+- **Simplified database**: Just 2 tables, minimal complexity
 
 ## 🚀 Quick Start
 
@@ -87,15 +93,19 @@ Design Studio uses a **hybrid architecture**:
 
 ## 📋 Current Status
 
-**Phase 5 Complete**: ✅ Full frontend integration with hybrid architecture
-- Type-safe job-centric backend with comprehensive validation
-- API-driven metadata with file-based component development
-- Real-time WebSocket updates and progress tracking
+**Phase 1 Complete**: ✅ Backend radical simplification
+- Eliminated complex job queue system (6,447 lines removed)
+- Direct Claude CLI execution with streaming output
+- Simplified SQLite database with 2-table schema
+- Real-time Server-Sent Events for live feedback
 
-**Next Phase**: 🚧 Workspace isolation and auto-checkpointing system
-- Production deployment readiness
-- Simplified versioning with automatic checkpoints
-- Enhanced development workflow
+**Phase 3 Complete**: ✅ WebContainers integration
+- Migration from Sandpack to WebContainers for true Node.js runtime
+- Browser-native development environment with real npm/toolchain
+- Multi-file project support with proper package management
+- Toggle between Database (Sandpack) and WebContainer renderers
+
+**Current Focus**: Production readiness and testing
 
 ---
 
