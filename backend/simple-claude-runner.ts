@@ -62,7 +62,7 @@ export class SimpleClaudeRunner {
       console.log('🚀 Starting Claude SDK for create:', {
         idea,
         tempDir,
-        prompt: `/prototype "${idea}"`
+        prompt: `Create React component for: "${idea}"`
       });
 
       const abortController = new AbortController();
@@ -78,7 +78,23 @@ export class SimpleClaudeRunner {
       try {
         // Use Claude Code SDK
         for await (const message of query({
-          prompt: `/prototype "${idea}"`,
+          prompt: `Create a single React component for a prototype based on this idea: "${idea}"
+
+Requirements:
+- Use Next.js 15 with TypeScript
+- Use shadcn/ui components (Button, Card, Input, Select, Badge, etc.) 
+- Use Tailwind CSS for styling
+- Export as default function component
+- Make it interactive and functional
+- Use modern design patterns (Linear/Figma/Airbnb aesthetic)
+- Neutral color palette with subtle shadows
+- Clean typography and smooth transitions
+- Professional, modern SaaS feel
+- Ensure the component is complete and self-contained
+
+Create the component in a file called current.tsx. The component should demonstrate the core functionality of the idea with realistic mock data and interactive elements.
+
+Output should be a single .tsx file that can be directly executed as a React component.`,
           abortController,
           options: {
             cwd: tempDir,

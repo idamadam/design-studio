@@ -17,7 +17,6 @@ export default function PrototypePage() {
   const [command, setCommand] = useState('');
   const [modifying, setModifying] = useState(false);
   const [messages, setMessages] = useState<string[]>([]);
-  const [showOutput, setShowOutput] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshTrigger, setRefreshTrigger] = useState(0); // Trigger to refresh prototype
@@ -29,6 +28,7 @@ export default function PrototypePage() {
     return 'desktop';
   });
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (prototypeId) {
@@ -42,6 +42,13 @@ export default function PrototypePage() {
       localStorage.setItem('prototype-viewport', viewport);
     }
   }, [viewport]);
+
+  // Auto-scroll to bottom when new messages arrive
+  useEffect(() => {
+    if (messagesEndRef.current && (messages.length > 0 || modifying)) {
+      messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [messages.length, modifying]);
 
   const loadPrototype = async () => {
     try {
@@ -65,8 +72,6 @@ export default function PrototypePage() {
     }
 
     setModifying(true);
-    setMessages([]);
-    setShowOutput(true);
 
     try {
       await apiClient.modifyPrototype(prototypeId as string, command.trim(), (event: StreamEvent) => {
@@ -91,7 +96,6 @@ export default function PrototypePage() {
   };
 
   const handleCloseOutput = () => {
-    setShowOutput(false);
     setMessages([]);
     setCommand('');
   };
@@ -106,22 +110,55 @@ export default function PrototypePage() {
   }
 
   if (error || !prototype) {
+    const isNetworkError = error?.includes('Failed to fetch') || error?.includes('Network');
+    const isNotFound = error?.includes('404') || (!error && !prototype);
+    
     return (
       <div className="min-h-screen bg-neutral-50 flex items-center justify-center">
-        <div className="text-center">
-          <h1 className="text-2xl font-bold text-neutral-900 mb-4">
-            {error || 'Prototype Not Found'}
+        <div className="text-center max-w-md mx-auto p-6">
+          <div className="mb-6">
+            {isNetworkError ? (
+              <div className="w-12 h-12 mx-auto mb-4 bg-yellow-100 rounded-full flex items-center justify-center">
+                <div className="w-6 h-6 border-2 border-yellow-600 border-t-transparent rounded-full animate-spin"></div>
+              </div>
+            ) : (
+              <div className="w-12 h-12 mx-auto mb-4 bg-red-100 rounded-full flex items-center justify-center">
+                <span className="text-red-600 text-xl">!</span>
+              </div>
+            )}
+          </div>
+          
+          <h1 className="text-xl font-semibold text-neutral-900 mb-2">
+            {isNetworkError ? 'Connection Problem' : isNotFound ? 'Prototype Not Found' : 'Something went wrong'}
           </h1>
-          <p className="text-neutral-600 mb-6">
-            {error || `No prototype found with ID "${prototypeId}"`}
+          
+          <p className="text-neutral-600 mb-6 text-sm leading-relaxed">
+            {isNetworkError 
+              ? 'Unable to connect to the server. Please check your connection and try again.'
+              : isNotFound 
+              ? `The prototype "${prototypeId}" doesn't exist or has been removed.`
+              : error || 'An unexpected error occurred while loading the prototype.'
+            }
           </p>
-          <Button 
-            onClick={() => router.push('/')}
-            className="flex items-center space-x-2"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            <span>Back to Gallery</span>
-          </Button>
+          
+          <div className="flex flex-col gap-3">
+            {isNetworkError && (
+              <Button 
+                onClick={() => window.location.reload()}
+                className="flex items-center justify-center space-x-2 bg-blue-600 hover:bg-blue-700"
+              >
+                <span>Try Again</span>
+              </Button>
+            )}
+            <Button 
+              variant={isNetworkError ? "outline" : "default"}
+              onClick={() => router.push('/')}
+              className="flex items-center justify-center space-x-2"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span>Back to Gallery</span>
+            </Button>
+          </div>
         </div>
       </div>
     );
@@ -129,44 +166,60 @@ export default function PrototypePage() {
 
   return (
     <div className="min-h-screen bg-neutral-50 flex flex-col">
-      {/* Header */}
-      <div className="bg-white border-b border-neutral-200 p-4">
-        <div className="flex items-center justify-between max-w-7xl mx-auto">
-          <div className="flex items-center space-x-4">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => router.push('/')}
-              className="flex items-center space-x-2 text-blue-600 hover:text-blue-700"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              <span>Back to Gallery</span>
-            </Button>
-            <div className="h-6 w-px bg-neutral-300" />
-            <div>
-              <h1 className="text-xl font-semibold text-neutral-900">{prototype.title}</h1>
-              {prototype.description && (
-                <p className="text-sm text-neutral-600">{prototype.description}</p>
-              )}
+      {/* Header - Figma-style */}
+      <div className="bg-white border-b border-neutral-200 shadow-sm">
+        <div className="max-w-7xl mx-auto px-6 py-6">
+          <div className="flex items-center justify-between">
+            {/* Left: Navigation and Title */}
+            <div className="flex items-center space-x-6">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => router.push('/')}
+                className="flex items-center space-x-2 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 px-4 py-2 rounded-2xl transition-all duration-200"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                <span className="text-sm font-medium">Gallery</span>
+              </Button>
+              
+              <div className="h-6 w-px bg-neutral-200" />
+              
+              <div className="flex flex-col">
+                <h1 className="text-xl font-semibold text-neutral-900 leading-tight">
+                  {prototype.title}
+                </h1>
+                {prototype.description && (
+                  <p className="text-sm text-neutral-600 mt-1 leading-relaxed">
+                    {prototype.description}
+                  </p>
+                )}
+              </div>
             </div>
-          </div>
-          <div className="flex items-center space-x-4">
-            <ViewportControls 
-              onViewportChange={setViewport}
-              currentViewport={viewport}
-            />
-            <div className="text-sm text-neutral-500">
-              Updated {new Date(prototype.updated_at).toLocaleDateString()}
+
+            {/* Right: Controls and Metadata */}
+            <div className="flex items-center space-x-8">
+              <ViewportControls 
+                onViewportChange={setViewport}
+                currentViewport={viewport}
+              />
+              
+              <div className="text-xs text-neutral-500 font-medium bg-neutral-100 px-3 py-1 rounded-full">
+                Updated {new Date(prototype.updated_at).toLocaleDateString('en-US', {
+                  month: 'short',
+                  day: 'numeric',
+                  year: 'numeric'
+                })}
+              </div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Main Content */}
-      <div className="flex-1 flex">
+      {/* Main Content - Figma-style layout */}
+      <div className="flex-1 flex bg-neutral-50">
         {/* Prototype Preview */}
-        <div className="flex-1 p-8">
-          <div className="max-w-6xl mx-auto rounded-lg min-h-[600px]">
+        <div className="flex-1 overflow-auto">
+          <div className="h-full min-h-[600px] flex items-center justify-center p-8">
             <DatabasePrototype 
               refreshTrigger={refreshTrigger} 
               prototypeId={prototypeId as string}
@@ -175,58 +228,82 @@ export default function PrototypePage() {
           </div>
         </div>
 
-        {/* Command Panel */}
-        <div className="w-80 bg-white border-l border-neutral-200 flex flex-col">
-          <div className="p-4 border-b border-neutral-200">
-            <h2 className="font-semibold text-neutral-900">Modify Prototype</h2>
-            <p className="text-sm text-neutral-600 mt-1">Tell Claude what changes you'd like to make</p>
+        {/* Command Panel - Figma-style sidebar */}
+        <div className="w-96 bg-white border-l border-neutral-200 flex flex-col shadow-sm">
+          {/* Header */}
+          <div className="p-6 border-b border-neutral-200">
+            <h2 className="text-lg font-semibold text-neutral-900">Modify Prototype</h2>
+            <p className="text-sm text-neutral-600 mt-2">Tell Claude what changes you'd like to make</p>
           </div>
 
-          <div className="flex-1 p-4">
-            {showOutput ? (
-              <div className="h-full flex flex-col">
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="font-medium text-neutral-900">Claude Output</h3>
-                  {!modifying && (
+          <div className="flex-1 flex flex-col min-h-0">
+            {/* Output Panel - Figma-style conversation card */}
+            {(messages.length > 0 || modifying) && (
+              <div className="flex-1 flex flex-col p-6 border-b border-neutral-200 animate-in slide-in-from-top-2 duration-300 min-h-0">
+                <div className="flex items-center justify-between mb-4 flex-shrink-0">
+                  <h3 className="font-medium text-neutral-900">Conversation</h3>
+                  {!modifying && messages.length > 0 && (
                     <Button
-                      variant="ghost"
+                      variant="ghost"  
                       size="sm"
                       onClick={handleCloseOutput}
-                      className="text-neutral-600"
+                      className="text-neutral-500 hover:text-neutral-700 hover:bg-neutral-100 h-8 px-3 rounded-2xl transition-all duration-200"
                     >
-                      Close
+                      Clear
                     </Button>
                   )}
                 </div>
-                <div className="flex-1 bg-black rounded p-3 overflow-auto max-h-[calc(100vh-280px)]">
-                  {messages.map((message, index) => (
-                    <MessageRenderer key={index} rawMessage={message} />
-                  ))}
-                  {modifying && (
-                    <div className="flex items-center gap-2 text-green-400 text-sm">
-                      <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
-                      <span>Claude is working...</span>
-                    </div>
-                  )}
+                <div className="flex-1 bg-neutral-50 rounded-2xl p-4 overflow-auto min-h-0">
+                  <div className="space-y-3">
+                    {messages.map((message, index) => (
+                      <div 
+                        key={index} 
+                        className="animate-in fade-in-0 slide-in-from-bottom-1 duration-200"
+                        style={{ animationDelay: `${index * 50}ms` }}
+                      >
+                        <MessageRenderer rawMessage={message} />
+                      </div>
+                    ))}
+                    {modifying && (
+                      <div className="flex items-center gap-3 p-4 bg-blue-50 border border-blue-200 rounded-2xl animate-in fade-in-0 duration-300">
+                        <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>
+                        <span className="text-blue-700 text-sm">Claude is working on your request...</span>
+                      </div>
+                    )}
+                    <div ref={messagesEndRef} />
+                  </div>
                 </div>
               </div>
-            ) : (
-              <form onSubmit={handleModify} className="h-full flex flex-col">
-                <div className="flex-1">
-                  <textarea
-                    ref={textareaRef}
-                    value={command}
-                    onChange={(e) => setCommand(e.target.value)}
-                    placeholder="Describe the changes you want to make..."
-                    className="w-full h-full p-3 text-sm border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
-                    disabled={modifying}
-                  />
-                </div>
-                <div className="pt-4">
+            )}
+
+            {/* Input Panel - Figma-style input card */}
+            <div className="p-6 flex-shrink-0">
+              {/* Input Card */}
+              <div className="bg-neutral-50 rounded-2xl p-4 border border-neutral-200">
+                <form onSubmit={handleModify} className="flex flex-col space-y-4">
+                  <div className="relative">
+                    <textarea
+                      ref={textareaRef}
+                      value={command}
+                      onChange={(e) => {
+                        setCommand(e.target.value);
+                        // Auto-resize textarea
+                        if (textareaRef.current) {
+                          textareaRef.current.style.height = 'auto';
+                          textareaRef.current.style.height = Math.min(textareaRef.current.scrollHeight, 120) + 'px';
+                        }
+                      }}
+                      placeholder="Describe your changes..."
+                      className="w-full min-h-[60px] max-h-[120px] p-4 text-sm border-0 bg-white rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none leading-relaxed transition-all duration-200 shadow-sm"
+                      disabled={modifying}
+                      rows={2}
+                    />
+                  </div>
+                  
                   <Button
                     type="submit"
                     disabled={modifying || !command.trim()}
-                    className="w-full flex items-center justify-center space-x-2 bg-blue-600 hover:bg-blue-700"
+                    className="w-full flex items-center justify-center space-x-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 h-12 rounded-2xl transition-all duration-200 hover:shadow-md"
                   >
                     {modifying ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -235,9 +312,32 @@ export default function PrototypePage() {
                     )}
                     <span>{modifying ? 'Modifying...' : 'Run Command'}</span>
                   </Button>
+                </form>
+              </div>
+
+              {/* Example prompts - Figma-style */}
+              {!command.trim() && !modifying && (
+                <div className="mt-6">
+                  <div className="text-xs font-medium text-neutral-700 mb-3">Try these examples:</div>
+                  <div className="space-y-2">
+                    {[
+                      "Change the button color to green",
+                      "Add a loading spinner when clicked",
+                      "Add an input field above the button"
+                    ].map((example, index) => (
+                      <button
+                        key={index}
+                        type="button"
+                        onClick={() => setCommand(example)}
+                        className="block w-full text-left p-3 text-xs text-neutral-600 hover:text-blue-600 hover:bg-blue-50 rounded-2xl transition-all duration-200 border border-neutral-200 hover:border-blue-200"
+                      >
+                        {example}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </form>
-            )}
+              )}
+            </div>
           </div>
         </div>
       </div>

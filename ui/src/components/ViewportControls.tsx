@@ -69,7 +69,13 @@ export default function ViewportControls({ onViewportChange, initialViewport = '
             variant={isActive ? 'default' : 'ghost'}
             size="sm"
             onClick={() => handleViewportChange(viewport)}
-            className="flex items-center gap-1 px-3 h-8"
+            className={`
+              flex items-center gap-1 px-3 h-8 transition-all duration-200
+              ${isActive 
+                ? 'bg-blue-600 text-white shadow-sm border-blue-600' 
+                : 'hover:bg-neutral-100 text-neutral-600 hover:text-neutral-900'
+              }
+            `}
             title={`${config.label} (${config.dimensions})`}
           >
             <Icon className="h-3 w-3" />
@@ -77,6 +83,11 @@ export default function ViewportControls({ onViewportChange, initialViewport = '
           </Button>
         );
       })}
+      
+      {/* Current Viewport Indicator */}
+      <div className="ml-2 text-xs text-neutral-500 font-mono">
+        {viewportConfig[activeViewport].dimensions}
+      </div>
     </div>
   );
 }

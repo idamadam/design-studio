@@ -4,6 +4,7 @@ export interface PrototypeData {
   description?: string;
   component_code: string;
   files?: Record<string, string>;
+  files_json?: string;
   created_at: string;
   updated_at: string;
 }

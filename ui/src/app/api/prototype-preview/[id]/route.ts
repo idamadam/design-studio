@@ -1,10 +1,8 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { apiClient } from '@/lib/simple-api-client';
 import { transform } from '@swc/core';
-import fs from 'fs';
-import path from 'path';
 
-export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
     const prototype = await apiClient.getPrototype(id);
@@ -155,21 +153,82 @@ root.render(React.createElement(${mainComponentName}));
     
     if (module === '@/components/ui/select') {
       return {
-        Select: function Select({ children, ...props }) {
-          return React.createElement('div', { className: 'relative', ...props }, children);
+        Select: function Select({ value, onValueChange, children, ...props }) {
+          const [isOpen, setIsOpen] = React.useState(false);
+          const [selectedValue, setSelectedValue] = React.useState(value || '');
+          
+          React.useEffect(() => {
+            if (value !== undefined) {
+              setSelectedValue(value);
+            }
+          }, [value]);
+          
+          const handleValueChange = (newValue) => {
+            setSelectedValue(newValue);
+            setIsOpen(false);
+            if (onValueChange) {
+              onValueChange(newValue);
+            }
+          };
+          
+          return React.createElement('div', { 
+            className: 'relative', 
+            ...props 
+          }, React.Children.map(children, child => 
+            React.cloneElement(child, { 
+              isOpen, 
+              setIsOpen, 
+              selectedValue, 
+              onValueChange: handleValueChange 
+            })
+          ));
         },
-        SelectTrigger: function SelectTrigger({ className = '', children, ...props }) {
-          const classes = 'flex h-9 w-full items-center justify-between rounded-md border border-gray-300 bg-white px-3 py-2 text-sm placeholder:text-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50 ' + className;
-          return React.createElement('button', { className: classes, ...props }, children);
+        SelectTrigger: function SelectTrigger({ className = '', children, isOpen, setIsOpen, selectedValue, ...props }) {
+          const classes = 'flex h-9 w-full items-center justify-between rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer ' + className;
+          return React.createElement('button', { 
+            className: classes,
+            onClick: () => setIsOpen && setIsOpen(!isOpen),
+            type: 'button',
+            ...props 
+          }, 
+            React.Children.map(children, child => 
+              React.cloneElement(child, { selectedValue })
+            ),
+            React.createElement('svg', {
+              className: 'h-4 w-4 opacity-50 transition-transform ' + (isOpen ? 'rotate-180' : ''),
+              fill: 'none',
+              stroke: 'currentColor',
+              viewBox: '0 0 24 24'
+            }, React.createElement('path', {
+              strokeLinecap: 'round',
+              strokeLinejoin: 'round',
+              strokeWidth: 2,
+              d: 'M19 9l-7 7-7-7'
+            }))
+          );
         },
-        SelectValue: function SelectValue({ placeholder, ...props }) {
-          return React.createElement('span', { className: 'text-gray-500', ...props }, placeholder);
+        SelectValue: function SelectValue({ placeholder, selectedValue, ...props }) {
+          return React.createElement('span', { 
+            className: selectedValue ? 'text-gray-900' : 'text-gray-500',
+            ...props 
+          }, selectedValue || placeholder);
         },
-        SelectContent: function SelectContent({ children, ...props }) {
-          return React.createElement('div', { className: 'absolute top-full left-0 z-50 min-w-full rounded-md border bg-white shadow-md', ...props }, children);
+        SelectContent: function SelectContent({ children, isOpen, onValueChange, ...props }) {
+          if (!isOpen) return null;
+          return React.createElement('div', { 
+            className: 'absolute top-full left-0 z-50 min-w-full rounded-md border bg-white shadow-lg mt-1 max-h-60 overflow-auto',
+            ...props 
+          }, React.Children.map(children, child => 
+            React.cloneElement(child, { onValueChange })
+          ));
         },
-        SelectItem: function SelectItem({ value, children, ...props }) {
-          return React.createElement('div', { className: 'px-3 py-2 text-sm hover:bg-gray-100 cursor-pointer', 'data-value': value, ...props }, children);
+        SelectItem: function SelectItem({ value, children, onValueChange, ...props }) {
+          return React.createElement('div', { 
+            className: 'px-3 py-2 text-sm hover:bg-gray-100 cursor-pointer transition-colors',
+            onClick: () => onValueChange && onValueChange(value),
+            'data-value': value,
+            ...props 
+          }, children);
         }
       };
     }
@@ -199,6 +258,36 @@ root.render(React.createElement(${mainComponentName}));
         Textarea: function Textarea({ className = '', ...props }) {
           const classes = 'flex min-h-[80px] w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm placeholder:text-gray-500 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50 ' + className;
           return React.createElement('textarea', { className: classes, ...props });
+        }
+      };
+    }
+    
+    if (module === '@/components/ui/progress') {
+      return {
+        Progress: function Progress({ value = 0, className = '', ...props }) {
+          const classes = 'relative h-2 w-full overflow-hidden rounded-full bg-gray-200 ' + className;
+          return React.createElement('div', { className: classes, ...props }, 
+            React.createElement('div', { 
+              className: 'h-full bg-blue-600 transition-all duration-500 ease-out',
+              style: { width: Math.min(100, Math.max(0, value)) + '%' }
+            })
+          );
+        }
+      };
+    }
+    
+    if (module === '@/components/ui/badge') {
+      return {
+        Badge: function Badge({ variant = 'default', className = '', children, ...props }) {
+          const baseClasses = 'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2';
+          const variants = {
+            default: 'bg-gray-900 text-white hover:bg-gray-800',
+            secondary: 'bg-gray-100 text-gray-900 hover:bg-gray-200',
+            destructive: 'bg-red-600 text-white hover:bg-red-700',
+            outline: 'text-gray-900 border border-gray-300 bg-white hover:bg-gray-50'
+          };
+          const classes = [baseClasses, variants[variant] || variants.default, className].filter(Boolean).join(' ');
+          return React.createElement('span', { className: classes, ...props }, children);
         }
       };
     }

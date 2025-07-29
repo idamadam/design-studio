@@ -5,13 +5,17 @@ import { useRouter } from 'next/navigation';
 import { apiClient, PrototypeData, StreamEvent } from '@/lib/simple-api-client';
 import { Button } from '@/components/ui/button';
 import { Sparkles, Send, Loader2 } from 'lucide-react';
+import CreationProgress from '@/components/CreationProgress';
 
 export default function HomePage() {
   const [prototypes, setPrototypes] = useState<PrototypeData[]>([]);
   const [creating, setCreating] = useState(false);
   const [idea, setIdea] = useState('');
-  const [output, setOutput] = useState('');
+  const [messages, setMessages] = useState<string[]>([]);
   const [showOutput, setShowOutput] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [charCount, setCharCount] = useState(0);
+  const [isFirstTime, setIsFirstTime] = useState(false);
   const router = useRouter();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -26,6 +30,13 @@ export default function HomePage() {
 
   useEffect(() => {
     loadPrototypes();
+    
+    // Check if this is a first-time user
+    const hasVisited = localStorage.getItem('design-studio-visited');
+    if (!hasVisited) {
+      setIsFirstTime(true);
+      localStorage.setItem('design-studio-visited', 'true');
+    }
   }, []);
 
   // Focus textarea on mount
@@ -51,23 +62,35 @@ export default function HomePage() {
       return;
     }
 
+    // Validate idea length and content
+    if (idea.trim().length < 10) {
+      setError('Please provide a more detailed description (at least 10 characters)');
+      return;
+    }
+
+    if (idea.trim().length > 500) {
+      setError('Please keep your description under 500 characters');
+      return;
+    }
+
     setCreating(true);
-    setOutput('');
+    setMessages([]);
     setShowOutput(true);
+    setError(null);
 
     try {
       const prototypeId = await apiClient.createPrototype(idea.trim(), (event: StreamEvent) => {
         if (event.type === 'output' && event.message) {
-          setOutput(prev => prev + event.message + '\n');
+          setMessages(prev => [...prev, event.message]);
         } else if (event.type === 'error' && event.message) {
-          setOutput(prev => prev + `ERROR: ${event.message}\n`);
+          setMessages(prev => [...prev, `ERROR: ${event.message}`]);
         } else if (event.type === 'complete' && event.id) {
-          setOutput(prev => prev + `\n✅ Prototype created successfully! Redirecting...\n`);
+          setMessages(prev => [...prev, `✅ Prototype created successfully! Redirecting...`]);
           setTimeout(() => {
             router.push(`/prototype/${event.id}`);
           }, 1000);
         } else if (event.type === 'failed') {
-          setOutput(prev => prev + `\n❌ Failed to create prototype: ${event.error || 'Unknown error'}\n`);
+          setMessages(prev => [...prev, `❌ Failed to create prototype: ${event.error || 'Unknown error'}`]);
         }
       });
 
@@ -77,7 +100,7 @@ export default function HomePage() {
       }
     } catch (error) {
       console.error('Failed to create prototype:', error);
-      setOutput(prev => prev + `\n❌ Error: ${error instanceof Error ? error.message : 'Failed to create prototype'}\n`);
+      setMessages(prev => [...prev, `❌ Error: ${error instanceof Error ? error.message : 'Failed to create prototype'}`]);
     } finally {
       setCreating(false);
     }
@@ -85,150 +108,235 @@ export default function HomePage() {
 
   const handleExampleClick = (example: string) => {
     setIdea(example);
+    setCharCount(example.length);
+    setError(null);
     if (textareaRef.current) {
       textareaRef.current.focus();
     }
   };
 
+  const handleIdeaChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    const value = e.target.value;
+    setIdea(value);
+    setCharCount(value.length);
+    setError(null);
+  };
+
   const handleReset = () => {
     setShowOutput(false);
-    setOutput('');
+    setMessages([]);
     setIdea('');
+    setCharCount(0);
+    setError(null);
     setCreating(false);
   };
 
   if (showOutput) {
     return (
-      <div className="container mx-auto p-8 max-w-4xl">
-        <div className="bg-white border border-neutral-200 rounded-lg shadow-sm">
-          {/* Header */}
-          <div className="p-6 border-b border-neutral-200">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-3">
-                <Sparkles className="h-6 w-6 text-blue-600" />
-                <div>
-                  <h2 className="text-xl md:text-2xl font-semibold text-neutral-900">Creating Your Prototype</h2>
-                  <p className="text-sm text-neutral-600 mt-1">Claude is building your prototype...</p>
-                </div>
-              </div>
-              {!creating && (
-                <Button 
-                  variant="outline" 
-                  size="sm" 
-                  onClick={handleReset}
-                  className="text-neutral-600 hover:text-neutral-800"
-                >
-                  Create Another
-                </Button>
-              )}
-            </div>
-          </div>
-
-          {/* Output */}
-          <div className="p-6">
-            <pre className="bg-black text-green-400 rounded text-sm p-4 min-h-[300px] max-h-[500px] overflow-auto font-mono whitespace-pre-wrap">
-              {output}
-              {creating && (
-                <span className="inline-block w-2 h-4 bg-green-400 animate-pulse ml-1"></span>
-              )}
-            </pre>
-          </div>
-        </div>
-      </div>
+      <CreationProgress 
+        output={messages.join('\n')}
+        creating={creating}
+        onReset={handleReset}
+      />
     );
   }
 
   return (
-    <div className="container mx-auto p-8">
-      <div className="max-w-4xl mx-auto text-center mb-12">
-        <div className="flex flex-col sm:flex-row items-center justify-center mb-6">
-          <Sparkles className="h-10 w-10 text-blue-600 mb-3 sm:mb-0 sm:mr-4" />
-          <h1 className="text-3xl md:text-4xl lg:text-5xl font-bold text-neutral-900 leading-tight">
-            Design Studio
-          </h1>
-        </div>
-        <p className="text-lg md:text-xl text-neutral-600 max-w-3xl mx-auto leading-relaxed">
-          Describe your design idea and Claude will create a complete, interactive prototype for you.
-        </p>
-      </div>
-
-      {/* Create New Section */}
-      <div className="max-w-4xl mx-auto mb-12">
-        <form onSubmit={handleCreate} className="space-y-6">
-          <div className="relative">
-            <textarea
-              ref={textareaRef}
-              value={idea}
-              onChange={(e) => setIdea(e.target.value)}
-              placeholder="Describe your prototype idea... (e.g., 'A dashboard for tracking fitness goals with progress charts')"
-              className="w-full h-32 md:h-36 px-4 py-4 md:px-6 text-base md:text-lg border-2 border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none bg-white shadow-sm"
-              disabled={creating}
-            />
-            <div className="absolute bottom-3 right-3 md:bottom-4 md:right-4">
-              <Button
-                type="submit"
-                disabled={creating || !idea.trim()}
-                className="flex items-center space-x-2 bg-blue-600 hover:bg-blue-700 min-h-[44px] px-4 md:px-6"
-              >
-                {creating ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Send className="h-4 w-4" />
-                )}
-                <span className="text-sm md:text-base">{creating ? 'Creating...' : 'Create Prototype'}</span>
-              </Button>
+    <div className="min-h-screen bg-neutral-50">
+      {/* Hero Section - Figma-inspired centered layout */}
+      <div className="bg-white border-b border-neutral-200">
+        <div className="max-w-2xl mx-auto px-6 py-16 text-center">
+          <div className="flex items-center justify-center mb-8">
+            <div className="p-3 bg-blue-100 rounded-2xl mr-4">
+              <Sparkles className="h-8 w-8 text-blue-600" />
             </div>
+            <h1 className="text-4xl font-bold text-neutral-900">
+              Design Studio
+            </h1>
           </div>
-        </form>
-
-        {/* Example Ideas */}
-        <div className="mt-10">
-          <p className="text-base text-neutral-600 mb-6 font-medium text-center">Need inspiration? Try one of these ideas:</p>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {exampleIdeas.map((example, index) => (
-              <button
-                key={index}
-                onClick={() => handleExampleClick(example)}
-                className="text-left p-4 md:p-3 text-sm md:text-sm bg-neutral-50 hover:bg-neutral-100 border border-neutral-200 rounded-lg transition-colors min-h-[48px] flex items-center"
-                disabled={creating}
-              >
-                {example}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Prototypes Gallery */}
-      {prototypes.length > 0 && (
-        <div className="max-w-6xl mx-auto">
-          <div className="relative mb-8">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-neutral-200"></div>
-            </div>
-            <div className="relative flex justify-center text-sm">
-              <span className="px-4 bg-white text-neutral-500 font-medium">
-                Your Design Studio
-              </span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {prototypes.map((prototype) => (
-              <div
-                key={prototype.id}
-                onClick={() => router.push(`/prototype/${prototype.id}`)}
-                className="p-6 bg-white border border-neutral-200/60 rounded-lg cursor-pointer hover:shadow-lg transition-shadow"
-              >
-                <h3 className="font-semibold text-neutral-900 mb-2">{prototype.title}</h3>
-                {prototype.description && (
-                  <p className="text-sm text-neutral-600 mb-3 line-clamp-2">{prototype.description}</p>
-                )}
-                <p className="text-xs text-neutral-500">
-                  Updated {new Date(prototype.updated_at).toLocaleDateString()}
+          <p className="text-lg text-neutral-600 leading-relaxed mb-8">
+            Describe your design idea and Claude will create a complete, interactive prototype for you.
+          </p>
+          
+          {/* First-time user welcome - More subtle */}
+          {isFirstTime && prototypes.length === 0 && (
+            <div className="mb-8">
+              <div className="bg-blue-50 border border-blue-200 rounded-2xl p-6">
+                <div className="flex items-center justify-center space-x-3 mb-3">
+                  <span className="text-2xl">👋</span>
+                  <h3 className="font-semibold text-blue-900">Welcome!</h3>
+                </div>
+                <p className="text-sm text-blue-700 leading-relaxed">
+                  Be specific about colors, layout, and functionality for the best results.
                 </p>
               </div>
-            ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Main Creation Area - Figma-style centered card */}
+      <div className="max-w-3xl mx-auto px-6 py-12">
+        {/* Main Input Card - Figma-style */}
+        <div className="bg-white rounded-2xl border border-neutral-200 shadow-sm p-8 mb-8">
+          <form onSubmit={handleCreate} className="space-y-6">
+            <div className="relative">
+              <textarea
+                ref={textareaRef}
+                value={idea}
+                onChange={handleIdeaChange}
+                placeholder="Describe your prototype idea... (e.g., 'A dashboard for tracking fitness goals with progress charts')"
+                className={`w-full h-40 px-6 py-6 text-lg border-2 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none bg-neutral-50 transition-all duration-200 hover:bg-white hover:border-neutral-400 ${
+                  error ? 'border-red-300 focus:ring-red-500 bg-red-50' : 'border-neutral-200'
+                }`}
+                disabled={creating}
+                maxLength={500}
+              />
+              
+              {/* Character Count - Figma style */}
+              <div className="absolute bottom-4 right-4 text-xs text-neutral-400 font-mono">
+                {charCount}/500
+              </div>
+            </div>
+
+            {/* Error Message */}
+            {error && (
+              <div className="flex items-center space-x-3 text-red-700 text-sm bg-red-50 border border-red-200 rounded-xl p-4">
+                <div className="w-5 h-5 rounded-full bg-red-200 flex items-center justify-center flex-shrink-0">
+                  <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
+                    <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+                  </svg>
+                </div>
+                <span>{error}</span>
+              </div>
+            )}
+
+            {/* Validation Help */}
+            {!error && charCount > 0 && charCount < 10 && (
+              <div className="flex items-center space-x-3 text-amber-700 text-sm bg-amber-50 border border-amber-200 rounded-xl p-4">
+                <div className="w-5 h-5 rounded-full bg-amber-200 flex items-center justify-center flex-shrink-0">
+                  <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
+                    <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+                  </svg>
+                </div>
+                <span>Add more details for better results ({10 - charCount} more characters needed)</span>
+              </div>
+            )}
+
+            <div className="flex justify-center pt-4">
+              <Button
+                type="submit"
+                disabled={creating || !idea.trim() || idea.trim().length < 10}
+                className="flex items-center space-x-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 h-14 px-10 text-lg font-medium shadow-sm rounded-2xl transition-all duration-200 hover:shadow-md hover:-translate-y-0.5"
+              >
+                {creating ? (
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                ) : (
+                  <Send className="h-5 w-5" />
+                )}
+                <span>{creating ? 'Creating...' : 'Create Prototype'}</span>
+              </Button>
+            </div>
+          </form>
+        </div>
+
+        {/* Example Ideas - Figma-style */}
+        <div className="text-center mb-8">
+          <h3 className="text-xl font-semibold text-neutral-900 mb-3">Need inspiration?</h3>
+          <p className="text-neutral-600">Try one of these popular prototype ideas</p>
+        </div>
+        
+        <div className="grid grid-cols-1 gap-3 mb-8">
+          {exampleIdeas.map((example, index) => (
+            <button
+              key={index}
+              onClick={() => handleExampleClick(example)}
+              className="group text-left p-6 bg-white hover:bg-blue-50 border border-neutral-200 hover:border-blue-300 rounded-2xl transition-all duration-200 flex items-center space-x-5 hover:shadow-sm"
+              disabled={creating}
+            >
+              <div className="flex-shrink-0 w-12 h-12 bg-neutral-100 group-hover:bg-blue-100 rounded-2xl flex items-center justify-center transition-colors duration-200">
+                <div className="w-3 h-3 bg-neutral-400 group-hover:bg-blue-600 rounded-full transition-colors duration-200"></div>
+              </div>
+              <div className="flex-1">
+                <p className="text-base font-medium text-neutral-900 group-hover:text-blue-900 leading-relaxed transition-colors">
+                  {example}
+                </p>
+              </div>
+              <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                <svg className="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                </svg>
+              </div>
+            </button>
+          ))}
+        </div>
+        
+        <div className="text-center">
+          <div className="inline-flex items-center space-x-2 text-sm text-neutral-500 bg-neutral-100 px-4 py-2 rounded-full">
+            <span>💡</span>
+            <span>Be specific about colors, layout, and functionality for best results</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Prototypes Gallery - Figma-style */}
+      {prototypes.length > 0 && (
+        <div className="mt-24 px-6">
+          <div className="max-w-5xl mx-auto">
+            <div className="flex items-center justify-center mb-12">
+              <div className="flex-1 h-px bg-neutral-200"></div>
+              <div className="px-6">
+                <h2 className="text-lg font-semibold text-neutral-700">Your Design Studio</h2>
+              </div>
+              <div className="flex-1 h-px bg-neutral-200"></div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+              {prototypes.map((prototype) => (
+                <div
+                  key={prototype.id}
+                  onClick={() => router.push(`/prototype/${prototype.id}`)}
+                  className="group cursor-pointer"
+                >
+                  {/* Prototype Preview - Figma-style card */}
+                  <div className="bg-white border border-neutral-200 rounded-2xl overflow-hidden hover:shadow-lg hover:shadow-neutral-200/30 transition-all duration-300 hover:border-neutral-300 hover:-translate-y-1">
+                    <div className="w-full h-48 bg-gradient-to-br from-neutral-50 to-neutral-100 group-hover:from-blue-50 group-hover:to-purple-50 flex items-center justify-center transition-all duration-300">
+                      <div className="w-16 h-16 bg-white rounded-2xl shadow-sm flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
+                        <Sparkles className="h-8 w-8 text-blue-600" />
+                      </div>
+                    </div>
+                    
+                    <div className="p-6">
+                      <h3 className="font-semibold text-neutral-900 mb-2 group-hover:text-blue-900 transition-colors duration-200 text-lg">
+                        {prototype.title}
+                      </h3>
+                      {prototype.description && (
+                        <p className="text-sm text-neutral-600 mb-4 line-clamp-2 leading-relaxed">
+                          {prototype.description}
+                        </p>
+                      )}
+                      
+                      <div className="flex items-center justify-between">
+                        <p className="text-xs text-neutral-500 font-medium">
+                          {new Date(prototype.updated_at).toLocaleDateString('en-US', {
+                            month: 'short',
+                            day: 'numeric'
+                          })}
+                        </p>
+                        <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                          <div className="flex items-center space-x-1 text-blue-600 text-sm font-medium">
+                            <span>Open</span>
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                            </svg>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )}

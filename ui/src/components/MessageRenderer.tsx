@@ -1,7 +1,8 @@
 'use client';
 
-import React from 'react';
-import { Clock, User, Bot, Terminal, CheckCircle, AlertCircle } from 'lucide-react';
+import React, { useState } from 'react';
+import { Clock, User, Bot, Terminal, CheckCircle, AlertCircle, ChevronDown, ChevronRight, Copy } from 'lucide-react';
+import { Button } from './ui/button';
 
 interface ClaudeMessage {
   type: string;
@@ -37,31 +38,38 @@ interface MessageRendererProps {
 }
 
 export default function MessageRenderer({ rawMessage }: MessageRendererProps) {
+  const [showTechnicalDetails, setShowTechnicalDetails] = useState(false);
   // Try to parse as JSON
   let parsedMessage: ClaudeMessage;
   try {
     parsedMessage = JSON.parse(rawMessage);
   } catch {
-    // Not JSON, render as plain text
+    // Not JSON, render as plain text message
     return (
-      <div className="text-green-400 font-mono text-xs whitespace-pre-wrap">
-        {rawMessage}
+      <div className="flex items-start gap-3">
+        <div className="w-8 h-8 bg-neutral-200 rounded-full flex items-center justify-center flex-shrink-0">
+          <Bot className="h-4 w-4 text-neutral-600" />
+        </div>
+        <div className="flex-1 bg-white rounded-lg p-3 shadow-sm border border-neutral-200">
+          <div className="text-sm text-neutral-900 whitespace-pre-wrap">
+            {rawMessage}
+          </div>
+        </div>
       </div>
     );
   }
 
+  // Helper function to copy message to clipboard
+  const copyToClipboard = (text: string) => {
+    navigator.clipboard.writeText(text);
+  };
+
   // System initialization message
   if (parsedMessage.type === 'system' && parsedMessage.subtype === 'init') {
     return (
-      <div className="bg-blue-900/20 border border-blue-600/30 rounded-lg p-3 mb-2">
-        <div className="flex items-center gap-2 mb-2">
-          <Terminal className="h-4 w-4 text-blue-400" />
-          <span className="text-blue-300 font-medium text-sm">System Initialized</span>
-        </div>
-        <div className="text-xs text-blue-200 space-y-1">
-          <div>Model: <span className="text-blue-100">{parsedMessage.model}</span></div>
-          <div>Working Directory: <span className="text-blue-100 font-mono">{parsedMessage.cwd}</span></div>
-          <div>Tools Available: <span className="text-blue-100">{parsedMessage.tools?.length || 0}</span></div>
+      <div className="flex items-center justify-center py-2">
+        <div className="text-xs text-neutral-500 bg-neutral-100 px-3 py-1 rounded-full">
+          Claude is ready to help
         </div>
       </div>
     );
@@ -70,118 +78,147 @@ export default function MessageRenderer({ rawMessage }: MessageRendererProps) {
   // Assistant message
   if (parsedMessage.type === 'assistant' && parsedMessage.message) {
     const content = parsedMessage.message.content || [];
-    const usage = parsedMessage.message.usage;
+    const textContent = content.find(item => item.type === 'text')?.text || '';
+    const toolUses = content.filter(item => item.type === 'tool_use');
     
     return (
-      <div className="bg-green-900/20 border border-green-600/30 rounded-lg p-3 mb-2">
-        <div className="flex items-center gap-2 mb-2">
-          <Bot className="h-4 w-4 text-green-400" />
-          <span className="text-green-300 font-medium text-sm">Claude</span>
-          {usage && (
-            <span className="text-green-200 text-xs">
-              ({usage.input_tokens}→{usage.output_tokens} tokens)
-            </span>
+      <div className="flex items-start gap-3">
+        <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center flex-shrink-0">
+          <Bot className="h-4 w-4 text-blue-600" />
+        </div>
+        <div className="flex-1">
+          {textContent && (
+            <div className="bg-white rounded-lg p-3 shadow-sm border border-neutral-200 mb-2">
+              <div className="text-sm text-neutral-900 leading-relaxed whitespace-pre-wrap">
+                {textContent}
+              </div>
+            </div>
+          )}
+          
+          {toolUses.length > 0 && (
+            <div className="text-xs text-neutral-500 mb-2">
+              <button 
+                onClick={() => setShowTechnicalDetails(!showTechnicalDetails)}
+                className="flex items-center gap-1 hover:text-neutral-700 transition-colors"
+              >
+                {showTechnicalDetails ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+                Claude used {toolUses.length} tool{toolUses.length !== 1 ? 's' : ''}
+              </button>
+              
+              {showTechnicalDetails && (
+                <div className="mt-2 space-y-2">
+                  {toolUses.map((tool, index) => (
+                    <div key={index} className="bg-neutral-50 rounded p-2 border border-neutral-200">
+                      <div className="font-medium text-neutral-700 mb-1">{tool.name}</div>
+                      {tool.input && (
+                        <pre className="text-xs text-neutral-600 overflow-auto">
+                          {JSON.stringify(tool.input, null, 2)}
+                        </pre>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           )}
         </div>
-        
-        {content.map((item, index) => {
-          if (item.type === 'text' && item.text) {
-            return (
-              <div key={index} className="text-green-100 text-sm mb-2">
-                {item.text}
-              </div>
-            );
-          }
-          
-          if (item.type === 'tool_use') {
-            return (
-              <div key={index} className="bg-yellow-900/20 border border-yellow-600/30 rounded p-2 mb-2">
-                <div className="flex items-center gap-2 mb-1">
-                  <Terminal className="h-3 w-3 text-yellow-400" />
-                  <span className="text-yellow-300 text-xs font-medium">{item.name}</span>
-                </div>
-                {item.input && (
-                  <pre className="text-yellow-100 text-xs overflow-auto">
-                    {JSON.stringify(item.input, null, 1)}
-                  </pre>
-                )}
-              </div>
-            );
-          }
-          
-          return null;
-        })}
       </div>
     );
   }
 
-  // User/Tool result message
+  // Tool result message (usually hidden from user)
   if (parsedMessage.type === 'user' && parsedMessage.message?.content) {
+    // Only show if technical details are requested
+    if (!showTechnicalDetails) return null;
+    
     return (
-      <div className="bg-purple-900/20 border border-purple-600/30 rounded-lg p-3 mb-2">
-        <div className="flex items-center gap-2 mb-2">
-          <User className="h-4 w-4 text-purple-400" />
-          <span className="text-purple-300 font-medium text-sm">Tool Result</span>
+      <div className="flex items-start gap-3">
+        <div className="w-8 h-8 bg-neutral-100 rounded-full flex items-center justify-center flex-shrink-0">
+          <Terminal className="h-4 w-4 text-neutral-500" />
         </div>
-        
-        {parsedMessage.message.content.map((item, index) => {
-          if (item.type === 'tool_result') {
-            return (
-              <div key={index} className="bg-gray-800/50 rounded p-2">
-                <div className="text-purple-200 text-xs font-mono whitespace-pre-wrap">
+        <div className="flex-1 bg-neutral-50 rounded-lg p-3 border border-neutral-200">
+          <div className="text-xs text-neutral-600 font-medium mb-2">System Response</div>
+          {parsedMessage.message.content.map((item, index) => {
+            if (item.type === 'tool_result') {
+              return (
+                <div key={index} className="text-xs text-neutral-700 font-mono whitespace-pre-wrap">
                   {typeof item.content === 'string' ? item.content : JSON.stringify(item.content, null, 2)}
                 </div>
-              </div>
-            );
-          }
-          return null;
-        })}
+              );
+            }
+            return null;
+          })}
+        </div>
       </div>
     );
   }
 
   // Final result message
   if (parsedMessage.type === 'result') {
+    const isSuccess = !parsedMessage.is_error;
+    
     return (
-      <div className="bg-emerald-900/20 border border-emerald-600/30 rounded-lg p-3 mb-2">
-        <div className="flex items-center gap-2 mb-2">
-          <CheckCircle className="h-4 w-4 text-emerald-400" />
-          <span className="text-emerald-300 font-medium text-sm">
-            {parsedMessage.is_error ? 'Failed' : 'Completed'}
-          </span>
+      <div className="flex items-center justify-center py-2">
+        <div className={`text-xs px-3 py-1 rounded-full flex items-center gap-2 ${
+          isSuccess 
+            ? 'text-green-700 bg-green-100' 
+            : 'text-red-700 bg-red-100'
+        }`}>
+          {isSuccess ? (
+            <CheckCircle className="h-3 w-3" />
+          ) : (
+            <AlertCircle className="h-3 w-3" />
+          )}
+          {isSuccess ? '✅ Changes applied successfully!' : '❌ Something went wrong'}
           {parsedMessage.duration_ms && (
-            <span className="text-emerald-200 text-xs flex items-center gap-1">
-              <Clock className="h-3 w-3" />
-              {(parsedMessage.duration_ms / 1000).toFixed(1)}s
+            <span className="text-neutral-500">
+              • {(parsedMessage.duration_ms / 1000).toFixed(1)}s
             </span>
           )}
         </div>
-        
-        {parsedMessage.result && (
-          <div className="text-emerald-100 text-sm mb-2">
-            {parsedMessage.result}
-          </div>
-        )}
-        
-        {parsedMessage.total_cost_usd && (
-          <div className="text-emerald-200 text-xs">
-            Cost: ${parsedMessage.total_cost_usd.toFixed(4)}
-          </div>
-        )}
       </div>
     );
   }
 
-  // Fallback: render as formatted JSON for unrecognized types
+  // Fallback for unknown message types
   return (
-    <div className="bg-gray-800/50 border border-gray-600/30 rounded-lg p-3 mb-2">
-      <div className="flex items-center gap-2 mb-2">
-        <AlertCircle className="h-4 w-4 text-gray-400" />
-        <span className="text-gray-300 font-medium text-sm">Raw Message ({parsedMessage.type})</span>
+    <div className="flex items-start gap-3">
+      <div className="w-8 h-8 bg-yellow-100 rounded-full flex items-center justify-center flex-shrink-0">
+        <AlertCircle className="h-4 w-4 text-yellow-600" />
       </div>
-      <pre className="text-gray-100 text-xs overflow-auto whitespace-pre-wrap">
-        {JSON.stringify(parsedMessage, null, 2)}
-      </pre>
+      <div className="flex-1">
+        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-sm font-medium text-yellow-800">
+              Unknown message type: {parsedMessage.type}
+            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setShowTechnicalDetails(!showTechnicalDetails)}
+              className="h-6 px-2 text-yellow-700 hover:text-yellow-800"
+            >
+              {showTechnicalDetails ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+              Details
+            </Button>
+          </div>
+          {showTechnicalDetails && (
+            <div className="relative">
+              <Button
+                variant="ghost"
+                size="sm" 
+                onClick={() => copyToClipboard(JSON.stringify(parsedMessage, null, 2))}
+                className="absolute top-2 right-2 h-6 px-2 text-yellow-600 hover:text-yellow-700"
+              >
+                <Copy className="h-3 w-3" />
+              </Button>
+              <pre className="text-xs text-yellow-700 overflow-auto whitespace-pre-wrap bg-yellow-100 p-2 rounded border">
+                {JSON.stringify(parsedMessage, null, 2)}
+              </pre>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
