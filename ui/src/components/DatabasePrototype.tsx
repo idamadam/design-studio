@@ -8,9 +8,10 @@ import IframePrototype from '@/components/IframePrototype';
 interface DatabasePrototypeProps {
   prototypeId: string;
   viewport?: ViewportSize;
+  refreshTrigger?: number;
 }
 
-export default function DatabasePrototype({ prototypeId, viewport }: DatabasePrototypeProps) {
+export default function DatabasePrototype({ prototypeId, viewport, refreshTrigger }: DatabasePrototypeProps) {
   const [prototype, setPrototype] = useState<PrototypeData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -32,7 +33,7 @@ export default function DatabasePrototype({ prototypeId, viewport }: DatabasePro
     }
 
     loadData();
-  }, [prototypeId]);
+  }, [prototypeId]); // Remove refreshTrigger from dependencies since we're not reloading data
 
   if (loading) {
     return (
@@ -62,7 +63,7 @@ export default function DatabasePrototype({ prototypeId, viewport }: DatabasePro
 
   return (
     <div className="w-full h-full min-h-[600px]">
-      <IframePrototype prototypeId={prototypeId} viewport={viewport} />
+      <IframePrototype prototypeId={prototypeId} viewport={viewport} refreshTrigger={refreshTrigger} />
     </div>
   );
 }

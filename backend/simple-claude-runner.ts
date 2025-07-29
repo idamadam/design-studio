@@ -1,8 +1,8 @@
-import { spawn } from 'child_process';
 import { Response } from 'express';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { randomUUID } from 'crypto';
+import { query } from '@anthropic-ai/claude-code';
 
 export class SimpleClaudeRunner {
   private tempRoot = '/tmp/design-studio';
@@ -59,80 +59,94 @@ export class SimpleClaudeRunner {
     await fs.mkdir(tempDir, { recursive: true });
 
     try {
-      // Run Claude with streaming
-      const claude = spawn('claude', [
-        '-p', `/prototype "${idea}"`,
-        '--output-format', 'stream-json',
-        '--permission-mode', 'acceptEdits',
-        '--model', 'sonnet'
-      ], {
-        cwd: tempDir,
-        env: { ...process.env }
+      console.log('🚀 Starting Claude SDK for create:', {
+        idea,
+        tempDir,
+        prompt: `/prototype "${idea}"`
       });
 
-      let buffer = '';
+      const abortController = new AbortController();
       
-      // Stream output to client
-      claude.stdout.on('data', (data) => {
-        buffer += data.toString();
-        const lines = buffer.split('\n');
-        buffer = lines.pop() || '';
-        
-        for (const line of lines) {
-          if (line.trim()) {
-            res.write(`data: ${line}\n\n`);
+      // Set up timeout
+      const timeout = setTimeout(() => {
+        console.log('⏰ Claude SDK timeout (create) - aborting');
+        abortController.abort();
+        res.write(`data: ${JSON.stringify({ type: 'error', message: 'Process timeout after 30 seconds' })}\n\n`);
+        res.end();
+      }, 30000);
+
+      try {
+        // Use Claude Code SDK
+        for await (const message of query({
+          prompt: `/prototype "${idea}"`,
+          abortController,
+          options: {
+            cwd: tempDir,
+            permissionMode: 'acceptEdits',
+            allowedTools: ['Edit', 'Write', 'Read', 'Bash']
+          }
+        })) {
+          clearTimeout(timeout);
+          
+          console.log('📤 Claude SDK message (create):', message.type);
+          
+          // Convert SDK message to SSE format
+          const sseData = JSON.stringify(message);
+          
+          console.log('📡 Sending to client (create):', sseData);
+          res.write(`data: ${sseData}\n\n`);
+          
+          // If this is the final result, process it
+          if (message.type === 'result') {
+            console.log('✅ Claude SDK completed (create)');
+            
+            // Collect all generated files
+            const allFiles = await this.collectAllFiles(tempDir);
+            
+            // Get main component code (fallback to current.tsx if available)
+            const currentPath = path.join(tempDir, 'current.tsx');
+            let mainCode = '';
+            try {
+              mainCode = await fs.readFile(currentPath, 'utf-8');
+            } catch {
+              // If no current.tsx, use first .tsx file found
+              const tsxFile = Object.keys(allFiles).find(f => f.endsWith('.tsx'));
+              mainCode = tsxFile ? allFiles[tsxFile] : '';
+            }
+            
+            // Save to database with all files
+            await this.savePrototype(id, idea, mainCode, undefined, allFiles);
+            
+            res.write(`data: ${JSON.stringify({ type: 'complete', id })}\n\n`);
+            res.end();
+            
+            // Cleanup
+            await fs.rm(tempDir, { recursive: true, force: true });
+            
+            return id;
           }
         }
-      });
-
-      claude.stderr.on('data', (data) => {
-        res.write(`data: ${JSON.stringify({ type: 'error', message: data.toString() })}\n\n`);
-      });
-
-      return new Promise((resolve, reject) => {
-        claude.on('close', async (code) => {
-          if (code === 0) {
-            try {
-              // Collect all generated files
-              const allFiles = await this.collectAllFiles(tempDir);
-              
-              // Get main component code (fallback to current.tsx if available)
-              const currentPath = path.join(tempDir, 'current.tsx');
-              let mainCode = '';
-              try {
-                mainCode = await fs.readFile(currentPath, 'utf-8');
-              } catch {
-                // If no current.tsx, use first .tsx file found
-                const tsxFile = Object.keys(allFiles).find(f => f.endsWith('.tsx'));
-                mainCode = tsxFile ? allFiles[tsxFile] : '';
-              }
-              
-              // Save to database with all files
-              await this.savePrototype(id, idea, mainCode, undefined, allFiles);
-              
-              res.write(`data: ${JSON.stringify({ type: 'complete', id })}\n\n`);
-              resolve(id);
-            } catch (error: any) {
-              res.write(`data: ${JSON.stringify({ type: 'error', message: `Failed to save prototype: ${error.message}` })}\n\n`);
-              reject(error);
-            }
-          } else {
-            const errorMsg = 'Claude command failed';
-            res.write(`data: ${JSON.stringify({ type: 'failed', error: errorMsg })}\n\n`);
-            reject(new Error(errorMsg));
-          }
-          
-          // Cleanup
-          await fs.rm(tempDir, { recursive: true, force: true });
-          res.end();
-        });
-      });
+      } catch (error: any) {
+        clearTimeout(timeout);
+        if (error.name === 'AbortError') {
+          console.log('❌ Claude SDK aborted (create)');
+        } else {
+          console.log('❌ Claude SDK error (create):', error);
+          res.write(`data: ${JSON.stringify({ type: 'error', message: error.message })}\n\n`);
+        }
+        res.end();
+        await fs.rm(tempDir, { recursive: true, force: true });
+        throw error;
+      }
     } catch (error: any) {
       res.write(`data: ${JSON.stringify({ type: 'error', message: error.message })}\n\n`);
       res.end();
       await fs.rm(tempDir, { recursive: true, force: true });
       throw error;
     }
+    
+    // Should not reach here, but TypeScript needs a return
+    throw new Error('Unexpected end of runCreate method');
   }
 
   async runModify(prototypeId: string, command: string, res: Response): Promise<void> {
@@ -174,39 +188,47 @@ export class SimpleClaudeRunner {
         await fs.writeFile(currentPath, prototype.component_code);
       }
 
-      // Run Claude modification command
-      const claude = spawn('claude', [
-        '-p', command,
-        '--output-format', 'stream-json',
-        '--permission-mode', 'acceptEdits',
-        '--model', 'sonnet'
-      ], {
-        cwd: tempDir,
-        env: { ...process.env }
+      console.log('🔄 Starting Claude SDK for modify:', {
+        prototypeId,
+        command,
+        tempDir
       });
 
-      let buffer = '';
+      const abortController = new AbortController();
       
-      // Stream output to client
-      claude.stdout.on('data', (data) => {
-        buffer += data.toString();
-        const lines = buffer.split('\n');
-        buffer = lines.pop() || '';
-        
-        for (const line of lines) {
-          if (line.trim()) {
-            res.write(`data: ${line}\n\n`);
+      // Set up timeout
+      const timeout = setTimeout(() => {
+        console.log('⏰ Claude SDK timeout (modify) - aborting');
+        abortController.abort();
+        res.write(`data: ${JSON.stringify({ type: 'error', message: 'Process timeout after 30 seconds' })}\n\n`);
+        res.end();
+      }, 30000);
+
+      try {
+        // Use Claude Code SDK
+        for await (const message of query({
+          prompt: command,
+          abortController,
+          options: {
+            cwd: tempDir,
+            permissionMode: 'acceptEdits',
+            allowedTools: ['Edit', 'Write', 'Read', 'Bash']
           }
-        }
-      });
-
-      claude.stderr.on('data', (data) => {
-        res.write(`data: ${JSON.stringify({ type: 'error', message: data.toString() })}\n\n`);
-      });
-
-      claude.on('close', async (code) => {
-        if (code === 0) {
-          try {
+        })) {
+          clearTimeout(timeout);
+          
+          console.log('📤 Claude SDK message (modify):', message.type);
+          
+          // Convert SDK message to SSE format
+          const sseData = JSON.stringify(message);
+          
+          console.log('📡 Sending to client (modify):', sseData);
+          res.write(`data: ${sseData}\n\n`);
+          
+          // If this is the final result, process it
+          if (message.type === 'result') {
+            console.log('✅ Claude SDK completed (modify)');
+            
             // Collect all modified files
             const allFiles = await this.collectAllFiles(tempDir);
             
@@ -225,17 +247,25 @@ export class SimpleClaudeRunner {
             await this.updatePrototype(prototypeId, mainCode, allFiles);
             
             res.write(`data: ${JSON.stringify({ type: 'complete', id: prototypeId })}\n\n`);
-          } catch (error: any) {
-            res.write(`data: ${JSON.stringify({ type: 'error', message: `Failed to save changes: ${error.message}` })}\n\n`);
+            res.end();
+            
+            // Cleanup
+            await fs.rm(tempDir, { recursive: true, force: true });
+            
+            return;
           }
-        } else {
-          res.write(`data: ${JSON.stringify({ type: 'failed', error: 'Claude command failed' })}\n\n`);
         }
-        
-        // Cleanup
-        await fs.rm(tempDir, { recursive: true, force: true });
+      } catch (error: any) {
+        clearTimeout(timeout);
+        if (error.name === 'AbortError') {
+          console.log('❌ Claude SDK aborted (modify)');
+        } else {
+          console.log('❌ Claude SDK error (modify):', error);
+          res.write(`data: ${JSON.stringify({ type: 'error', message: error.message })}\n\n`);
+        }
         res.end();
-      });
+        await fs.rm(tempDir, { recursive: true, force: true });
+      }
     } catch (error: any) {
       res.write(`data: ${JSON.stringify({ type: 'error', message: error.message })}\n\n`);
       res.end();

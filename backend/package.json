@@ -16,6 +16,7 @@
   "type": "commonjs",
   "description": "",
   "dependencies": {
+    "@anthropic-ai/claude-code": "^1.0.62",
     "@swc/core": "^1.13.3",
     "better-sqlite3": "^12.2.0",
     "cors": "^2.8.5",

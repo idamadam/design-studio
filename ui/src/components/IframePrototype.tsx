@@ -6,9 +6,10 @@ import { ViewportSize } from '@/components/ViewportControls';
 interface IframePrototypeProps {
   prototypeId: string;
   viewport?: ViewportSize;
+  refreshTrigger?: number;
 }
 
-export default function IframePrototype({ prototypeId, viewport }: IframePrototypeProps) {
+export default function IframePrototype({ prototypeId, viewport, refreshTrigger }: IframePrototypeProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
@@ -55,7 +56,8 @@ export default function IframePrototype({ prototypeId, viewport }: IframePrototy
       )}
 
       <iframe
-        src={`/api/prototype-preview/${prototypeId}`}
+        key={refreshTrigger} // Force iframe reload when refreshTrigger changes
+        src={`/api/prototype-preview/${prototypeId}?t=${refreshTrigger || 0}`}
         style={getViewportStyle()}
         className="border rounded-lg"
         sandbox="allow-scripts"

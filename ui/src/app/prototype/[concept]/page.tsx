@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ArrowLeft, Send, Loader2, Terminal, Monitor, Key, Eye, EyeOff } from 'lucide-react';
 import { secretStore, SecretStore } from '@/lib/secret-store';
+import MessageRenderer from '@/components/MessageRenderer';
 
 export default function PrototypePage() {
   const { concept: prototypeId } = useParams();
@@ -16,7 +17,7 @@ export default function PrototypePage() {
   const [prototype, setPrototype] = useState<PrototypeData | null>(null);
   const [command, setCommand] = useState('');
   const [modifying, setModifying] = useState(false);
-  const [output, setOutput] = useState('');
+  const [messages, setMessages] = useState<string[]>([]);
   const [showOutput, setShowOutput] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -25,6 +26,7 @@ export default function PrototypePage() {
   const [apiKeyStored, setApiKeyStored] = useState(false);
   const [showApiKey, setShowApiKey] = useState(false);
   const [claudeOutput, setClaudeOutput] = useState('');
+  const [refreshTrigger, setRefreshTrigger] = useState(0); // Trigger to refresh prototype
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -61,29 +63,26 @@ export default function PrototypePage() {
     }
 
     setModifying(true);
-    setOutput('');
+    setMessages([]);
     setShowOutput(true);
 
     try {
       await apiClient.modifyPrototype(prototypeId as string, command.trim(), (event: StreamEvent) => {
         if (event.type === 'output' && event.message) {
-          setOutput(prev => prev + event.message + '\n');
+          setMessages(prev => [...prev, event.message!]);
         } else if (event.type === 'error' && event.message) {
-          setOutput(prev => prev + `ERROR: ${event.message}\n`);
+          setMessages(prev => [...prev, `ERROR: ${event.message}`]);
         } else if (event.type === 'complete') {
-          setOutput(prev => prev + `\n✅ Prototype modified successfully! Reloading...\n`);
-          setTimeout(() => {
-            setShowOutput(false);
-            setCommand('');
-            loadPrototype(); // Reload the prototype to show changes
-          }, 1000);
+          setMessages(prev => [...prev, `✅ Prototype modified successfully!`]);
+          // Trigger prototype refresh immediately without clearing chat
+          setRefreshTrigger(prev => prev + 1);
         } else if (event.type === 'failed') {
-          setOutput(prev => prev + `\n❌ Failed to modify prototype: ${event.error || 'Unknown error'}\n`);
+          setMessages(prev => [...prev, `❌ Failed to modify prototype: ${event.error || 'Unknown error'}`]);
         }
       });
     } catch (error) {
       console.error('Failed to modify prototype:', error);
-      setOutput(prev => prev + `\n❌ Error: ${error instanceof Error ? error.message : 'Failed to modify prototype'}\n`);
+      setMessages(prev => [...prev, `❌ Error: ${error instanceof Error ? error.message : 'Failed to modify prototype'}`]);
     } finally {
       setModifying(false);
     }
@@ -91,7 +90,7 @@ export default function PrototypePage() {
 
   const handleCloseOutput = () => {
     setShowOutput(false);
-    setOutput('');
+    setMessages([]);
     setCommand('');
   };
 
@@ -275,7 +274,7 @@ export default function PrototypePage() {
                 onClaudeOutput={handleClaudeOutput}
               />
             ) : (
-              <DatabasePrototype prototypeId={prototypeId as string} />
+              <DatabasePrototype refreshTrigger={refreshTrigger} prototypeId={prototypeId as string} />
             )}
           </div>
         </div>
@@ -330,10 +329,15 @@ export default function PrototypePage() {
                     </Button>
                   )}
                 </div>
-                <div className="flex-1 bg-black text-green-400 rounded text-xs p-3 font-mono whitespace-pre-wrap overflow-auto">
-                  {output}
+                <div className="flex-1 bg-black rounded p-3 overflow-auto max-h-[calc(100vh-280px)]">
+                  {messages.map((message, index) => (
+                    <MessageRenderer key={index} rawMessage={message} />
+                  ))}
                   {modifying && (
-                    <span className="inline-block w-1 h-3 bg-green-400 animate-pulse ml-1"></span>
+                    <div className="flex items-center gap-2 text-green-400 text-sm">
+                      <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
+                      <span>Claude is working...</span>
+                    </div>
                   )}
                 </div>
               </div>
