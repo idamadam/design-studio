@@ -1187,7 +1187,10 @@ async function installDependencies(container: WebContainer, prototypeId: string,
   try {
     const packageJsonContent = await container.fs.readFile(`${workingDir}/package.json`, 'utf-8');
     const packageJson = JSON.parse(packageJsonContent);
-    console.log('📦 package.json valid:', Object.keys(packageJson.dependencies || {}).length, 'dependencies');
+    const depCount = Object.keys(packageJson.dependencies || {}).length;
+    const devDepCount = Object.keys(packageJson.devDependencies || {}).length;
+    console.log('📦 package.json valid:', depCount, 'dependencies,', devDepCount, 'dev dependencies');
+    onProgress?.(`Found ${depCount} dependencies and ${devDepCount} dev dependencies`);
   } catch (error) {
     console.error('❌ Invalid package.json:', error);
     throw new Error('package.json is missing or invalid');
@@ -1208,15 +1211,20 @@ async function installDependencies(container: WebContainer, prototypeId: string,
     onProgress?.('Installing essential dependencies only...');
     
     // Fallback to essential dependencies only
-    await attemptInstall(container, workingDir, [
-      'install', 
+    const essentialPackages = [
       'react@^18.2.0',
       'react-dom@^18.2.0', 
       '@radix-ui/react-slot@^1.0.2',
       'class-variance-authority@^0.7.0',
       'clsx@^2.0.0',
       'lucide-react@^0.300.0',
-      'tailwind-merge@^2.0.0',
+      'tailwind-merge@^2.0.0'
+    ];
+    
+    onProgress?.(`Installing ${essentialPackages.length} essential packages...`);
+    await attemptInstall(container, workingDir, [
+      'install', 
+      ...essentialPackages,
       '--no-audit',
       '--no-fund'
     ], onProgress);
@@ -1248,6 +1256,19 @@ async function attemptInstall(container: WebContainer, workingDir: string, args:
           onProgress?.(cleaned.substring(0, 50) + '...');
         } else if (cleaned.includes('npm install')) {
           onProgress?.('Starting package installation...');
+        } else if (cleaned.includes('npm http fetch')) {
+          // Extract package name from npm http fetch messages
+          const packageMatch = cleaned.match(/npm http fetch GET \d+ https:\/\/registry\.npmjs\.org\/([^\/\s]+)/);
+          if (packageMatch) {
+            onProgress?.(`📦 Downloading ${packageMatch[1]}...`);
+          }
+        } else if (cleaned.includes('npm timing idealTree')) {
+          onProgress?.('📋 Building dependency tree...');
+        } else if (cleaned.includes('npm timing reify')) {
+          onProgress?.('⚡ Installing packages...');
+        } else if (cleaned.match(/^[a-zA-Z0-9@\-_\/\.]+@[\d\.]+$/)) {
+          // This looks like a package@version line
+          onProgress?.(`📦 Installing ${cleaned}...`);
         }
       }
     }
