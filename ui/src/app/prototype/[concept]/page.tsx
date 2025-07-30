@@ -182,30 +182,30 @@ export default function PrototypePage() {
 
   return (
     <div className="min-h-screen bg-neutral-50 flex flex-col">
-      {/* Header - Figma-style */}
+      {/* Header - Full-width modern style */}
       <div className="bg-white border-b border-neutral-200 shadow-sm">
-        <div className="max-w-7xl mx-auto px-6 py-6">
+        <div className="w-full px-6 py-4">
           <div className="flex items-center justify-between">
             {/* Left: Navigation and Title */}
-            <div className="flex items-center space-x-6">
+            <div className="flex items-center space-x-4 min-w-0 flex-1">
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={() => router.push('/')}
-                className="flex items-center space-x-2 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 px-4 py-2 rounded-2xl transition-all duration-200"
+                className="flex items-center space-x-2 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 px-3 py-2 rounded-lg transition-all duration-200 flex-shrink-0"
               >
                 <ArrowLeft className="h-4 w-4" />
                 <span className="text-sm font-medium">Gallery</span>
               </Button>
               
-              <div className="h-6 w-px bg-neutral-200" />
+              <div className="h-5 w-px bg-neutral-300 flex-shrink-0" />
               
-              <div className="flex flex-col">
-                <h1 className="text-xl font-semibold text-neutral-900 leading-tight">
+              <div className="flex flex-col min-w-0 flex-1">
+                <h1 className="text-lg font-semibold text-neutral-900 leading-tight truncate">
                   {prototype.title}
                 </h1>
                 {prototype.description && (
-                  <p className="text-sm text-neutral-600 mt-1 leading-relaxed">
+                  <p className="text-sm text-neutral-600 mt-0.5 leading-relaxed truncate">
                     {prototype.description}
                   </p>
                 )}
@@ -213,13 +213,13 @@ export default function PrototypePage() {
             </div>
 
             {/* Right: Controls and Metadata */}
-            <div className="flex items-center space-x-8">
+            <div className="flex items-center space-x-4 flex-shrink-0">
               <ViewportControls 
                 onViewportChange={setViewport}
                 currentViewport={viewport}
               />
               
-              <div className="text-xs text-neutral-500 font-medium bg-neutral-100 px-3 py-1 rounded-full">
+              <div className="text-xs text-neutral-500 font-medium bg-neutral-100 px-3 py-1.5 rounded-full">
                 Updated {new Date(prototype.updated_at).toLocaleDateString('en-US', {
                   month: 'short',
                   day: 'numeric',
