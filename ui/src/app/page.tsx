@@ -2,18 +2,14 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { apiClient, PrototypeData, StreamEvent } from '@/lib/simple-api-client';
+import { apiClient, PrototypeData } from '@/lib/simple-api-client';
 import { Button } from '@/components/ui/button';
-import { Sparkles, Send, Loader2 } from 'lucide-react';
-import CreationProgress from '@/components/CreationProgress';
+import { Sparkles, Send } from 'lucide-react';
 
 export default function HomePage() {
   const [prototypes, setPrototypes] = useState<PrototypeData[]>([]);
   const [loading, setLoading] = useState(true);
-  const [creating, setCreating] = useState(false);
   const [idea, setIdea] = useState('');
-  const [messages, setMessages] = useState<string[]>([]);
-  const [showOutput, setShowOutput] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [charCount, setCharCount] = useState(0);
   const [isFirstTime, setIsFirstTime] = useState(false);
@@ -42,10 +38,10 @@ export default function HomePage() {
 
   // Focus textarea on mount
   useEffect(() => {
-    if (textareaRef.current && !showOutput) {
+    if (textareaRef.current) {
       textareaRef.current.focus();
     }
-  }, [showOutput]);
+  }, []);
 
   const loadPrototypes = async () => {
     try {
@@ -61,7 +57,7 @@ export default function HomePage() {
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!idea.trim() || creating) {
+    if (!idea.trim()) {
       return;
     }
 
@@ -76,37 +72,8 @@ export default function HomePage() {
       return;
     }
 
-    setCreating(true);
-    setMessages([]);
-    setShowOutput(true);
-    setError(null);
-
-    try {
-      const prototypeId = await apiClient.createPrototype(idea.trim(), (event: StreamEvent) => {
-        if (event.type === 'output' && event.message) {
-          setMessages(prev => [...prev, event.message]);
-        } else if (event.type === 'error' && event.message) {
-          setMessages(prev => [...prev, `ERROR: ${event.message}`]);
-        } else if (event.type === 'complete' && event.id) {
-          setMessages(prev => [...prev, `✅ Prototype created successfully! Redirecting...`]);
-          setTimeout(() => {
-            router.push(`/prototype/${event.id}`);
-          }, 1000);
-        } else if (event.type === 'failed') {
-          setMessages(prev => [...prev, `❌ Failed to create prototype: ${event.error || 'Unknown error'}`]);
-        }
-      });
-
-      // If we got an ID immediately, redirect
-      if (prototypeId) {
-        router.push(`/prototype/${prototypeId}`);
-      }
-    } catch (error) {
-      console.error('Failed to create prototype:', error);
-      setMessages(prev => [...prev, `❌ Error: ${error instanceof Error ? error.message : 'Failed to create prototype'}`]);
-    } finally {
-      setCreating(false);
-    }
+    // Immediately navigate to creation page
+    router.push(`/prototype/creating?idea=${encodeURIComponent(idea.trim())}`);
   };
 
   const handleExampleClick = (example: string) => {
@@ -125,24 +92,6 @@ export default function HomePage() {
     setError(null);
   };
 
-  const handleReset = () => {
-    setShowOutput(false);
-    setMessages([]);
-    setIdea('');
-    setCharCount(0);
-    setError(null);
-    setCreating(false);
-  };
-
-  if (showOutput) {
-    return (
-      <CreationProgress 
-        output={messages.join('\n')}
-        creating={creating}
-        onReset={handleReset}
-      />
-    );
-  }
 
   return (
     <div className="min-h-screen bg-neutral-50">
@@ -192,8 +141,7 @@ export default function HomePage() {
                 className={`w-full h-40 px-6 py-6 text-lg border-2 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none bg-neutral-50 transition-all duration-200 hover:bg-white hover:border-neutral-400 ${
                   error ? 'border-red-300 focus:ring-red-500 bg-red-50' : 'border-neutral-200'
                 }`}
-                disabled={creating}
-                maxLength={500}
+                  maxLength={500}
               />
               
               {/* Character Count - Figma style */}
@@ -229,15 +177,11 @@ export default function HomePage() {
             <div className="flex justify-center pt-4">
               <Button
                 type="submit"
-                disabled={creating || !idea.trim() || idea.trim().length < 10}
+                disabled={!idea.trim() || idea.trim().length < 10}
                 className="flex items-center space-x-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 h-14 px-10 text-lg font-medium shadow-sm rounded-2xl transition-all duration-200 hover:shadow-md hover:-translate-y-0.5"
               >
-                {creating ? (
-                  <Loader2 className="h-5 w-5 animate-spin" />
-                ) : (
-                  <Send className="h-5 w-5" />
-                )}
-                <span>{creating ? 'Creating...' : 'Create Prototype'}</span>
+                <Send className="h-5 w-5" />
+                <span>Create Prototype</span>
               </Button>
             </div>
           </form>
@@ -255,7 +199,6 @@ export default function HomePage() {
               key={index}
               onClick={() => handleExampleClick(example)}
               className="group text-left px-4 py-3 bg-white hover:bg-blue-50 border border-neutral-200 hover:border-blue-300 rounded-xl transition-all duration-200 hover:shadow-sm max-w-xs"
-              disabled={creating}
               title={example}
             >
               <p className="text-sm font-medium text-neutral-700 group-hover:text-blue-900 leading-snug transition-colors line-clamp-2">

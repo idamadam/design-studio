@@ -1,9 +1,10 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { apiClient, PrototypeData, StreamEvent } from '@/lib/simple-api-client';
 import WebContainerPrototype from '@/components/WebContainerPrototype';
+import CreationPlaceholder from '@/components/CreationPlaceholder';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ArrowLeft, Send, Loader2 } from 'lucide-react';
@@ -13,12 +14,18 @@ import ViewportControls, { ViewportSize } from '@/components/ViewportControls';
 export default function PrototypePage() {
   const { concept: prototypeId } = useParams();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [prototype, setPrototype] = useState<PrototypeData | null>(null);
   const [command, setCommand] = useState('');
   const [modifying, setModifying] = useState(false);
   const [messages, setMessages] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  
+  // Creation mode state
+  const isCreating = prototypeId === 'creating';
+  const creationIdea = searchParams.get('idea') || '';
+  const [creating, setCreating] = useState(isCreating);
   const [viewport, setViewport] = useState<ViewportSize>(() => {
     if (typeof window !== 'undefined') {
       const saved = localStorage.getItem('prototype-viewport');
@@ -31,10 +38,13 @@ export default function PrototypePage() {
   const [writeFile, setWriteFile] = useState<((filePath: string, content: string) => Promise<void>) | null>(null);
 
   useEffect(() => {
-    if (prototypeId) {
+    if (prototypeId && !isCreating) {
       loadPrototype();
+    } else if (isCreating) {
+      setLoading(false);
+      startCreation();
     }
-  }, [prototypeId]);
+  }, [prototypeId, isCreating]);
 
   // Save viewport preference to localStorage
   useEffect(() => {
@@ -61,6 +71,37 @@ export default function PrototypePage() {
       setError(err instanceof Error ? err.message : 'Failed to load prototype');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const startCreation = async () => {
+    if (!creationIdea) {
+      setError('No creation idea provided');
+      return;
+    }
+
+    setCreating(true);
+    setMessages([]);
+
+    try {
+      await apiClient.createPrototype(creationIdea, (event: StreamEvent) => {
+        if (event.type === 'output' && event.message) {
+          setMessages(prev => [...prev, event.message]);
+        } else if (event.type === 'error' && event.message) {
+          setMessages(prev => [...prev, `ERROR: ${event.message}`]);
+        } else if (event.type === 'complete' && event.id) {
+          setMessages(prev => [...prev, `✅ Prototype created successfully! Loading...`]);
+          // Navigate to the actual prototype page
+          router.replace(`/prototype/${event.id}`);
+        } else if (event.type === 'failed') {
+          setMessages(prev => [...prev, `❌ Failed to create prototype: ${event.error || 'Unknown error'}`]);
+          setCreating(false);
+        }
+      });
+    } catch (error) {
+      console.error('Failed to create prototype:', error);
+      setMessages(prev => [...prev, `❌ Error: ${error instanceof Error ? error.message : 'Failed to create prototype'}`]);
+      setCreating(false);
     }
   };
 
@@ -125,9 +166,9 @@ export default function PrototypePage() {
     );
   }
 
-  if (error || !prototype) {
+  if (error || (!prototype && !isCreating)) {
     const isNetworkError = error?.includes('Failed to fetch') || error?.includes('Network');
-    const isNotFound = error?.includes('404') || (!error && !prototype);
+    const isNotFound = error?.includes('404') || (!error && !prototype && !isCreating);
     
     return (
       <div className="min-h-screen bg-neutral-50 flex items-center justify-center">
@@ -202,9 +243,13 @@ export default function PrototypePage() {
               
               <div className="flex flex-col min-w-0 flex-1">
                 <h1 className="text-lg font-semibold text-neutral-900 leading-tight truncate">
-                  {prototype.title}
+                  {isCreating ? 'Creating Prototype...' : prototype?.title}
                 </h1>
-                {prototype.description && (
+                {isCreating ? (
+                  <p className="text-sm text-neutral-600 mt-0.5 leading-relaxed truncate">
+                    {creationIdea}
+                  </p>
+                ) : prototype?.description && (
                   <p className="text-sm text-neutral-600 mt-0.5 leading-relaxed truncate">
                     {prototype.description}
                   </p>
@@ -214,18 +259,27 @@ export default function PrototypePage() {
 
             {/* Right: Controls and Metadata */}
             <div className="flex items-center space-x-4 flex-shrink-0">
-              <ViewportControls 
-                onViewportChange={setViewport}
-                currentViewport={viewport}
-              />
-              
-              <div className="text-xs text-neutral-500 font-medium bg-neutral-100 px-3 py-1.5 rounded-full">
-                Updated {new Date(prototype.updated_at).toLocaleDateString('en-US', {
-                  month: 'short',
-                  day: 'numeric',
-                  year: 'numeric'
-                })}
-              </div>
+              {!isCreating && (
+                <>
+                  <ViewportControls 
+                    onViewportChange={setViewport}
+                    currentViewport={viewport}
+                  />
+                  
+                  <div className="text-xs text-neutral-500 font-medium bg-neutral-100 px-3 py-1.5 rounded-full">
+                    Updated {new Date(prototype!.updated_at).toLocaleDateString('en-US', {
+                      month: 'short',
+                      day: 'numeric',
+                      year: 'numeric'
+                    })}
+                  </div>
+                </>
+              )}
+              {isCreating && (
+                <div className="text-xs text-neutral-500 font-medium bg-blue-100 px-3 py-1.5 rounded-full">
+                  Creating...
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -236,11 +290,15 @@ export default function PrototypePage() {
         {/* Prototype Preview */}
         <div className="flex-1 overflow-auto">
           <div className="h-full min-h-[600px] flex items-center justify-center p-8">
-            <WebContainerPrototype 
-              prototypeId={prototypeId as string}
-              viewport={viewport}
-              onWebContainerReady={setWriteFile}
-            />
+            {isCreating ? (
+              <CreationPlaceholder idea={creationIdea} />
+            ) : (
+              <WebContainerPrototype 
+                prototypeId={prototypeId as string}
+                viewport={viewport}
+                onWebContainerReady={setWriteFile}
+              />
+            )}
           </div>
         </div>
 
@@ -248,17 +306,24 @@ export default function PrototypePage() {
         <div className="w-96 bg-white border-l border-neutral-200 flex flex-col shadow-sm">
           {/* Header */}
           <div className="p-6 border-b border-neutral-200">
-            <h2 className="text-lg font-semibold text-neutral-900">Modify Prototype</h2>
-            <p className="text-sm text-neutral-600 mt-2">Tell Claude what changes you'd like to make</p>
+            <h2 className="text-lg font-semibold text-neutral-900">
+              {isCreating ? 'Creating Prototype' : 'Modify Prototype'}
+            </h2>
+            <p className="text-sm text-neutral-600 mt-2">
+              {isCreating 
+                ? 'Watch as Claude builds your prototype in real-time' 
+                : 'Tell Claude what changes you\'d like to make'
+              }
+            </p>
           </div>
 
           <div className="flex-1 flex flex-col min-h-0">
             {/* Output Panel - Figma-style conversation card */}
-            {(messages.length > 0 || modifying) && (
+            {(messages.length > 0 || modifying || creating) && (
               <div className="flex-1 flex flex-col p-6 border-b border-neutral-200 animate-in slide-in-from-top-2 duration-300 min-h-0">
                 <div className="flex items-center justify-between mb-4 flex-shrink-0">
                   <h3 className="font-medium text-neutral-900">Conversation</h3>
-                  {!modifying && messages.length > 0 && (
+                  {!modifying && !creating && messages.length > 0 && (
                     <Button
                       variant="ghost"  
                       size="sm"
@@ -280,10 +345,12 @@ export default function PrototypePage() {
                         <MessageRenderer rawMessage={message} />
                       </div>
                     ))}
-                    {modifying && (
+                    {(modifying || creating) && (
                       <div className="flex items-center gap-3 p-4 bg-blue-50 border border-blue-200 rounded-2xl animate-in fade-in-0 duration-300">
                         <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>
-                        <span className="text-blue-700 text-sm">Claude is working on your request...</span>
+                        <span className="text-blue-700 text-sm">
+                          {creating ? 'Claude is creating your prototype...' : 'Claude is working on your request...'}
+                        </span>
                       </div>
                     )}
                     <div ref={messagesEndRef} />
@@ -293,33 +360,34 @@ export default function PrototypePage() {
             )}
 
             {/* Input Panel - Figma-style input card */}
-            <div className="p-6 flex-shrink-0">
-              {/* Input Card */}
-              <div className="bg-neutral-50 rounded-2xl p-4 border border-neutral-200">
-                <form onSubmit={handleModify} className="flex flex-col space-y-4">
-                  <div className="relative">
-                    <textarea
-                      ref={textareaRef}
-                      value={command}
-                      onChange={(e) => {
-                        setCommand(e.target.value);
-                        // Auto-resize textarea
-                        if (textareaRef.current) {
-                          textareaRef.current.style.height = 'auto';
-                          textareaRef.current.style.height = Math.min(textareaRef.current.scrollHeight, 120) + 'px';
-                        }
-                      }}
-                      placeholder="Describe your changes..."
-                      className="w-full min-h-[60px] max-h-[120px] p-4 text-sm border-0 bg-white rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none leading-relaxed transition-all duration-200 shadow-sm"
-                      disabled={modifying}
-                      rows={2}
-                    />
-                  </div>
-                  
-                  <Button
-                    type="submit"
-                    disabled={modifying || !command.trim()}
-                    className="w-full flex items-center justify-center space-x-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 h-12 rounded-2xl transition-all duration-200 hover:shadow-md"
+            {!isCreating && (
+              <div className="p-6 flex-shrink-0">
+                {/* Input Card */}
+                <div className="bg-neutral-50 rounded-2xl p-4 border border-neutral-200">
+                  <form onSubmit={handleModify} className="flex flex-col space-y-4">
+                    <div className="relative">
+                      <textarea
+                        ref={textareaRef}
+                        value={command}
+                        onChange={(e) => {
+                          setCommand(e.target.value);
+                          // Auto-resize textarea
+                          if (textareaRef.current) {
+                            textareaRef.current.style.height = 'auto';
+                            textareaRef.current.style.height = Math.min(textareaRef.current.scrollHeight, 120) + 'px';
+                          }
+                        }}
+                        placeholder="Describe your changes..."
+                        className="w-full min-h-[60px] max-h-[120px] p-4 text-sm border-0 bg-white rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none leading-relaxed transition-all duration-200 shadow-sm"
+                        disabled={modifying}
+                        rows={2}
+                      />
+                    </div>
+                    
+                    <Button
+                      type="submit"
+                      disabled={modifying || !command.trim()}
+                      className="w-full flex items-center justify-center space-x-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 h-12 rounded-2xl transition-all duration-200 hover:shadow-md"
                   >
                     {modifying ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -354,6 +422,7 @@ export default function PrototypePage() {
                 </div>
               )}
             </div>
+            )}
           </div>
         </div>
       </div>
