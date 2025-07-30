@@ -9,6 +9,7 @@ import CreationProgress from '@/components/CreationProgress';
 
 export default function HomePage() {
   const [prototypes, setPrototypes] = useState<PrototypeData[]>([]);
+  const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [idea, setIdea] = useState('');
   const [messages, setMessages] = useState<string[]>([]);
@@ -52,6 +53,8 @@ export default function HomePage() {
       setPrototypes(data);
     } catch (error) {
       console.error('Failed to load prototypes:', error);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -240,33 +243,24 @@ export default function HomePage() {
           </form>
         </div>
 
-        {/* Example Ideas - Figma-style */}
-        <div className="text-center mb-8">
-          <h3 className="text-xl font-semibold text-neutral-900 mb-3">Need inspiration?</h3>
-          <p className="text-neutral-600">Try one of these popular prototype ideas</p>
+        {/* Example Ideas - Compact style */}
+        <div className="text-center mb-6">
+          <h3 className="text-lg font-semibold text-neutral-900 mb-2">Need inspiration?</h3>
+          <p className="text-sm text-neutral-600">Try one of these popular ideas</p>
         </div>
         
-        <div className="grid grid-cols-1 gap-3 mb-8">
+        <div className="flex flex-wrap gap-2 justify-center mb-8">
           {exampleIdeas.map((example, index) => (
             <button
               key={index}
               onClick={() => handleExampleClick(example)}
-              className="group text-left p-6 bg-white hover:bg-blue-50 border border-neutral-200 hover:border-blue-300 rounded-2xl transition-all duration-200 flex items-center space-x-5 hover:shadow-sm"
+              className="group text-left px-4 py-3 bg-white hover:bg-blue-50 border border-neutral-200 hover:border-blue-300 rounded-xl transition-all duration-200 hover:shadow-sm max-w-xs"
               disabled={creating}
+              title={example}
             >
-              <div className="flex-shrink-0 w-12 h-12 bg-neutral-100 group-hover:bg-blue-100 rounded-2xl flex items-center justify-center transition-colors duration-200">
-                <div className="w-3 h-3 bg-neutral-400 group-hover:bg-blue-600 rounded-full transition-colors duration-200"></div>
-              </div>
-              <div className="flex-1">
-                <p className="text-base font-medium text-neutral-900 group-hover:text-blue-900 leading-relaxed transition-colors">
-                  {example}
-                </p>
-              </div>
-              <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-                <svg className="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                </svg>
-              </div>
+              <p className="text-sm font-medium text-neutral-700 group-hover:text-blue-900 leading-snug transition-colors line-clamp-2">
+                {example}
+              </p>
             </button>
           ))}
         </div>
@@ -280,7 +274,7 @@ export default function HomePage() {
       </div>
 
       {/* Prototypes Gallery - Figma-style */}
-      {prototypes.length > 0 && (
+      {(loading || prototypes.length > 0) && (
         <div className="mt-24 px-6">
           <div className="max-w-5xl mx-auto">
             <div className="flex items-center justify-center mb-12">
@@ -292,50 +286,73 @@ export default function HomePage() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-              {prototypes.map((prototype) => (
-                <div
-                  key={prototype.id}
-                  onClick={() => router.push(`/prototype/${prototype.id}`)}
-                  className="group cursor-pointer"
-                >
-                  {/* Prototype Preview - Figma-style card */}
-                  <div className="bg-white border border-neutral-200 rounded-2xl overflow-hidden hover:shadow-lg hover:shadow-neutral-200/30 transition-all duration-300 hover:border-neutral-300 hover:-translate-y-1">
-                    <div className="w-full h-48 bg-gradient-to-br from-neutral-50 to-neutral-100 group-hover:from-blue-50 group-hover:to-purple-50 flex items-center justify-center transition-all duration-300">
-                      <div className="w-16 h-16 bg-white rounded-2xl shadow-sm flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
-                        <Sparkles className="h-8 w-8 text-blue-600" />
+              {loading ? (
+                // Skeleton loading cards
+                Array.from({ length: 6 }).map((_, index) => (
+                  <div key={index} className="animate-pulse">
+                    <div className="bg-white border border-neutral-200 rounded-2xl overflow-hidden">
+                      <div className="w-full h-48 bg-neutral-100"></div>
+                      <div className="p-6">
+                        <div className="h-5 bg-neutral-200 rounded-lg mb-3"></div>
+                        <div className="space-y-2 mb-4">
+                          <div className="h-3 bg-neutral-100 rounded w-full"></div>
+                          <div className="h-3 bg-neutral-100 rounded w-2/3"></div>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <div className="h-3 bg-neutral-100 rounded w-16"></div>
+                          <div className="h-3 bg-neutral-100 rounded w-12"></div>
+                        </div>
                       </div>
                     </div>
-                    
-                    <div className="p-6">
-                      <h3 className="font-semibold text-neutral-900 mb-2 group-hover:text-blue-900 transition-colors duration-200 text-lg">
-                        {prototype.title}
-                      </h3>
-                      {prototype.description && (
-                        <p className="text-sm text-neutral-600 mb-4 line-clamp-2 leading-relaxed">
-                          {prototype.description}
-                        </p>
-                      )}
+                  </div>
+                ))
+              ) : (
+                // Actual prototype cards
+                prototypes.map((prototype) => (
+                  <div
+                    key={prototype.id}
+                    onClick={() => router.push(`/prototype/${prototype.id}`)}
+                    className="group cursor-pointer"
+                  >
+                    {/* Prototype Preview - Figma-style card */}
+                    <div className="bg-white border border-neutral-200 rounded-2xl overflow-hidden hover:shadow-lg hover:shadow-neutral-200/30 transition-all duration-300 hover:border-neutral-300 hover:-translate-y-1">
+                      <div className="w-full h-48 bg-gradient-to-br from-neutral-50 to-neutral-100 group-hover:from-blue-50 group-hover:to-purple-50 flex items-center justify-center transition-all duration-300">
+                        <div className="w-16 h-16 bg-white rounded-2xl shadow-sm flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
+                          <Sparkles className="h-8 w-8 text-blue-600" />
+                        </div>
+                      </div>
                       
-                      <div className="flex items-center justify-between">
-                        <p className="text-xs text-neutral-500 font-medium">
-                          {new Date(prototype.updated_at).toLocaleDateString('en-US', {
-                            month: 'short',
-                            day: 'numeric'
-                          })}
-                        </p>
-                        <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-                          <div className="flex items-center space-x-1 text-blue-600 text-sm font-medium">
-                            <span>Open</span>
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-                            </svg>
+                      <div className="p-6">
+                        <h3 className="font-semibold text-neutral-900 mb-2 group-hover:text-blue-900 transition-colors duration-200 text-lg">
+                          {prototype.title}
+                        </h3>
+                        {prototype.description && (
+                          <p className="text-sm text-neutral-600 mb-4 line-clamp-2 leading-relaxed">
+                            {prototype.description}
+                          </p>
+                        )}
+                        
+                        <div className="flex items-center justify-between">
+                          <p className="text-xs text-neutral-500 font-medium">
+                            {new Date(prototype.updated_at).toLocaleDateString('en-US', {
+                              month: 'short',
+                              day: 'numeric'
+                            })}
+                          </p>
+                          <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                            <div className="flex items-center space-x-1 text-blue-600 text-sm font-medium">
+                              <span>Open</span>
+                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                              </svg>
+                            </div>
                           </div>
                         </div>
                       </div>
                     </div>
                   </div>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
         </div>
