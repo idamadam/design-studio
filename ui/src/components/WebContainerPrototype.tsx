@@ -6,7 +6,7 @@ import { apiClient, PrototypeData } from '@/lib/simple-api-client';
 import { ClaudeWebContainerIntegration } from '@/lib/claude-webcontainer';
 import { secretStore } from '@/lib/secret-store';
 
-import { ViewportSize } from '@/components/ViewportControls';
+import { ViewportSize, viewportSizes } from '@/components/ViewportControls';
 
 interface WebContainerPrototypeProps {
   prototypeId: string;
@@ -336,15 +336,32 @@ export default function WebContainerPrototype({
     </div>;
   }
 
+  // Get viewport dimensions
+  const viewportDimensions = viewport ? viewportSizes[viewport] : { width: '100%', height: '600px' };
+  const isResponsive = !viewport || viewport === 'desktop';
+
   return (
-    <div className="w-full h-full min-h-[600px] relative">
-      <iframe
-        ref={iframeRef}
-        src={url}
-        className="w-full h-full border-0"
-        style={{ minHeight: '600px' }}
-      />
-      
+    <div className="w-full h-full min-h-[600px] relative flex justify-center">
+      <div 
+        className="relative border border-neutral-200 bg-white rounded-lg shadow-sm overflow-hidden"
+        style={{
+          width: isResponsive ? '100%' : `${viewportDimensions.width}px`,
+          height: isResponsive ? '100%' : `${viewportDimensions.height}px`,
+          minHeight: isResponsive ? '600px' : `${viewportDimensions.height}px`,
+          maxWidth: isResponsive ? '100%' : `${viewportDimensions.width}px`
+        }}
+      >
+        <iframe
+          ref={iframeRef}
+          src={url}
+          className="w-full h-full border-0"
+          style={{ 
+            width: '100%',
+            height: '100%',
+            minHeight: isResponsive ? '600px' : `${viewportDimensions.height}px`
+          }}
+        />
+      </div>
     </div>
   );
 }
