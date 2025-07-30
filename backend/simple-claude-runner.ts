@@ -78,11 +78,21 @@ export class SimpleClaudeRunner {
       try {
         // Use Claude Code SDK
         for await (const message of query({
-          prompt: `Create a single React component for a prototype based on this idea: "${idea}"
+          prompt: `Create a React prototype for: "${idea}"
 
-Requirements:
-- Use Next.js 15 with TypeScript
-- Use shadcn/ui components (Button, Card, Input, Select, Badge, etc.) 
+CONTEXT: You are working in a full development environment that will be mounted in a WebContainer with Vite dev server. The component you create will be automatically displayed in a browser with live reload.
+
+ENVIRONMENT SETUP:
+- Full Node.js environment with npm/Vite
+- All shadcn/ui components pre-installed
+- Tailwind CSS configured
+- TypeScript support
+- Common packages available: framer-motion, react-hook-form, zod, date-fns, etc.
+
+REQUIREMENTS:
+- Create the main component in current.tsx
+- Use TypeScript with proper typing
+- Use shadcn/ui components (Button, Card, Input, Select, Badge, Textarea, etc.)
 - Use Tailwind CSS for styling
 - Export as default function component
 - Make it interactive and functional
@@ -90,11 +100,15 @@ Requirements:
 - Neutral color palette with subtle shadows
 - Clean typography and smooth transitions
 - Professional, modern SaaS feel
-- Ensure the component is complete and self-contained
 
-Create the component in a file called current.tsx. The component should demonstrate the core functionality of the idea with realistic mock data and interactive elements.
+IMPORTANT: 
+- The component will run in a live browser environment
+- You can use any pre-installed packages
+- Focus on creating a polished, interactive experience
+- Include realistic mock data and working interactions
+- Consider responsive design
 
-Output should be a single .tsx file that can be directly executed as a React component.`,
+Create the component that demonstrates the core functionality of "${idea}" with a professional, modern interface.`,
           abortController,
           options: {
             cwd: tempDir,
@@ -223,7 +237,31 @@ Output should be a single .tsx file that can be directly executed as a React com
       try {
         // Use Claude Code SDK
         for await (const message of query({
-          prompt: command,
+          prompt: `MODIFICATION REQUEST: ${command}
+
+CONTEXT: You are modifying a React prototype that runs in a WebContainer with live browser preview. Any changes you make will be instantly visible to the user.
+
+CURRENT ENVIRONMENT:
+- Full Node.js development environment
+- Vite dev server with hot reload
+- All shadcn/ui components available
+- Tailwind CSS configured
+- TypeScript support
+- Pre-installed packages: framer-motion, react-hook-form, zod, date-fns, recharts, etc.
+
+YOUR TASK:
+${command}
+
+GUIDELINES:
+- Modify the existing code to fulfill the request
+- Maintain the current design aesthetic
+- Ensure changes work with the existing component structure
+- Use TypeScript properly
+- Test that your changes make sense in the live environment
+- Focus on the specific modification requested
+- Keep the component professional and polished
+
+The main component file is current.tsx - modify it to implement the requested changes.`,
           abortController,
           options: {
             cwd: tempDir,

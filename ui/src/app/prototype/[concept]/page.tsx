@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { apiClient, PrototypeData, StreamEvent } from '@/lib/simple-api-client';
-import DatabasePrototype from '@/components/DatabasePrototype';
+import WebContainerPrototype from '@/components/WebContainerPrototype';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ArrowLeft, Send, Loader2 } from 'lucide-react';
@@ -19,7 +19,6 @@ export default function PrototypePage() {
   const [messages, setMessages] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [refreshTrigger, setRefreshTrigger] = useState(0); // Trigger to refresh prototype
   const [viewport, setViewport] = useState<ViewportSize>(() => {
     if (typeof window !== 'undefined') {
       const saved = localStorage.getItem('prototype-viewport');
@@ -29,6 +28,7 @@ export default function PrototypePage() {
   });
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const [writeFile, setWriteFile] = useState<((filePath: string, content: string) => Promise<void>) | null>(null);
 
   useEffect(() => {
     if (prototypeId) {
@@ -74,15 +74,31 @@ export default function PrototypePage() {
     setModifying(true);
 
     try {
-      await apiClient.modifyPrototype(prototypeId as string, command.trim(), (event: StreamEvent) => {
+      await apiClient.modifyPrototype(prototypeId as string, command.trim(), async (event: StreamEvent) => {
         if (event.type === 'output' && event.message) {
+          // Show status messages
           setMessages(prev => [...prev, event.message!]);
         } else if (event.type === 'error' && event.message) {
           setMessages(prev => [...prev, `ERROR: ${event.message}`]);
         } else if (event.type === 'complete') {
-          setMessages(prev => [...prev, `✅ Prototype modified successfully!`]);
-          // Trigger prototype refresh immediately without clearing chat
-          setRefreshTrigger(prev => prev + 1);
+          // Reload the prototype to get fresh data
+          const updatedPrototype = await apiClient.getPrototype(prototypeId as string);
+          setPrototype(updatedPrototype);
+          
+          // Update WebContainer with new code
+          if (writeFile) {
+            try {
+              await writeFile('App.tsx', updatedPrototype.component_code);
+              setMessages(prev => [...prev, '✅ Prototype modified successfully! Changes applied.']);
+            } catch (error) {
+              console.error('Failed to update WebContainer:', error);
+              setMessages(prev => [...prev, '✅ Prototype modified successfully! (Refresh to see changes)']);
+            }
+          } else {
+            setMessages(prev => [...prev, '✅ Prototype modified successfully!']);
+          }
+          
+          setCommand(''); // Clear command on success
         } else if (event.type === 'failed') {
           setMessages(prev => [...prev, `❌ Failed to modify prototype: ${event.error || 'Unknown error'}`]);
         }
@@ -220,10 +236,10 @@ export default function PrototypePage() {
         {/* Prototype Preview */}
         <div className="flex-1 overflow-auto">
           <div className="h-full min-h-[600px] flex items-center justify-center p-8">
-            <DatabasePrototype 
-              refreshTrigger={refreshTrigger} 
+            <WebContainerPrototype 
               prototypeId={prototypeId as string}
               viewport={viewport}
+              onWebContainerReady={setWriteFile}
             />
           </div>
         </div>

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { WebContainer } from '@webcontainer/api';
+import { WebContainer, WebContainerProcess } from '@webcontainer/api';
 import { apiClient, PrototypeData } from '@/lib/simple-api-client';
 import { ClaudeWebContainerIntegration } from '@/lib/claude-webcontainer';
 import { secretStore } from '@/lib/secret-store';
@@ -13,12 +13,19 @@ interface WebContainerPrototypeProps {
   viewport?: ViewportSize;
   apiKey?: string;
   onClaudeOutput?: (output: string) => void;
+  onWebContainerReady?: (writeFile: (filePath: string, content: string) => Promise<void>) => void;
 }
 
-// Global WebContainer instance management with caching
+// Global WebContainer instance with per-prototype workspaces
 let globalWebContainer: WebContainer | null = null;
 let initializationPromise: Promise<WebContainer> | null = null;
 let dependenciesInstalled = false;
+
+// Track dev server processes per prototype
+const devServerProcesses = new Map<string, WebContainerProcess>();
+
+// Track which prototypes have had dependencies installed
+const prototypeDependenciesInstalled = new Set<string>();
 
 async function getWebContainerInstance(): Promise<WebContainer> {
   // If already initializing, wait for that to complete
@@ -37,7 +44,10 @@ async function getWebContainerInstance(): Promise<WebContainer> {
     initializationPromise = null;
     return container;
   }).catch(error => {
+    // Reset state on error so it can be retried
     initializationPromise = null;
+    globalWebContainer = null;
+    console.error('Failed to boot WebContainer:', error);
     throw error;
   });
   
@@ -48,7 +58,8 @@ export default function WebContainerPrototype({
   prototypeId, 
   viewport,
   apiKey,
-  onClaudeOutput
+  onClaudeOutput,
+  onWebContainerReady
 }: WebContainerPrototypeProps) {
   const [webcontainer, setWebcontainer] = useState<WebContainer | null>(null);
   const [url, setUrl] = useState<string>('');
@@ -56,8 +67,31 @@ export default function WebContainerPrototype({
   const [error, setError] = useState<string | null>(null);
   const [claudeIntegration, setClaudeIntegration] = useState<ClaudeWebContainerIntegration | null>(null);
   const [claudeReady, setClaudeReady] = useState(false);
+  const [loadingSteps, setLoadingSteps] = useState<{
+    step: string;
+    status: 'pending' | 'active' | 'completed';
+    details?: string;
+  }[]>([
+    { step: 'Initializing WebContainer', status: 'active' },
+    { step: 'Creating project structure', status: 'pending' },
+    { step: 'Installing dependencies', status: 'pending' },
+    { step: 'Starting development server', status: 'pending' },
+    { step: 'Loading prototype', status: 'pending' }
+  ]);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const initializingRef = useRef(false);
+
+  const updateLoadingStep = (stepName: string, status: 'active' | 'completed', details?: string) => {
+    setLoadingSteps(prev => prev.map(step => {
+      if (step.step === stepName) {
+        return { ...step, status, details };
+      }
+      if (status === 'active' && step.status === 'active' && step.step !== stepName) {
+        return { ...step, status: 'completed' };
+      }
+      return step;
+    }));
+  };
 
   useEffect(() => {
     async function initWebContainer() {
@@ -69,8 +103,10 @@ export default function WebContainerPrototype({
       
       try {
         // Get or create WebContainer instance
+        updateLoadingStep('Initializing WebContainer', 'active');
         const container = await getWebContainerInstance();
         setWebcontainer(container);
+        updateLoadingStep('Initializing WebContainer', 'completed');
 
         // Store API key in secret store if provided
         if (apiKey) {
@@ -78,18 +114,19 @@ export default function WebContainerPrototype({
         }
 
         // Load prototype data
+        updateLoadingStep('Creating project structure', 'active');
         const prototype = await apiClient.getPrototype(prototypeId);
         
-        // Mount file system (this will replace previous files)
-        await mountPrototypeFiles(container, prototype, apiKey);
+        // Mount file system in isolated directory
+        await mountPrototypeFiles(container, prototype, prototypeId, apiKey);
+        updateLoadingStep('Creating project structure', 'completed', 'Files mounted successfully');
         
-        // Install dependencies (only if not already installed)
-        if (!dependenciesInstalled) {
-          await installDependencies(container);
-          dependenciesInstalled = true;
-        } else {
-          console.log('📦 Using cached dependencies');
-        }
+        // Install dependencies for this prototype
+        updateLoadingStep('Installing dependencies', 'active', 'This may take 2-3 minutes...');
+        await installDependencies(container, prototypeId, (message: string) => {
+          updateLoadingStep('Installing dependencies', 'active', message);
+        });
+        updateLoadingStep('Installing dependencies', 'completed');
         
         // Initialize Claude integration
         const claude = new ClaudeWebContainerIntegration(container);
@@ -114,9 +151,16 @@ export default function WebContainerPrototype({
           }
         }
         
-        // Start dev server
-        const serverUrl = await startDevServer(container);
+        // Start dev server for this prototype
+        updateLoadingStep('Starting development server', 'active');
+        const serverUrl = await startDevServer(container, prototypeId);
         setUrl(serverUrl);
+        updateLoadingStep('Starting development server', 'completed');
+        
+        updateLoadingStep('Loading prototype', 'active');
+        // Give the server a moment to fully initialize
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        updateLoadingStep('Loading prototype', 'completed');
         
         setLoading(false);
       } catch (err) {
@@ -134,6 +178,14 @@ export default function WebContainerPrototype({
     return () => {
       // Component cleanup but keep WebContainer alive
       claudeIntegration?.destroy();
+      
+      // Kill the dev server for this prototype to free up the port
+      const process = devServerProcesses.get(prototypeId);
+      if (process) {
+        console.log(`Cleaning up dev server for ${prototypeId}`);
+        process.kill();
+        devServerProcesses.delete(prototypeId);
+      }
     };
   }, [prototypeId]);
 
@@ -153,6 +205,26 @@ export default function WebContainerPrototype({
         });
     }
   }, [apiKey, claudeIntegration, claudeReady, onClaudeOutput]);
+
+  // Expose file writing capability when WebContainer is ready
+  useEffect(() => {
+    if (webcontainer && onWebContainerReady) {
+      const writeFile = async (filePath: string, content: string) => {
+        try {
+          // Default to App.tsx if no path specified
+          const fullPath = filePath.startsWith('/') 
+            ? filePath 
+            : `/projects/${prototypeId}/src/${filePath || 'App.tsx'}`;
+          await webcontainer.fs.writeFile(fullPath, content);
+          console.log(`Updated ${fullPath} in WebContainer`);
+        } catch (error) {
+          console.error(`Failed to write file:`, error);
+          throw error;
+        }
+      };
+      onWebContainerReady(writeFile);
+    }
+  }, [webcontainer, onWebContainerReady, prototypeId]);
 
   // Expose Claude integration methods
   const executeClaudeCommand = async (command: string) => {
@@ -178,18 +250,81 @@ export default function WebContainerPrototype({
     }
   }, [claudeIntegration, claudeReady]);
 
+
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center h-96 space-y-4">
-        <div className="animate-spin h-8 w-8 border-2 border-neutral-300 border-t-neutral-900 rounded-full" />
-        <div className="text-center">
-          <p className="text-lg font-medium text-neutral-900">Setting up WebContainer</p>
-          <p className="text-sm text-neutral-600 mt-1">
-            Installing dependencies... This takes 2-3 minutes ⏳
-          </p>
-          <p className="text-xs text-neutral-500 mt-2">
-            WebContainers run a full Node.js environment in your browser
-          </p>
+      <div className="flex flex-col items-center justify-center min-h-[600px] px-8">
+        <div className="w-full max-w-md space-y-8">
+          {/* Main loading indicator */}
+          <div className="flex flex-col items-center space-y-4">
+            <div className="relative">
+              <div className="animate-spin h-12 w-12 border-3 border-neutral-200 border-t-neutral-900 rounded-full" />
+              <div className="absolute inset-0 flex items-center justify-center">
+                <div className="h-6 w-6 bg-neutral-900 rounded-full animate-pulse" />
+              </div>
+            </div>
+            <h2 className="text-xl font-semibold text-neutral-900">Setting up your prototype</h2>
+            <p className="text-sm text-neutral-600 text-center">
+              WebContainers run a full Node.js environment in your browser
+            </p>
+          </div>
+
+          {/* Progress steps */}
+          <div className="space-y-3">
+            {loadingSteps.map((step, index) => (
+              <div key={index} className="flex items-start space-x-3">
+                {/* Step indicator */}
+                <div className="flex-shrink-0 mt-0.5">
+                  {step.status === 'completed' && (
+                    <div className="h-5 w-5 rounded-full bg-green-500 flex items-center justify-center">
+                      <svg className="h-3 w-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                      </svg>
+                    </div>
+                  )}
+                  {step.status === 'active' && (
+                    <div className="h-5 w-5 rounded-full border-2 border-neutral-900 flex items-center justify-center">
+                      <div className="h-2 w-2 rounded-full bg-neutral-900 animate-pulse" />
+                    </div>
+                  )}
+                  {step.status === 'pending' && (
+                    <div className="h-5 w-5 rounded-full border-2 border-neutral-300" />
+                  )}
+                </div>
+
+                {/* Step content */}
+                <div className="flex-1 min-w-0">
+                  <p className={`text-sm font-medium ${
+                    step.status === 'completed' ? 'text-green-600' :
+                    step.status === 'active' ? 'text-neutral-900' :
+                    'text-neutral-400'
+                  }`}>
+                    {step.step}
+                  </p>
+                  {step.details && step.status === 'active' && (
+                    <p className="text-xs text-neutral-500 mt-0.5">{step.details}</p>
+                  )}
+                </div>
+
+                {/* Duration indicator for active steps */}
+                {step.status === 'active' && (
+                  <div className="flex-shrink-0">
+                    <div className="flex space-x-1">
+                      <div className="h-1.5 w-1.5 bg-neutral-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+                      <div className="h-1.5 w-1.5 bg-neutral-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+                      <div className="h-1.5 w-1.5 bg-neutral-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {/* Additional info */}
+          <div className="text-center text-xs text-neutral-500 space-y-1">
+            <p>First time setup typically takes 2-3 minutes</p>
+            <p>Subsequent loads will be much faster</p>
+          </div>
         </div>
       </div>
     );
@@ -202,13 +337,14 @@ export default function WebContainerPrototype({
   }
 
   return (
-    <div className="w-full h-full min-h-[600px]">
+    <div className="w-full h-full min-h-[600px] relative">
       <iframe
         ref={iframeRef}
         src={url}
         className="w-full h-full border-0"
         style={{ minHeight: '600px' }}
       />
+      
     </div>
   );
 }
@@ -636,10 +772,26 @@ export { Checkbox }`
 async function mountPrototypeFiles(
   container: WebContainer, 
   prototype: PrototypeData,
+  prototypeId: string,
   apiKey?: string
 ) {
-  // Create project structure
-  const files = await createProjectStructure(prototype, apiKey);
+  const workingDir = `/projects/${prototypeId}`;
+  
+  // Check if this prototype's files are already mounted
+  try {
+    await container.fs.readdir(workingDir);
+    console.log(`Files already exist for ${prototypeId}, skipping mount`);
+    
+    // Just update the App.tsx with the latest code
+    await container.fs.writeFile(`${workingDir}/src/App.tsx`, prototype.component_code);
+    return;
+  } catch (e) {
+    // Directory doesn't exist, proceed with mounting
+    console.log(`Creating new project structure for ${prototypeId}`);
+  }
+  
+  // Create project structure in isolated directory
+  const files = await createProjectStructure(prototype, prototypeId, apiKey);
   
   // Validate file structure before mounting
   console.log('Files structure to mount:', Object.keys(files));
@@ -655,10 +807,15 @@ async function mountPrototypeFiles(
   }
 }
 
-async function createProjectStructure(prototype: PrototypeData, apiKey?: string) {
-  // Default project template with correct WebContainer format
+async function createProjectStructure(prototype: PrototypeData, prototypeId: string, apiKey?: string) {
+  // Default project template with correct WebContainer format in isolated directory
+  const projectDir = `projects/${prototypeId}`;
   const files = {
-    'package.json': {
+    'projects': {
+      directory: {
+        [prototypeId]: {
+          directory: {
+            'package.json': {
       file: {
         contents: JSON.stringify({
           name: 'design-studio-prototype',
@@ -681,10 +838,37 @@ async function createProjectStructure(prototype: PrototypeData, apiKey?: string)
             '@radix-ui/react-tabs': '^1.0.4',
             '@radix-ui/react-select': '^1.2.2',
             '@radix-ui/react-label': '^2.0.2',
+            '@radix-ui/react-switch': '^1.0.3',
+            '@radix-ui/react-tooltip': '^1.0.6',
+            '@radix-ui/react-accordion': '^1.1.2',
+            '@radix-ui/react-alert-dialog': '^1.0.4',
+            '@radix-ui/react-aspect-ratio': '^1.0.3',
+            '@radix-ui/react-collapsible': '^1.0.3',
+            '@radix-ui/react-menubar': '^1.0.3',
+            '@radix-ui/react-navigation-menu': '^1.1.3',
+            '@radix-ui/react-progress': '^1.0.3',
+            '@radix-ui/react-radio-group': '^1.1.3',
+            '@radix-ui/react-scroll-area': '^1.0.4',
+            '@radix-ui/react-separator': '^1.0.3',
+            '@radix-ui/react-slider': '^1.1.2',
+            '@radix-ui/react-toggle': '^1.0.3',
+            '@radix-ui/react-toggle-group': '^1.0.4',
             'class-variance-authority': '^0.7.0',
             'clsx': '^2.0.0',
             'lucide-react': '^0.300.0',
-            'tailwind-merge': '^2.0.0'
+            'tailwind-merge': '^2.0.0',
+            'framer-motion': '^11.0.0',
+            'date-fns': '^3.0.0',
+            'react-hook-form': '^7.48.0',
+            'zod': '^3.22.0',
+            '@tanstack/react-query': '^5.0.0',
+            'axios': '^1.6.0',
+            'recharts': '^2.10.0',
+            'react-hot-toast': '^2.4.0',
+            'cmdk': '^0.2.0',
+            'vaul': '^0.8.0',
+            'sonner': '^1.3.0',
+            '@faker-js/faker': '^8.3.0'
           },
           devDependencies: {
             '@types/react': '^18.2.0',
@@ -849,18 +1033,22 @@ export function cn(...inputs: ClassValue[]) {
 </html>`
       }
     }
+          }
+        }
+      }
+    }
   };
 
   // Add API key via .env file if provided
   if (apiKey) {
-    files['.env'] = {
+    files.projects.directory[prototypeId].directory['.env'] = {
       file: {
         contents: `ANTHROPIC_API_KEY=${apiKey}\nNODE_ENV=development`
       }
     };
     
     // Add .env to .gitignore
-    files['.gitignore'] = {
+    files.projects.directory[prototypeId].directory['.gitignore'] = {
       file: {
         contents: '.env\nnode_modules/\ndist/\n.DS_Store\n*.log'
       }
@@ -873,8 +1061,8 @@ export function cn(...inputs: ClassValue[]) {
       const additionalFiles = JSON.parse(prototype.files_json);
       console.log('📁 Found', Object.keys(additionalFiles).length, 'additional files in database');
       console.log('📁 Files:', Object.keys(additionalFiles));
-      mergeFiles(files, additionalFiles);
-      console.log('📁 After merge, src/components contains:', Object.keys(files.src?.directory?.components?.directory || {}));
+      mergeFiles(files.projects.directory[prototypeId].directory, additionalFiles);
+      console.log('📁 After merge, src/components contains:', Object.keys(files.projects?.directory?.[prototypeId]?.directory?.src?.directory?.components?.directory || {}));
     } catch (error) {
       console.error('Failed to parse files_json:', error);
     }
@@ -953,12 +1141,22 @@ function createNestedPath(baseFiles: any, filePath: string, content: string | ob
   }
 }
 
-async function installDependencies(container: WebContainer) {
-  console.log('Installing dependencies... This may take 2-3 minutes in WebContainers');
+async function installDependencies(container: WebContainer, prototypeId: string, onProgress?: (message: string) => void) {
+  const workingDir = `/projects/${prototypeId}`;
+  
+  // Check if we've already installed dependencies for this prototype
+  if (prototypeDependenciesInstalled.has(prototypeId)) {
+    console.log(`Dependencies already installed for ${prototypeId}, skipping`);
+    onProgress?.('Using cached dependencies');
+    return;
+  }
+  
+  console.log('Installing dependencies for prototype:', prototypeId);
+  onProgress?.('Checking package.json...');
   
   // Verify package.json exists and is valid
   try {
-    const packageJsonContent = await container.fs.readFile('package.json', 'utf-8');
+    const packageJsonContent = await container.fs.readFile(`${workingDir}/package.json`, 'utf-8');
     const packageJson = JSON.parse(packageJsonContent);
     console.log('📦 package.json valid:', Object.keys(packageJson.dependencies || {}).length, 'dependencies');
   } catch (error) {
@@ -968,18 +1166,20 @@ async function installDependencies(container: WebContainer) {
   
   try {
     // Try full install first
-    await attemptInstall(container, [
+    onProgress?.('Installing all dependencies...');
+    await attemptInstall(container, workingDir, [
       'install', 
       '--prefer-offline',
       '--no-audit',
       '--no-fund',
       '--legacy-peer-deps'
-    ]);
+    ], onProgress);
   } catch (error) {
     console.warn('Full install failed, trying minimal install...', error);
+    onProgress?.('Installing essential dependencies only...');
     
     // Fallback to essential dependencies only
-    await attemptInstall(container, [
+    await attemptInstall(container, workingDir, [
       'install', 
       'react@^18.2.0',
       'react-dom@^18.2.0', 
@@ -990,12 +1190,16 @@ async function installDependencies(container: WebContainer) {
       'tailwind-merge@^2.0.0',
       '--no-audit',
       '--no-fund'
-    ]);
+    ], onProgress);
   }
+  
+  // Mark this prototype as having dependencies installed
+  prototypeDependenciesInstalled.add(prototypeId);
+  console.log('✅ Dependencies installed successfully for', prototypeId);
 }
 
-async function attemptInstall(container: WebContainer, args: string[]) {
-  const installProcess = await container.spawn('npm', args);
+async function attemptInstall(container: WebContainer, workingDir: string, args: string[], onProgress?: (message: string) => void) {
+  const installProcess = await container.spawn('npm', args, { cwd: workingDir });
   
   // Stream install progress with error capture
   let installOutput = '';
@@ -1008,20 +1212,20 @@ async function attemptInstall(container: WebContainer, args: string[]) {
       const cleaned = data.replace(/\x1b\[[0-9;]*[mGK]/g, '').trim();
       if (cleaned && !cleaned.match(/^[|/\\-]$/) && cleaned !== '�') {
         console.log('📦 npm:', cleaned);
+        // Extract meaningful progress messages
+        if (cleaned.includes('added') && cleaned.includes('packages')) {
+          onProgress?.(cleaned);
+        } else if (cleaned.includes('Installing') || cleaned.includes('Resolving')) {
+          onProgress?.(cleaned.substring(0, 50) + '...');
+        } else if (cleaned.includes('npm install')) {
+          onProgress?.('Starting package installation...');
+        }
       }
     }
   }));
 
-  // Capture error output
-  installProcess.error?.pipeTo(new WritableStream({
-    write(data) {
-      errorOutput += data;
-      const cleaned = data.replace(/\x1b\[[0-9;]*[mGK]/g, '').trim();
-      if (cleaned && cleaned !== '�') {
-        console.error('📦 npm error:', cleaned);
-      }
-    }
-  }));
+  // Note: WebContainerProcess doesn't have a separate error stream
+  // Errors are typically written to the standard output stream
 
   const exitCode = await installProcess.exit;
   if (exitCode !== 0) {
@@ -1030,19 +1234,26 @@ async function attemptInstall(container: WebContainer, args: string[]) {
     throw new Error(`npm install failed with exit code ${exitCode}. Check console for details.`);
   }
   
-  console.log('✅ Dependencies installed successfully');
 }
 
-async function startDevServer(container: WebContainer): Promise<string> {
-  try {
-    // Kill any existing dev server process
-    await container.spawn('pkill', ['-f', 'vite']);
-  } catch (e) {
-    // Ignore error if no process to kill
+async function startDevServer(container: WebContainer, prototypeId: string): Promise<string> {
+  const workingDir = `/projects/${prototypeId}`;
+  
+  // Kill ALL existing dev servers to free up ports
+  for (const [id, process] of devServerProcesses.entries()) {
+    console.log(`Killing dev server for ${id}`);
+    process.kill();
+    devServerProcesses.delete(id);
   }
 
+  // Wait a moment for ports to be freed
+  await new Promise(resolve => setTimeout(resolve, 500));
+
   // Start the development server
-  const serverProcess = await container.spawn('npm', ['run', 'dev']);
+  const serverProcess = await container.spawn('npm', ['run', 'dev'], { cwd: workingDir });
+  
+  // Store the process for later cleanup
+  devServerProcesses.set(prototypeId, serverProcess);
   
   // Stream server output with filtered logging
   serverProcess.output.pipeTo(new WritableStream({
