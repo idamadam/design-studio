@@ -113,7 +113,8 @@ Create the component that demonstrates the core functionality of "${idea}" with 
           options: {
             cwd: tempDir,
             permissionMode: 'acceptEdits',
-            allowedTools: ['Edit', 'Write', 'Read', 'Bash']
+            allowedTools: ['Edit', 'Write', 'Read', 'Bash'],
+            model: "sonnet"
           }
         })) {
           clearTimeout(timeout);
@@ -266,7 +267,8 @@ The main component file is current.tsx - modify it to implement the requested ch
           options: {
             cwd: tempDir,
             permissionMode: 'acceptEdits',
-            allowedTools: ['Edit', 'Write', 'Read', 'Bash']
+            allowedTools: ['Edit', 'Write', 'Read', 'Bash'],
+            model: "sonnet"
           }
         })) {
           clearTimeout(timeout);
