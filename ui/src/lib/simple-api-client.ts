@@ -18,10 +18,16 @@ export interface StreamEvent {
 
 export class SimpleApiClient {
   private baseUrl: string;
+  private getToken: (() => Promise<string | null>) | null = null;
 
   constructor() {
     // Smart API URL detection
     this.baseUrl = this.getApiUrl();
+  }
+
+  // Set the token provider function (will be called from React components)
+  setTokenProvider(tokenProvider: () => Promise<string | null>) {
+    this.getToken = tokenProvider;
   }
 
   private getApiUrl(): string {
@@ -60,10 +66,32 @@ export class SimpleApiClient {
     return this.baseUrl;
   }
 
+  // Helper method to create authenticated headers
+  private async getAuthHeaders(): Promise<Record<string, string>> {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    };
+
+    if (this.getToken) {
+      try {
+        const token = await this.getToken();
+        if (token) {
+          headers['Authorization'] = `Bearer ${token}`;
+        }
+      } catch (error) {
+        console.warn('Failed to get authentication token:', error);
+        // Don't throw here - let the backend handle the missing auth
+      }
+    }
+
+    return headers;
+  }
+
   async createPrototype(idea: string, onUpdate: (event: StreamEvent) => void): Promise<string> {
+    const headers = await this.getAuthHeaders();
     const response = await fetch(`${this.baseUrl}/api/prototypes/create`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({ idea })
     });
 
@@ -75,9 +103,10 @@ export class SimpleApiClient {
   }
 
   async modifyPrototype(id: string, command: string, onUpdate: (event: StreamEvent) => void): Promise<void> {
+    const headers = await this.getAuthHeaders();
     const response = await fetch(`${this.baseUrl}/api/prototypes/${id}/modify`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({ command })
     });
 
@@ -142,7 +171,8 @@ export class SimpleApiClient {
   }
 
   async getAllPrototypes(): Promise<PrototypeData[]> {
-    return this.fetchWithRetry(`${this.baseUrl}/api/prototypes`);
+    const headers = await this.getAuthHeaders();
+    return this.fetchWithRetry(`${this.baseUrl}/api/prototypes`, { headers });
   }
 
   // Helper method to add retry logic to fetch requests
@@ -191,11 +221,17 @@ export class SimpleApiClient {
   }
 
   async getPrototype(id: string): Promise<PrototypeData> {
-    const response = await fetch(`${this.baseUrl}/api/prototypes/${id}`);
+    const headers = await this.getAuthHeaders();
+    const response = await fetch(`${this.baseUrl}/api/prototypes/${id}`, {
+      headers
+    });
     
     if (!response.ok) {
       if (response.status === 404) {
         throw new Error('Prototype not found');
+      }
+      if (response.status === 401) {
+        throw new Error('Authentication required');
       }
       throw new Error(`HTTP ${response.status}: ${response.statusText}`);
     }
@@ -204,9 +240,15 @@ export class SimpleApiClient {
   }
 
   async getPrototypeHistory(id: string): Promise<any[]> {
-    const response = await fetch(`${this.baseUrl}/api/prototypes/${id}/history`);
+    const headers = await this.getAuthHeaders();
+    const response = await fetch(`${this.baseUrl}/api/prototypes/${id}/history`, {
+      headers
+    });
     
     if (!response.ok) {
+      if (response.status === 401) {
+        throw new Error('Authentication required');
+      }
       throw new Error(`HTTP ${response.status}: ${response.statusText}`);
     }
     

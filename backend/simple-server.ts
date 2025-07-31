@@ -1,14 +1,41 @@
 import express from 'express';
 import cors from 'cors';
+import dotenv from 'dotenv';
 import { SimpleClaudeRunner } from './simple-claude-runner';
 import { SimpleDatabase } from './simple-database';
+import { requireAuth, logAuthAttempts } from './auth-middleware';
+
+// Load environment variables
+dotenv.config();
 
 const app = express();
 const claude = new SimpleClaudeRunner();
 const db = new SimpleDatabase();
 
-app.use(cors());
+// Configure CORS with environment-based origins
+const allowedOrigins = process.env.ALLOWED_ORIGINS ? 
+  process.env.ALLOWED_ORIGINS.split(',') : 
+  ['http://localhost:3000', 'http://127.0.0.1:3000'];
+
+app.use(cors({
+  origin: (origin, callback) => {
+    // Allow requests with no origin (like mobile apps or curl requests in development)
+    if (!origin) return callback(null, true);
+    
+    if (allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    } else {
+      console.warn(`🚫 CORS blocked request from origin: ${origin}`);
+      return callback(new Error('Not allowed by CORS'));
+    }
+  },
+  credentials: true,
+}));
+
 app.use(express.json());
+
+// Add authentication logging for all requests
+app.use(logAuthAttempts);
 
 // Request logging middleware
 app.use((req, _res, next) => {
@@ -23,8 +50,8 @@ app.get('/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
-// Create new prototype
-app.post('/api/prototypes/create', async (req, res) => {
+// Create new prototype (PROTECTED)
+app.post('/api/prototypes/create', requireAuth, async (req, res) => {
   const { idea } = req.body;
   
   if (!idea || typeof idea !== 'string') {
@@ -43,8 +70,8 @@ app.post('/api/prototypes/create', async (req, res) => {
   }
 });
 
-// Modify existing prototype
-app.post('/api/prototypes/:id/modify', async (req, res) => {
+// Modify existing prototype (PROTECTED)
+app.post('/api/prototypes/:id/modify', requireAuth, async (req, res) => {
   const { id } = req.params;
   const { command } = req.body;
   
@@ -64,8 +91,8 @@ app.post('/api/prototypes/:id/modify', async (req, res) => {
   }
 });
 
-// List all prototypes
-app.get('/api/prototypes', async (_req, res) => {
+// List all prototypes (PROTECTED)
+app.get('/api/prototypes', requireAuth, async (_req, res) => {
   try {
     const prototypes = await db.getAllPrototypes();
     return res.json(prototypes);
@@ -75,8 +102,8 @@ app.get('/api/prototypes', async (_req, res) => {
   }
 });
 
-// Get single prototype
-app.get('/api/prototypes/:id', async (req, res) => {
+// Get single prototype (PROTECTED)
+app.get('/api/prototypes/:id', requireAuth, async (req, res) => {
   try {
     const prototype = await db.getPrototype(req.params.id);
     
@@ -91,8 +118,8 @@ app.get('/api/prototypes/:id', async (req, res) => {
   }
 });
 
-// Get prototype history (bonus endpoint)
-app.get('/api/prototypes/:id/history', async (req, res) => {
+// Get prototype history (PROTECTED)
+app.get('/api/prototypes/:id/history', requireAuth, async (req, res) => {
   try {
     const history = await db.getPrototypeHistory(req.params.id);
     return res.json(history);

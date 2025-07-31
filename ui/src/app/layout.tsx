@@ -8,6 +8,7 @@ import {
   SignedOut,
   UserButton,
 } from "@clerk/nextjs";
+import AuthenticatedApiProvider from "@/components/AuthenticatedApiProvider";
 import "./globals.css";
 
 const inter = Inter({
@@ -57,7 +58,14 @@ export default function RootLayout({
               </div>
             </div>
           </header>
-          {children}
+          <SignedIn>
+            <AuthenticatedApiProvider>
+              {children}
+            </AuthenticatedApiProvider>
+          </SignedIn>
+          <SignedOut>
+            {children}
+          </SignedOut>
         </body>
       </html>
     </ClerkProvider>
