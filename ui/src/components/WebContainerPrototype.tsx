@@ -3,16 +3,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { WebContainer, WebContainerProcess } from '@webcontainer/api';
 import { apiClient, PrototypeData } from '@/lib/simple-api-client';
-import { ClaudeWebContainerIntegration } from '@/lib/claude-webcontainer';
-import { secretStore } from '@/lib/secret-store';
 
 import { ViewportSize, viewportSizes } from '@/components/ViewportControls';
 
 interface WebContainerPrototypeProps {
   prototypeId: string;
   viewport?: ViewportSize;
-  apiKey?: string;
-  onClaudeOutput?: (output: string) => void;
   onWebContainerReady?: (writeFile: (filePath: string, content: string) => Promise<void>) => void;
 }
 
@@ -151,8 +147,6 @@ function checkWebContainerCompatibility() {
 export default function WebContainerPrototype({ 
   prototypeId, 
   viewport,
-  apiKey,
-  onClaudeOutput,
   onWebContainerReady
 }: WebContainerPrototypeProps) {
   // Only render on client side to avoid SSR issues
@@ -162,8 +156,6 @@ export default function WebContainerPrototype({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [compatibilityCheck, setCompatibilityCheck] = useState<{compatible: boolean, issues: string[]} | null>(null);
-  const [claudeIntegration, setClaudeIntegration] = useState<ClaudeWebContainerIntegration | null>(null);
-  const [claudeReady, setClaudeReady] = useState(false);
   const [loadingSteps, setLoadingSteps] = useState<{
     step: string;
     status: 'pending' | 'active' | 'completed';
@@ -223,17 +215,12 @@ export default function WebContainerPrototype({
         setWebcontainer(container);
         updateLoadingStep('Initializing WebContainer', 'completed');
 
-        // Store API key in secret store if provided
-        if (apiKey) {
-          secretStore.setSecret('ANTHROPIC_API_KEY', apiKey);
-        }
-
         // Load prototype data
         updateLoadingStep('Creating project structure', 'active');
         const prototype = await apiClient.getPrototype(prototypeId);
         
         // Mount file system in isolated directory
-        await mountPrototypeFiles(container, prototype, prototypeId, apiKey);
+        await mountPrototypeFiles(container, prototype, prototypeId);
         updateLoadingStep('Creating project structure', 'completed', 'Files mounted successfully');
         
         // Install dependencies for this prototype
@@ -242,29 +229,6 @@ export default function WebContainerPrototype({
           updateLoadingStep('Installing dependencies', 'active', message);
         });
         updateLoadingStep('Installing dependencies', 'completed');
-        
-        // Initialize Claude integration
-        const claude = new ClaudeWebContainerIntegration(container);
-        setClaudeIntegration(claude);
-        
-        // Set up Claude output forwarding
-        if (onClaudeOutput) {
-          claude.onFileChange((event) => {
-            onClaudeOutput(`File ${event.type}: ${event.path}`);
-          });
-        }
-        
-        // Install Claude CLI if API key is available
-        if (apiKey) {
-          try {
-            await claude.installClaude();
-            setClaudeReady(true);
-            onClaudeOutput?.('Claude CLI installed and ready');
-          } catch (error) {
-            console.error('Failed to install Claude CLI:', error);
-            onClaudeOutput?.(`Claude CLI installation failed: ${error}`);
-          }
-        }
         
         // Start dev server for this prototype
         updateLoadingStep('Starting development server', 'active');
@@ -291,9 +255,6 @@ export default function WebContainerPrototype({
     
     // Don't teardown on unmount since other components might be using it
     return () => {
-      // Component cleanup but keep WebContainer alive
-      claudeIntegration?.destroy();
-      
       // Kill the dev server for this prototype to free up the port
       const process = devServerProcesses.get(prototypeId);
       if (process) {
@@ -303,22 +264,6 @@ export default function WebContainerPrototype({
     };
   }, [prototypeId, mounted, compatibilityCheck]);
 
-  // Effect to handle API key changes
-  useEffect(() => {
-    if (apiKey && claudeIntegration && !claudeReady) {
-      secretStore.setSecret('ANTHROPIC_API_KEY', apiKey);
-      
-      claudeIntegration.installClaude()
-        .then(() => {
-          setClaudeReady(true);
-          onClaudeOutput?.('Claude CLI installed and ready');
-        })
-        .catch((error) => {
-          console.error('Failed to install Claude CLI:', error);
-          onClaudeOutput?.(`Claude CLI installation failed: ${error}`);
-        });
-    }
-  }, [apiKey, claudeIntegration, claudeReady, onClaudeOutput]);
 
   // Expose file writing capability when WebContainer is ready
   useEffect(() => {
@@ -366,34 +311,6 @@ export default function WebContainerPrototype({
       return () => clearTimeout(timer);
     }
   }, [webcontainer, onWebContainerReady, prototypeId, loading]);
-
-  // Expose Claude integration methods
-  const executeClaudeCommand = async (command: string) => {
-    if (!claudeIntegration) {
-      throw new Error('Claude integration not initialized');
-    }
-    
-    return claudeIntegration.executeClaudeCommand(command, onClaudeOutput);
-  };
-
-  // Attach methods to window for external access (for testing/debugging)
-  useEffect(() => {
-    if (typeof window !== 'undefined' && claudeIntegration) {
-      try {
-        (window as any).claudeWebContainer = {
-          executeCommand: executeClaudeCommand,
-          modifyFile: claudeIntegration.modifyFile.bind(claudeIntegration),
-          createFile: claudeIntegration.createFile.bind(claudeIntegration),
-          askQuestion: claudeIntegration.askQuestion.bind(claudeIntegration),
-          readFile: claudeIntegration.readFile.bind(claudeIntegration),
-          writeFile: claudeIntegration.writeFile.bind(claudeIntegration),
-          isReady: claudeReady
-        };
-      } catch (error) {
-        console.warn('Failed to attach debug methods to window:', error);
-      }
-    }
-  }, [claudeIntegration, claudeReady]);
 
 
   // Show loading during SSR or client mounting
@@ -1157,8 +1074,7 @@ export { ScrollArea, ScrollBar }`
 async function mountPrototypeFiles(
   container: WebContainer, 
   prototype: PrototypeData,
-  prototypeId: string,
-  apiKey?: string
+  prototypeId: string
 ) {
   const workingDir = `/projects/${prototypeId}`;
   
@@ -1173,7 +1089,7 @@ async function mountPrototypeFiles(
   }
   
   // Create project structure in isolated directory
-  const files = await createProjectStructure(prototype, prototypeId, apiKey);
+  const files = await createProjectStructure(prototype, prototypeId);
   
   try {
     // Mount the file system
@@ -1184,7 +1100,7 @@ async function mountPrototypeFiles(
   }
 }
 
-async function createProjectStructure(prototype: PrototypeData, prototypeId: string, apiKey?: string) {
+async function createProjectStructure(prototype: PrototypeData, prototypeId: string) {
   // Default project template with correct WebContainer format in isolated directory
   const files = {
     'projects': {
@@ -1414,22 +1330,6 @@ export function cn(...inputs: ClassValue[]) {
       }
     }
   };
-
-  // Add API key via .env file if provided
-  if (apiKey) {
-    files.projects.directory[prototypeId].directory['.env'] = {
-      file: {
-        contents: `ANTHROPIC_API_KEY=${apiKey}\nNODE_ENV=development`
-      }
-    };
-    
-    // Add .env to .gitignore
-    files.projects.directory[prototypeId].directory['.gitignore'] = {
-      file: {
-        contents: '.env\nnode_modules/\ndist/\n.DS_Store\n*.log'
-      }
-    };
-  }
 
   // Add multi-file support if available
   if (prototype.files_json) {

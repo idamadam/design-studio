@@ -32,8 +32,6 @@ const WebContainerPrototype = dynamic(
 interface WebContainerWrapperProps {
   prototypeId: string;
   viewport?: ViewportSize;
-  apiKey?: string;
-  onClaudeOutput?: (output: string) => void;
   onWebContainerReady?: (writeFile: (filePath: string, content: string) => Promise<void>) => void;
 }
 
