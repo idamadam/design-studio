@@ -7,7 +7,9 @@ export class SimpleClaudeRunner {
   private tempRoot = '/tmp/design-studio';
 
   private async getClaudeQuery() {
-    const { query } = await import('@anthropic-ai/claude-code');
+    // Use Function constructor to prevent TypeScript from transforming the import
+    const importClaudeCode = new Function('return import("@anthropic-ai/claude-code")');
+    const { query } = await importClaudeCode();
     return query;
   }
 
