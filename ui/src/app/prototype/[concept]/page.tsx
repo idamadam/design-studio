@@ -122,21 +122,50 @@ export default function PrototypePage() {
         } else if (event.type === 'error' && event.message) {
           setMessages(prev => [...prev, `ERROR: ${event.message}`]);
         } else if (event.type === 'complete') {
-          // Reload the prototype to get fresh data
-          const updatedPrototype = await apiClient.getPrototype(prototypeId as string);
-          setPrototype(updatedPrototype);
-          
-          // Update WebContainer with new code
-          if (writeFile) {
+          try {
+            // Reload the prototype to get fresh data
+            const updatedPrototype = await apiClient.getPrototype(prototypeId as string);
+            setPrototype(updatedPrototype);
+            
+            // Update WebContainer with new code
+            const updateWebContainer = async (retries = 3) => {
+              for (let attempt = 1; attempt <= retries; attempt++) {
+                try {
+                  if (!writeFile || typeof writeFile !== 'function') {
+                    if (attempt === retries) {
+                      throw new Error('WebContainer writeFile function not available');
+                    }
+                    // Wait a bit for WebContainer to be ready
+                    console.log(`WebContainer not ready, attempt ${attempt}/${retries}, waiting...`);
+                    await new Promise(resolve => setTimeout(resolve, 1000));
+                    continue;
+                  }
+                  
+                  console.log('Updating WebContainer with new code...');
+                  await writeFile('App.tsx', updatedPrototype.component_code);
+                  setMessages(prev => [...prev, '✅ Prototype modified successfully! Changes applied to preview.']);
+                  return;
+                } catch (error) {
+                  console.warn(`WebContainer update attempt ${attempt} failed:`, error);
+                  if (attempt === retries) {
+                    throw error;
+                  }
+                  // Wait before retry
+                  await new Promise(resolve => setTimeout(resolve, 1000));
+                }
+              }
+            };
+            
             try {
-              await writeFile('App.tsx', updatedPrototype.component_code);
-              setMessages(prev => [...prev, '✅ Prototype modified successfully! Changes applied.']);
+              await updateWebContainer();
             } catch (error) {
-              console.error('Failed to update WebContainer:', error);
-              setMessages(prev => [...prev, '✅ Prototype modified successfully! (Refresh to see changes)']);
+              console.error('Failed to update WebContainer after retries:', error);
+              setMessages(prev => [...prev, '✅ Prototype modified successfully! Refresh the page to see changes in the preview.']);
             }
-          } else {
-            setMessages(prev => [...prev, '✅ Prototype modified successfully!']);
+            
+          } catch (error) {
+            console.error('Failed to reload prototype:', error);
+            setMessages(prev => [...prev, '✅ Modification completed, but failed to reload data. Please refresh the page.']);
           }
           
           setCommand(''); // Clear command on success
@@ -296,7 +325,10 @@ export default function PrototypePage() {
               <WebContainerWrapper 
                 prototypeId={prototypeId as string}
                 viewport={viewport}
-                onWebContainerReady={setWriteFile}
+                onWebContainerReady={(writeFileFunc) => {
+                  console.log('WebContainer ready, writeFile function received:', typeof writeFileFunc);
+                  setWriteFile(() => writeFileFunc);
+                }}
               />
             )}
           </div>
@@ -320,7 +352,7 @@ export default function PrototypePage() {
           <div className="flex-1 flex flex-col min-h-0">
             {/* Output Panel - Figma-style conversation card */}
             {(messages.length > 0 || modifying || creating) && (
-              <div className="flex-1 flex flex-col p-6 border-b border-neutral-200 animate-in slide-in-from-top-2 duration-300 min-h-0">
+              <div className="flex-1 flex flex-col p-6 border-b border-neutral-200 animate-in slide-in-from-top-2 duration-300 min-h-0 max-h-[calc(100vh-300px)]">
                 <div className="flex items-center justify-between mb-4 flex-shrink-0">
                   <h3 className="font-medium text-neutral-900">Conversation</h3>
                   {!modifying && !creating && messages.length > 0 && (
@@ -334,7 +366,7 @@ export default function PrototypePage() {
                     </Button>
                   )}
                 </div>
-                <div className="flex-1 bg-neutral-50 rounded-2xl p-4 overflow-auto min-h-0">
+                <div className="flex-1 bg-neutral-50 rounded-2xl p-4 overflow-y-auto overflow-x-hidden min-h-0 max-h-full">
                   <div className="space-y-3">
                     {messages.map((message, index) => (
                       <div 
