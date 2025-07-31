@@ -58,8 +58,14 @@ export default function RootLayout({
               </div>
             </div>
           </header>
-          {/* Temporarily bypass auth for testing */}
-          {children}
+          <SignedIn>
+            <AuthenticatedApiProvider>
+              {children}
+            </AuthenticatedApiProvider>
+          </SignedIn>
+          <SignedOut>
+            {children}
+          </SignedOut>
         </body>
       </html>
     </ClerkProvider>
