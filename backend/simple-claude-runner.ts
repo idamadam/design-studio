@@ -2,10 +2,14 @@ import { Response } from 'express';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { randomUUID } from 'crypto';
-import { query } from '@anthropic-ai/claude-code';
 
 export class SimpleClaudeRunner {
   private tempRoot = '/tmp/design-studio';
+
+  private async getClaudeQuery() {
+    const { query } = await import('@anthropic-ai/claude-code');
+    return query;
+  }
 
   private async collectAllFiles(tempDir: string): Promise<Record<string, string>> {
     const files: Record<string, string> = {};
@@ -77,6 +81,7 @@ export class SimpleClaudeRunner {
 
       try {
         // Use Claude Code SDK
+        const query = await this.getClaudeQuery();
         for await (const message of query({
           prompt: `Create a React prototype for: "${idea}"
 
@@ -237,6 +242,7 @@ Create the component that demonstrates the core functionality of "${idea}" with 
 
       try {
         // Use Claude Code SDK
+        const query = await this.getClaudeQuery();
         for await (const message of query({
           prompt: `MODIFICATION REQUEST: ${command}
 
