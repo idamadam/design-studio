@@ -488,7 +488,7 @@ export default function WebContainerPrototype({
   );
 }
 
-function createShadcnComponents(): Record<string, any> {
+function createShadcnComponents(): Record<string, { file: { contents: string } }> {
   // Core shadcn/ui components with essential functionality
   return {
     'button.tsx': {
@@ -1084,7 +1084,7 @@ async function mountPrototypeFiles(
     // Just update the App.tsx with the latest code
     await container.fs.writeFile(`${workingDir}/src/App.tsx`, prototype.component_code);
     return;
-  } catch (e) {
+  } catch {
     // Directory doesn't exist, proceed with mounting
   }
   
@@ -1352,7 +1352,7 @@ function transformPrototypeCode(code: string): string {
       (_, imports, component) => `import { ${imports} } from "./components/ui/${component}";`);
 }
 
-function mergeFiles(baseFiles: any, additionalFiles: any) {
+function mergeFiles(baseFiles: Record<string, unknown>, additionalFiles: Record<string, unknown>) {
   // Convert additional files to proper WebContainer format
   Object.keys(additionalFiles).forEach(filePath => {
     const content = additionalFiles[filePath];
@@ -1377,28 +1377,31 @@ function mergeFiles(baseFiles: any, additionalFiles: any) {
             contents: content
           }
         };
-      } else if (content && typeof content === 'object' && content.file) {
+      } else if (content && typeof content === 'object' && 'file' in content) {
         baseFiles[webContainerPath] = content;
-      } else if (content && typeof content === 'object' && content.directory) {
+      } else if (content && typeof content === 'object' && 'directory' in content) {
         baseFiles[webContainerPath] = content;
       }
     }
   });
 }
 
-function createNestedPath(baseFiles: any, filePath: string, content: string | object) {
+function createNestedPath(baseFiles: Record<string, unknown>, filePath: string, content: string | object) {
   const pathParts = filePath.split('/');
   const fileName = pathParts.pop()!;
   
   // Navigate/create directory structure
-  let current = baseFiles;
+  let current: Record<string, unknown> = baseFiles;
   for (const part of pathParts) {
     if (!current[part]) {
       current[part] = {
         directory: {}
       };
     }
-    current = current[part].directory;
+    const next = current[part];
+    if (next && typeof next === 'object' && 'directory' in next) {
+      current = next.directory as Record<string, unknown>;
+    }
   }
   
   // Add the file at the final location
@@ -1408,7 +1411,7 @@ function createNestedPath(baseFiles: any, filePath: string, content: string | ob
         contents: content
       }
     };
-  } else if (content && typeof content === 'object' && content.file) {
+  } else if (content && typeof content === 'object' && 'file' in content) {
     current[fileName] = content;
   }
 }
@@ -1478,7 +1481,7 @@ async function attemptInstall(container: WebContainer, workingDir: string, args:
   
   // Stream install progress with error capture
   let installOutput = '';
-  let errorOutput = '';
+  const errorOutput = '';
   
   installProcess.output.pipeTo(new WritableStream({
     write(data) {
@@ -1543,7 +1546,7 @@ async function startDevServer(container: WebContainer, prototypeId: string): Pro
   
   // Stream server output (silently, just for process health)
   serverProcess.output.pipeTo(new WritableStream({
-    write(data) {
+    write() {
       // Consume output to prevent buffer buildup, but don't log
     }
   }));

@@ -62,9 +62,9 @@ function AuthenticatedDesignStudio() {
       const data = await apiClient.getAllPrototypes();
       setPrototypes(data);
       setApiError(null);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Failed to load prototypes:', error);
-      const errorMessage = error.message || 'Unknown error occurred';
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
       setApiError(`Failed to connect to API: ${errorMessage}`);
     } finally {
       setLoading(false);
@@ -84,8 +84,8 @@ function AuthenticatedDesignStudio() {
     try {
       const health = await apiClient.checkHealth();
       setHealthStatus(`✅ Backend is healthy (${health.status})`);
-    } catch (error: any) {
-      const errorMsg = error.message || 'Unknown error';
+    } catch (error: unknown) {
+      const errorMsg = error instanceof Error ? error.message : 'Unknown error';
       setHealthStatus(`❌ Health check failed: ${errorMsg}`);
     } finally {
       setCheckingHealth(false);

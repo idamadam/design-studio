@@ -1,13 +1,12 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { SignedIn, SignedOut, SignInButton } from '@clerk/nextjs';
 import { apiClient, PrototypeData, StreamEvent } from '@/lib/simple-api-client';
 import WebContainerWrapper from '@/components/WebContainerWrapper';
 import CreationPlaceholder from '@/components/CreationPlaceholder';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { ArrowLeft, Send, Loader2 } from 'lucide-react';
 import MessageRenderer from '@/components/MessageRenderer';
 import ViewportControls, { ViewportSize } from '@/components/ViewportControls';
@@ -81,31 +80,7 @@ function AuthenticatedPrototypePage() {
   const [writeFile, setWriteFile] = useState<((filePath: string, content: string) => Promise<void>) | null>(null);
   const creationStartedRef = useRef(false);
 
-  useEffect(() => {
-    if (prototypeId && !isCreating) {
-      loadPrototype();
-    } else if (isCreating && !creationStartedRef.current) {
-      creationStartedRef.current = true;
-      setLoading(false);
-      startCreation();
-    }
-  }, [prototypeId, isCreating]);
-
-  // Save viewport preference to localStorage
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('prototype-viewport', viewport);
-    }
-  }, [viewport]);
-
-  // Auto-scroll to bottom when new messages arrive
-  useEffect(() => {
-    if (messagesEndRef.current && (messages.length > 0 || modifying)) {
-      messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
-    }
-  }, [messages.length, modifying]);
-
-  const loadPrototype = async () => {
+  const loadPrototype = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
@@ -117,9 +92,9 @@ function AuthenticatedPrototypePage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [prototypeId]);
 
-  const startCreation = async () => {
+  const startCreation = useCallback(async () => {
     if (!creationIdea) {
       setError('No creation idea provided');
       return;
@@ -147,7 +122,31 @@ function AuthenticatedPrototypePage() {
       setMessages(prev => [...prev, `❌ Error: ${error instanceof Error ? error.message : 'Failed to create prototype'}`]);
       setCreating(false);
     }
-  };
+  }, [creationIdea, router]);
+
+  useEffect(() => {
+    if (prototypeId && !isCreating) {
+      loadPrototype();
+    } else if (isCreating && !creationStartedRef.current) {
+      creationStartedRef.current = true;
+      setLoading(false);
+      startCreation();
+    }
+  }, [prototypeId, isCreating, loadPrototype, startCreation]);
+
+  // Save viewport preference to localStorage
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('prototype-viewport', viewport);
+    }
+  }, [viewport]);
+
+  // Auto-scroll to bottom when new messages arrive
+  useEffect(() => {
+    if (messagesEndRef.current && (messages.length > 0 || modifying)) {
+      messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [messages.length, modifying]);
 
   const handleModify = async (e: React.FormEvent) => {
     e.preventDefault();

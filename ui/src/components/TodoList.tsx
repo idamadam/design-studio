@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import { CheckCircle, Clock, Loader2, ChevronDown, ChevronRight, AlertCircle } from 'lucide-react';
-import { Button } from './ui/button';
 
 interface Todo {
   id: string;

@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { Button } from "./ui/button";
 import { Badge } from "./ui/badge";
 import { ChevronRight, Home, Palette, Maximize, Minimize } from "lucide-react";
-import { getPrototype } from "@/lib/prototypes";
+// TODO: Re-implement getPrototype function when needed
 import ViewportControls, { ViewportSize } from "./ViewportControls";
 
 interface ToolbarProps {
@@ -23,7 +23,8 @@ export default function Toolbar({ onViewportChange, currentViewport, onFullscree
   let currentPrototype = null;
   if (isPrototypePage) {
     const prototypeId = pathname.split("/")[2];
-    currentPrototype = getPrototype(prototypeId);
+    // TODO: Re-implement prototype lookup when needed
+    currentPrototype = { title: prototypeId, viewport: { responsive: true } };
   }
 
   return (

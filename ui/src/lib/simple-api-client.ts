@@ -153,7 +153,7 @@ export class SimpleApiClient {
                   // For unknown JSON types, treat as output but don't duplicate
                   onUpdate({ type: 'output', message: data });
                 }
-              } catch (e) {
+              } catch {
                 // Handle non-JSON data as raw output only if it's not empty
                 if (data.trim() !== '' && data.trim() !== '[DONE]') {
                   onUpdate({ type: 'output', message: data });
@@ -172,11 +172,11 @@ export class SimpleApiClient {
 
   async getAllPrototypes(): Promise<PrototypeData[]> {
     const headers = await this.getAuthHeaders();
-    return this.fetchWithRetry(`${this.baseUrl}/api/prototypes`, { headers });
+    return this.fetchWithRetry<PrototypeData[]>(`${this.baseUrl}/api/prototypes`, { headers });
   }
 
   // Helper method to add retry logic to fetch requests
-  private async fetchWithRetry(url: string, options: RequestInit = {}, maxRetries = 2): Promise<any> {
+  private async fetchWithRetry<T>(url: string, options: RequestInit = {}, maxRetries = 2): Promise<T> {
     let lastError: Error | null = null;
     
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
@@ -199,12 +199,13 @@ export class SimpleApiClient {
         console.log(`✅ Fetch successful after ${attempt + 1} attempt(s)`);
         return result;
         
-      } catch (error: any) {
-        console.warn(`❌ Attempt ${attempt + 1} failed:`, error.message);
-        lastError = error;
+      } catch (error: unknown) {
+        const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+        console.warn(`❌ Attempt ${attempt + 1} failed:`, errorMessage);
+        lastError = error instanceof Error ? error : new Error(String(error));
         
         // Don't retry on 4xx errors (client errors)
-        if (error.message && error.message.includes('HTTP 4')) {
+        if (errorMessage.includes('HTTP 4')) {
           throw error;
         }
         
@@ -239,7 +240,7 @@ export class SimpleApiClient {
     return response.json();
   }
 
-  async getPrototypeHistory(id: string): Promise<any[]> {
+  async getPrototypeHistory(id: string): Promise<Record<string, unknown>[]> {
     const headers = await this.getAuthHeaders();
     const response = await fetch(`${this.baseUrl}/api/prototypes/${id}/history`, {
       headers

@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
-import { Clock, User, Bot, Terminal, CheckCircle, AlertCircle, ChevronDown, ChevronRight, Copy } from 'lucide-react';
+import React, { useState } from 'react';
+import { Bot, Terminal, CheckCircle, AlertCircle, ChevronDown, ChevronRight, Copy } from 'lucide-react';
 import { Button } from './ui/button';
 import TodoList from './TodoList';
 
@@ -15,8 +15,8 @@ interface ClaudeMessage {
       text?: string;
       tool_use_id?: string;
       name?: string;
-      input?: any;
-      content?: any; // For tool_result type
+      input?: Record<string, unknown>;
+      content?: unknown; // For tool_result type
     }>;
     usage?: {
       input_tokens?: number;
@@ -105,7 +105,12 @@ export default function MessageRenderer({ rawMessage }: MessageRendererProps) {
           {todoWriteTools.length > 0 && (
             <div className="mb-2">
               {todoWriteTools.map((tool, index) => {
-                const todos = tool.input?.todos || [];
+                const todos = (tool.input?.todos || []) as Array<{
+                  id: string;
+                  content: string;
+                  status: 'pending' | 'in_progress' | 'completed';
+                  priority: 'high' | 'medium' | 'low';
+                }>;
                 return (
                   <div key={`todo-${tool.tool_use_id || index}`} className="mb-2">
                     <TodoList todos={todos} />

@@ -72,7 +72,7 @@ class PrototypeErrorBoundary extends Component<
                 Prototype Loading Error
               </h2>
               <p className="text-neutral-600">
-                The prototype "{conceptId}/{version}" failed to load
+                The prototype &quot;{conceptId}/{version}&quot; failed to load
               </p>
             </div>
 
@@ -83,7 +83,7 @@ class PrototypeErrorBoundary extends Component<
                   <h3 className="font-semibold text-orange-900">Missing Dependency</h3>
                 </div>
                 <p className="text-orange-800 mb-4">
-                  This prototype requires a dependency that isn't installed:
+                  This prototype requires a dependency that isn&apos;t installed:
                 </p>
                 <div className="bg-neutral-900 text-green-400 font-mono text-sm p-3 rounded mb-4">
                   npm install {missingDependency}
@@ -96,7 +96,7 @@ class PrototypeErrorBoundary extends Component<
               <div className="bg-red-50 border border-red-200 rounded-lg p-6 mb-6">
                 <h3 className="font-semibold text-red-900 mb-2">Component Error</h3>
                 <p className="text-red-800 text-sm mb-3">
-                  There's an issue with the prototype component:
+                  There&apos;s an issue with the prototype component:
                 </p>
                 <div className="bg-neutral-900 text-red-400 font-mono text-xs p-3 rounded overflow-auto">
                   {errorMessage}
