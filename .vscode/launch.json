@@ -1,21 +1,87 @@
 {
-  // Use IntelliSense to learn about possible attributes.
-  // Hover to view descriptions of existing attributes.
-  // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
+  // Design Studio - Simplified Architecture
+  // Phase 2 Complete: Database-driven prototypes with command-based interface
   "version": "0.2.0",
   "configurations": [
     {
       "type": "node",
       "request": "launch",
-      "name": "Start Dev Server",
-      "program": "${workspaceFolder}/node_modules/.bin/next",
-      "args": ["dev"],
+      "name": "Start Frontend (Next.js)",
+      "program": "${workspaceFolder}/ui/node_modules/.bin/next",
+      "args": ["dev", "--turbopack"],
+      "cwd": "${workspaceFolder}/ui",
+      "console": "integratedTerminal",
+      "skipFiles": [
+        "<node_internals>/**"
+      ],
+      "env": {
+        "NODE_ENV": "development",
+        "NEXT_PUBLIC_API_URL": "http://localhost:3001"
+      }
+    },
+    {
+      "type": "node",
+      "request": "launch",
+      "name": "Start Simplified Backend",
+      "program": "${workspaceFolder}/backend/node_modules/.bin/ts-node",
+      "args": ["simple-server.ts"],
+      "cwd": "${workspaceFolder}/backend",
+      "console": "integratedTerminal",
+      "skipFiles": [
+        "<node_internals>/**"
+      ],
+      "env": {
+        "NODE_ENV": "development",
+        "PORT": "3001"
+      }
+    },
+    {
+      "type": "node",
+      "request": "launch",
+      "name": "Test Simple Database",
+      "program": "${workspaceFolder}/backend/node_modules/.bin/ts-node",
+      "args": ["-e", "const { SimpleDatabase } = require('./simple-database'); const db = new SimpleDatabase(); console.log('Prototypes:', db.getAllPrototypes()); db.close();"],
+      "cwd": "${workspaceFolder}/backend",
+      "console": "integratedTerminal",
+      "skipFiles": [
+        "<node_internals>/**"
+      ]
+    },
+    {
+      "type": "node",
+      "request": "launch",
+      "name": "Start Legacy Backend (Deprecated)",
+      "program": "${workspaceFolder}/backend/node_modules/.bin/ts-node",
+      "args": ["server.ts"],
+      "cwd": "${workspaceFolder}/backend",
       "console": "integratedTerminal",
       "skipFiles": [
         "<node_internals>/**"
       ],
       "env": {
         "NODE_ENV": "development"
+      }
+    }
+  ],
+  "compounds": [
+    {
+      "name": "🚀 Start Design Studio (Simplified)",
+      "configurations": ["Start Frontend (Next.js)", "Start Simplified Backend"],
+      "stopAll": true,
+      "presentation": {
+        "hidden": false,
+        "group": "main",
+        "order": 1
+      }
+    },
+    {
+      "name": "🔧 Start Legacy System (Deprecated)", 
+      "configurations": ["Start Frontend (Next.js)", "Start Legacy Backend (Deprecated)"],
+      "stopAll": true,
+      "presentation": {
+        "hidden": false,
+        "group": "legacy",
+        "order": 2
       }
     }
   ]

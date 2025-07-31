@@ -7,7 +7,7 @@ Design Studio is a modern prototyping environment built for product designers to
 ## Core Features
 
 - **Prototype Gallery**: Clean homepage showcasing all prototype experiments in a grid layout
-- **Dynamic Routing**: Each prototype lives at `/prototype/[id]` for easy navigation and sharing
+- **Dynamic Routing**: Each prototype lives at `/prototype/[concept]` for easy navigation and sharing
 - **LLM-Ready Structure**: Organized folder structure optimized for AI-assisted code generation
 - **Modern Design System**: Inspired by Linear, Figma, and Airbnb's minimal aesthetic
 - **Top Toolbar Navigation**: Clean SaaS-style navigation for prototype switching
@@ -21,115 +21,102 @@ Design Studio is a modern prototyping environment built for product designers to
 
 ## Project Structure
 
+The project is organized into two main areas:
+
 ```
 design-studio/
-├── src/app/
-│   ├── page.tsx                    # Homepage with prototype gallery
-│   ├── prototype/[id]/page.tsx     # Dynamic prototype viewer
-│   └── components/
-│       ├── Toolbar.tsx             # Top navigation
-│       ├── PrototypeCard.tsx       # Gallery cards
-│       └── ui/                     # shadcn components
-├── lib/
-│   └── prototypes.ts               # Prototype registry
-├── prototypes/
-│   ├── starter-form/               # Example: Simple form prototype
-│   │   ├── index.tsx              # Main prototype component
-│   │   ├── metadata.ts            # Prototype metadata
-│   │   └── components/            # Prototype-specific components
-│   └── [future-experiments]/       # LLM-generated prototypes
-│       └── components/            # Each prototype has its own components
-└── public/thumbnails/              # Prototype preview images
+├── ui/                             # Frontend React/Next.js application
+│   ├── src/app/
+│   │   ├── page.tsx                # Homepage with prototype gallery
+│   │   ├── prototype/[concept]/page.tsx         # Dynamic prototype viewer
+│   │   └── api/                    # Frontend API routes
+│   ├── src/components/
+│   │   ├── Toolbar.tsx             # Top navigation
+│   │   ├── PrototypeCard.tsx       # Gallery cards
+│   │   └── ui/                     # shadcn components
+│   ├── src/lib/
+│   │   ├── prototypes.ts           # Prototype registry
+│   │   └── notes.ts                # Design notes utilities
+│   ├── prototypes/
+│   │   ├── [concept-name]/         # Prototype concepts
+│   │   │   ├── concept.md          # Concept description
+│   │   │   ├── current.tsx         # Latest working version
+│   │   │   ├── checkpoints/        # Automatic checkpoint history
+│   │   │   │   ├── 2025-01-27-14-30-00.tsx
+│   │   │   │   └── v1-baseline.tsx
+│   │   │   └── components/         # Prototype-specific components
+│   │   └── [future-experiments]/   # LLM-generated prototypes
+│   ├── public/thumbnails/          # Prototype preview images
+│   ├── package.json
+│   └── next.config.ts
+└── backend/                        # (Planned) Backend API server
+    ├── api/                        # RESTful API endpoints
+    ├── services/                   # Claude integration services
+    ├── jobs/                       # Job management system
+    ├── storage/                    # Prototype persistence
+    └── package.json
 ```
 
 ## Getting Started
 
-1. Run `npm install` to install dependencies
-2. Run `npm run dev` to start the development server
-3. Visit `http://localhost:3000` to see the prototype gallery
-4. Navigate to `/prototype/starter-form` to see the example prototype
+### Frontend (UI)
 
-## Adding New Prototypes
+1. Navigate to the `ui/` directory: `cd ui`
+2. Run `npm install` to install dependencies
+3. Run `npm run dev` to start the development server
+4. Visit `http://localhost:3000` to see the prototype gallery
+5. Navigate to `/prototype/starter-form` to see the example prototype
 
-1. Create a new folder in `/prototypes/` with your prototype name
-2. Add your prototype React component as `index.tsx`
-3. Add metadata in `metadata.ts`
-4. Create a `components/` folder for prototype-specific components
-5. Register in `/lib/prototypes.ts` with ISO timestamps (e.g., "2025-07-19T14:00:00Z")
-6. Add thumbnail to `/public/thumbnails/`
-7. Create design notes file `[version].notes.md` following the simplified format
+### Backend (Simplified Architecture)
 
-### Design Notes Format
+The backend provides a simplified, direct interface to Claude with real-time streaming:
 
-Design notes should be concise and actionable, limited to 3-4 bullet points maximum. Use this structure:
+1. Navigate to the `backend/` directory: `cd backend`
+2. Install dependencies: `npm install`
+3. Configure environment variables (see `.env.example`)
+4. Start the simplified API server: `npm run dev:simple`
+5. The UI connects to the backend for direct Claude-powered prototype generation
 
-```markdown
-# [version]: [Iteration Title] - Design Notes
+#### Simplified Architecture
 
-- Goal: [One sentence describing the main design goal or problem being solved]
-- Decision: [Key design or technical decision made and why]
-- Trade-off: [What was sacrificed or considered but not implemented]
-- Next: [Optional: One potential improvement for future iterations]
+The backend now uses a radically simplified approach (Phase 1 completed):
 
-Created: [current date]
-```
+- **Direct Claude Execution**: No job queues, direct CLI spawning with SSE streaming
+- **4 Essential Endpoints**: Create, modify, list, and get prototypes
+- **SQLite Database**: Simple 2-table schema (prototypes + history)
+- **Real-time Streaming**: Server-Sent Events for live Claude output
+- **Temporary Workspaces**: Automatic cleanup after each operation
 
-**Examples:**
-```markdown
-# v2: Mobile Responsive Form - Design Notes
+#### API Endpoints
 
-- Goal: Improve form usability on mobile devices (375px viewport)
-- Decision: Used CSS Grid instead of Flexbox for better responsive control
-- Trade-off: Simplified visual hierarchy to fit mobile constraints
-- Next: Add touch-friendly input validation feedback
+- `POST /api/prototypes/create` - Create new prototype with streaming output
+- `POST /api/prototypes/:id/modify` - Modify existing prototype with streaming
+- `GET /api/prototypes` - List all prototypes
+- `GET /api/prototypes/:id` - Get single prototype with component code
 
-Created: 2025-07-20
-```
+**Legacy System**: The old complex job system is still available via `npm run dev` but will be removed in Phase 4.
 
-**Key Principles:**
-- Keep each bullet point to one clear, actionable sentence
-- Focus on the "why" behind decisions, not just the "what"
-- Document trade-offs to help future iterations
-- Notes appear in the right sidebar above chat for quick reference
+## 🎨 Prototype Creation
 
-### Viewport Controls Integration
+The simplified system supports two creation modes:
 
-For prototypes that need to be responsive to viewport controls:
+### Command-Based Creation (Simplified)
+- Users interact exclusively through Claude commands
+- Direct prototype generation via natural language
+- Real-time streaming feedback during creation
+- Component code stored directly in database
 
-1. **Configure as responsive** in `/lib/prototypes.ts`:
-   ```typescript
-   viewport: {
-     responsive: true,
-     targetPlatform: 'web'
-   }
-   ```
+### Legacy File-Based Creation
+For advanced users who prefer direct code editing, see the **workspace-specific instructions** at `/backend/workspaces/CLAUDE.md`. This file contains comprehensive guidance for:
 
-2. **Add viewport prop to your prototype component**:
-   ```typescript
-   interface YourPrototypeProps {
-     viewport?: 'mobile' | 'desktop' | 'large';
-   }
-   
-   export default function YourPrototype({ viewport = 'desktop' }: YourPrototypeProps) {
-     const isMobile = viewport === 'mobile';
-     // Use viewport-based logic instead of CSS media queries
-     return isMobile ? <MobileView /> : <DesktopView />;
-   }
-   ```
+- **Current.tsx Workflow**: Work on `current.tsx` with automatic checkpoint creation
+- Prototype development workflow and file structure
+- Design system usage with shadcn/ui components
+- Viewport controls and responsive design patterns
+- Component architecture and best practices
+- Checkpoint management and restoration workflows
 
-3. **IMPORTANT**: Use viewport prop logic instead of CSS media queries (like `md:hidden`) for responsive behavior within the prototype frame.
-
-### Fixed-Size Prototypes
-
-For prototypes with fixed dimensions:
-
-```typescript
-viewport: {
-  responsive: false,
-  defaultSize: { width: 400, height: 600 },
-  targetPlatform: 'mobile'
-}
-```
+**Note**: The legacy system will be deprecated in Phase 4 of the simplification. New users should use the command-based approach.
 
 ## Design Principles
 
@@ -148,56 +135,62 @@ This project is structured to work seamlessly with AI assistants for:
 
 The consistent folder structure and naming conventions make it easy for LLMs to understand and extend the codebase.
 
-## Viewport Controls System
+## 📚 Documentation
 
-The Design Studio includes a sophisticated viewport controls system for responsive design testing:
+**Available documentation in the `/docs` folder:**
 
-### Architecture
+- **[Getting Started](docs/getting-started.md)** - Setup and initial configuration
+- **[Development Guides](docs/development/)** - Frontend and backend development
+- **[Architecture Decisions](docs/decisions/)** - ADRs and technical decisions (3 ADRs available)
+- **[Implementation Guides](docs/implementation/)** - Implementation logs and workspace docs
+- **[Current Roadmap](docs/roadmap/current-priorities.md)** - Active development priorities
 
-- **ViewportControls Component**: Provides mobile (375px), desktop (1024px), and large (2560px) viewport options
-- **PrototypeFrame Component**: Applies viewport constraints to prototype containers
-- **DynamicPrototype Component**: Passes viewport state to prototype components
-- **useViewportPersistence Hook**: Persists viewport preferences across sessions
+**Planned documentation:**
+- **Architecture Overview** - System design and patterns (coming soon)
 
-### Key Components
+For Claude Code users: This CLAUDE.md file contains the core project instructions, while the `/docs` folder provides comprehensive technical documentation.
 
-1. **ViewportControls** (`/src/components/ViewportControls.tsx`): Interactive controls with emoji buttons
-2. **PrototypeFrame** (`/src/app/prototype/[concept]/[version]/components/PrototypeFrame.tsx`): Applies viewport dimensions
-3. **DynamicPrototype** (`/src/app/prototype/[concept]/[version]/components/DynamicPrototype.tsx`): Passes viewport prop to prototypes
+## 🔄 Documentation Maintenance
 
-### Best Practices
+When making changes to the Design Studio platform, **always consider updating relevant documentation**:
 
-- **Responsive Prototypes**: Use viewport prop instead of CSS media queries
-- **Fixed Prototypes**: Use defaultSize for consistent dimensions
-- **Mobile-First**: Consider mobile experience when designing responsive prototypes
-- **Viewport Testing**: Test prototypes at all viewport sizes during development
+### When to Update Documentation
+- **Architecture changes**: Update ADRs in `/docs/decisions/` 
+- **New features**: Update development guides in `/docs/development/`
+- **API changes**: Update backend guide and implementation docs
+- **Process changes**: Update getting started guide and roadmap
+- **Configuration changes**: Update setup instructions and deployment guides
 
-### Viewport-Aware Hooks
+### Documentation Update Workflow
+1. **Identify impact**: Determine which docs are affected by your changes
+2. **Update content**: Modify relevant documentation files
+3. **Cross-reference**: Ensure links between documents remain accurate
+4. **Validate structure**: Follow established patterns in `/docs/README.md`
 
-Use the `useViewportAware` hook for easier viewport-based logic:
+### Key Documentation Areas
+- **`/docs/decisions/`**: Architecture Decision Records (ADRs)
+- **`/docs/implementation/`**: Technical implementation guides  
+- **`/docs/development/`**: Frontend and backend development guides
+- **`/docs/roadmap/`**: Current priorities and project status
 
-```typescript
-import { useViewportAware } from '@/hooks/useViewportAware';
+**Remember**: Good documentation is as important as good code for project maintainability.
 
-export default function YourPrototype({ viewport }: { viewport?: ViewportSize }) {
-  const { isMobile, isDesktop, viewportWidth } = useViewportAware(viewport);
-  
-  return (
-    <div className={`p-4 ${isMobile ? 'flex-col' : 'flex-row'}`}>
-      {isMobile ? <MobileLayout /> : <DesktopLayout />}
-    </div>
-  );
-}
-```
+## Development Workflow
 
-For responsive classes:
+### Platform Development Focus
 
-```typescript
-import { useViewportClasses } from '@/hooks/useViewportAware';
+When working on the Design Studio platform itself (backend, frontend, architecture), focus on:
 
-const containerClasses = useViewportClasses(viewport, {
-  mobile: 'p-4 flex-col',
-  desktop: 'p-8 flex-row gap-6',
-  large: 'p-12 flex-row gap-8'
-});
-```
+1. **System Architecture**: Job management, API design, database schema
+2. **Developer Experience**: Setup, testing, documentation, development tools
+3. **Integration**: Frontend-backend communication, WebSocket streaming, workspace management
+4. **Performance**: Application performance, bundle optimization, database queries
+5. **Quality**: Type safety, error handling, testing coverage
+
+### Code Quality Standards
+
+- **TypeScript**: Strict mode, proper typing, no `any` types
+- **Testing**: Comprehensive unit and integration test coverage
+- **Documentation**: Update relevant docs when making changes (see Documentation Maintenance section)
+- **Architecture**: Follow established patterns and ADRs
+- **Performance**: Consider impact on application performance and user experience

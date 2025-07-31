@@ -1,0 +1,35 @@
+{
+  "name": "backend",
+  "version": "2.0.0",
+  "main": "simple-server.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/simple-server.js",
+    "dev": "ts-node simple-server.ts",
+    "dev:watch": "ts-node --watch simple-server.ts",
+    "typecheck": "tsc --noEmit",
+    "migrate:to-simple": "ts-node scripts/migrate-to-simple.ts"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "description": "",
+  "dependencies": {
+    "@anthropic-ai/claude-code": "^1.0.62",
+    "@clerk/backend": "^2.6.1",
+    "@swc/core": "^1.13.3",
+    "better-sqlite3": "^12.2.0",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.1",
+    "express": "^5.1.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.3",
+    "@types/node": "^24.0.15",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.8.3"
+  }
+}

@@ -1,21 +1,27 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
-# dependencies
-/node_modules
+# Backend dependencies
+/backend/node_modules
+/backend/dist
+
+# UI Dependencies
+
+## dependencies
+/ui/node_modules
 /.pnp
-.pnp.*
-.yarn/*
+/ui/.pnp.*
+/ui/.yarn/*
 !.yarn/patches
 !.yarn/plugins
 !.yarn/releases
 !.yarn/versions
 
-# testing
-/coverage
+## testing
+/ui/coverage
 
 # next.js
-/.next/
-/out/
+/ui/.next/
+/ui/out/
 
 # production
 /build

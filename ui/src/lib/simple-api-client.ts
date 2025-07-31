@@ -1,0 +1,281 @@
+export interface PrototypeData {
+  id: string;
+  title: string;
+  description?: string;
+  component_code: string;
+  files?: Record<string, string>;
+  files_json?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface StreamEvent {
+  type: 'output' | 'error' | 'complete' | 'failed';
+  message?: string;
+  id?: string;
+  error?: string;
+}
+
+export class SimpleApiClient {
+  private baseUrl: string;
+  private getToken: (() => Promise<string | null>) | null = null;
+
+  constructor() {
+    // Smart API URL detection
+    this.baseUrl = this.getApiUrl();
+  }
+
+  // Set the token provider function (will be called from React components)
+  setTokenProvider(tokenProvider: () => Promise<string | null>) {
+    this.getToken = tokenProvider;
+  }
+
+  private getApiUrl(): string {
+    // Use environment variable if explicitly set
+    if (process.env.NEXT_PUBLIC_API_URL) {
+      console.log(`🔧 Using API URL from environment: ${process.env.NEXT_PUBLIC_API_URL}`);
+      return process.env.NEXT_PUBLIC_API_URL;
+    }
+
+    // Client-side detection for browser environments
+    if (typeof window !== 'undefined') {
+      const hostname = window.location.hostname;
+      console.log(`🔍 Detecting API URL from hostname: ${hostname}`);
+      
+      // If accessing via localhost/127.0.0.1, use localhost for API
+      if (hostname === 'localhost' || hostname === '127.0.0.1') {
+        const url = 'http://localhost:3001';
+        console.log(`✅ Using localhost API: ${url}`);
+        return url;
+      }
+      
+      // If accessing via network IP, use same IP for API
+      const url = `http://${hostname}:3001`;
+      console.log(`🌐 Using network API: ${url}`);
+      return url;
+    }
+
+    // Server-side fallback
+    const url = 'http://localhost:3001';
+    console.log(`🖥️ Using server-side fallback: ${url}`);
+    return url;
+  }
+
+  // Public method to get the base URL for debugging
+  getBaseUrl(): string {
+    return this.baseUrl;
+  }
+
+  // Helper method to create authenticated headers
+  private async getAuthHeaders(): Promise<Record<string, string>> {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    };
+
+    if (this.getToken) {
+      try {
+        const token = await this.getToken();
+        if (token) {
+          headers['Authorization'] = `Bearer ${token}`;
+        }
+      } catch (error) {
+        console.warn('Failed to get authentication token:', error);
+        // Don't throw here - let the backend handle the missing auth
+      }
+    }
+
+    return headers;
+  }
+
+  async createPrototype(idea: string, onUpdate: (event: StreamEvent) => void): Promise<string> {
+    const headers = await this.getAuthHeaders();
+    const response = await fetch(`${this.baseUrl}/api/prototypes/create`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ idea })
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    }
+
+    return this.handleSSE(response, onUpdate);
+  }
+
+  async modifyPrototype(id: string, command: string, onUpdate: (event: StreamEvent) => void): Promise<void> {
+    const headers = await this.getAuthHeaders();
+    const response = await fetch(`${this.baseUrl}/api/prototypes/${id}/modify`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ command })
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    }
+
+    await this.handleSSE(response, onUpdate);
+  }
+
+  private async handleSSE(response: Response, onUpdate: (event: StreamEvent) => void): Promise<string> {
+    const reader = response.body!.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let prototypeId = '';
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            const data = line.slice(6);
+            if (data.trim()) {
+              try {
+                const parsed = JSON.parse(data);
+                
+                if (parsed.type === 'complete' && parsed.id) {
+                  prototypeId = parsed.id;
+                  onUpdate({ type: 'complete', id: parsed.id });
+                } else if (parsed.type === 'failed') {
+                  onUpdate({ type: 'failed', error: parsed.error || 'Unknown error' });
+                } else if (parsed.type === 'error') {
+                  onUpdate({ type: 'error', message: parsed.message || parsed.error || 'Unknown error' });
+                } else if (parsed.type === 'output') {
+                  // Only handle explicitly typed output messages
+                  onUpdate({ type: 'output', message: parsed.message || data });
+                } else {
+                  // For unknown JSON types, treat as output but don't duplicate
+                  onUpdate({ type: 'output', message: data });
+                }
+              } catch {
+                // Handle non-JSON data as raw output only if it's not empty
+                if (data.trim() !== '' && data.trim() !== '[DONE]') {
+                  onUpdate({ type: 'output', message: data });
+                }
+              }
+            }
+          }
+        }
+      }
+    } finally {
+      reader.releaseLock();
+    }
+
+    return prototypeId;
+  }
+
+  async getAllPrototypes(): Promise<PrototypeData[]> {
+    const headers = await this.getAuthHeaders();
+    return this.fetchWithRetry<PrototypeData[]>(`${this.baseUrl}/api/prototypes`, { headers });
+  }
+
+  // Helper method to add retry logic to fetch requests
+  private async fetchWithRetry<T>(url: string, options: RequestInit = {}, maxRetries = 2): Promise<T> {
+    let lastError: Error | null = null;
+    
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      try {
+        console.log(`🔄 Attempt ${attempt + 1}/${maxRetries + 1} to fetch: ${url}`);
+        
+        const response = await fetch(url, {
+          ...options,
+          headers: {
+            'Accept': 'application/json',
+            ...options.headers,
+          },
+        });
+        
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        }
+        
+        const result = await response.json();
+        console.log(`✅ Fetch successful after ${attempt + 1} attempt(s)`);
+        return result;
+        
+      } catch (error: unknown) {
+        const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+        console.warn(`❌ Attempt ${attempt + 1} failed:`, errorMessage);
+        lastError = error instanceof Error ? error : new Error(String(error));
+        
+        // Don't retry on 4xx errors (client errors)
+        if (errorMessage.includes('HTTP 4')) {
+          throw error;
+        }
+        
+        // Wait before retrying (exponential backoff)
+        if (attempt < maxRetries) {
+          const delay = Math.pow(2, attempt) * 1000; // 1s, 2s, 4s...
+          console.log(`⏳ Waiting ${delay}ms before retry...`);
+          await new Promise(resolve => setTimeout(resolve, delay));
+        }
+      }
+    }
+    
+    throw lastError || new Error('All retry attempts failed');
+  }
+
+  async getPrototype(id: string): Promise<PrototypeData> {
+    const headers = await this.getAuthHeaders();
+    const response = await fetch(`${this.baseUrl}/api/prototypes/${id}`, {
+      headers
+    });
+    
+    if (!response.ok) {
+      if (response.status === 404) {
+        throw new Error('Prototype not found');
+      }
+      if (response.status === 401) {
+        throw new Error('Authentication required');
+      }
+      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    }
+    
+    return response.json();
+  }
+
+  async getPrototypeHistory(id: string): Promise<Record<string, unknown>[]> {
+    const headers = await this.getAuthHeaders();
+    const response = await fetch(`${this.baseUrl}/api/prototypes/${id}/history`, {
+      headers
+    });
+    
+    if (!response.ok) {
+      if (response.status === 401) {
+        throw new Error('Authentication required');
+      }
+      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    }
+    
+    return response.json();
+  }
+
+  // Health check method for connectivity testing
+  async checkHealth(): Promise<{ status: string; timestamp: string }> {
+    console.log(`🏥 Health check to: ${this.baseUrl}/health`);
+    
+    const response = await fetch(`${this.baseUrl}/health`, {
+      method: 'GET',
+      headers: {
+        'Accept': 'application/json',
+      },
+    });
+    
+    if (!response.ok) {
+      throw new Error(`Health check failed: HTTP ${response.status} ${response.statusText}`);
+    }
+    
+    const result = await response.json();
+    console.log('✅ Health check successful:', result);
+    return result;
+  }
+}
+
+// Export singleton instance
+export const apiClient = new SimpleApiClient();

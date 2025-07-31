@@ -1,0 +1,519 @@
+'use client';
+
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { SignedIn, SignedOut, SignInButton } from '@clerk/nextjs';
+import { apiClient, PrototypeData, StreamEvent } from '@/lib/simple-api-client';
+import WebContainerWrapper from '@/components/WebContainerWrapper';
+import CreationPlaceholder from '@/components/CreationPlaceholder';
+import { Button } from '@/components/ui/button';
+import { ArrowLeft, Send, Loader2 } from 'lucide-react';
+import MessageRenderer from '@/components/MessageRenderer';
+import ViewportControls, { ViewportSize } from '@/components/ViewportControls';
+
+// Unauthenticated Access Denied Component
+function UnauthenticatedPrototypePage() {
+  const router = useRouter();
+  
+  return (
+    <div className="min-h-screen bg-neutral-50 flex items-center justify-center">
+      <div className="text-center max-w-md mx-auto p-6">
+        <div className="w-16 h-16 mx-auto mb-6 bg-blue-100 rounded-2xl flex items-center justify-center">
+          <svg className="w-8 h-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+        </div>
+        
+        <h1 className="text-2xl font-bold text-neutral-900 mb-4">
+          Sign In Required
+        </h1>
+        
+        <p className="text-neutral-600 mb-8 leading-relaxed">
+          You need to sign in to view and interact with prototypes in Design Studio.
+        </p>
+        
+        <div className="flex flex-col gap-3">
+          <SignInButton>
+            <Button className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-2xl">
+              Sign In to Continue
+            </Button>
+          </SignInButton>
+          <Button 
+            variant="outline"
+            onClick={() => router.push('/')}
+            className="px-6 py-3 rounded-2xl"
+          >
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Back to Home
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Authenticated Prototype Page Component
+function AuthenticatedPrototypePage() {
+  const { concept: prototypeId } = useParams();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const [prototype, setPrototype] = useState<PrototypeData | null>(null);
+  const [command, setCommand] = useState('');
+  const [modifying, setModifying] = useState(false);
+  const [messages, setMessages] = useState<string[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  
+  // Creation mode state
+  const isCreating = prototypeId === 'creating';
+  const creationIdea = searchParams.get('idea') || '';
+  const [creating, setCreating] = useState(isCreating);
+  const [viewport, setViewport] = useState<ViewportSize>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('prototype-viewport');
+      return (saved as ViewportSize) || 'desktop';
+    }
+    return 'desktop';
+  });
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const [writeFile, setWriteFile] = useState<((filePath: string, content: string) => Promise<void>) | null>(null);
+  const creationStartedRef = useRef(false);
+
+  const loadPrototype = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const data = await apiClient.getPrototype(prototypeId as string);
+      setPrototype(data);
+    } catch (err) {
+      console.error('Failed to load prototype:', err);
+      setError(err instanceof Error ? err.message : 'Failed to load prototype');
+    } finally {
+      setLoading(false);
+    }
+  }, [prototypeId]);
+
+  const startCreation = useCallback(async () => {
+    if (!creationIdea) {
+      setError('No creation idea provided');
+      return;
+    }
+
+    setCreating(true);
+    setMessages([]);
+
+    try {
+      await apiClient.createPrototype(creationIdea, (event: StreamEvent) => {
+        if (event.type === 'output' && event.message) {
+          setMessages(prev => [...prev, event.message!]);
+        } else if (event.type === 'error' && event.message) {
+          setMessages(prev => [...prev, `ERROR: ${event.message}`]);
+        } else if (event.type === 'complete' && event.id) {
+          // Navigate to the actual prototype page
+          router.replace(`/prototype/${event.id}`);
+        } else if (event.type === 'failed') {
+          setMessages(prev => [...prev, `❌ Failed to create prototype: ${event.error || 'Unknown error'}`]);
+          setCreating(false);
+        }
+      });
+    } catch (error) {
+      console.error('Failed to create prototype:', error);
+      setMessages(prev => [...prev, `❌ Error: ${error instanceof Error ? error.message : 'Failed to create prototype'}`]);
+      setCreating(false);
+    }
+  }, [creationIdea, router]);
+
+  useEffect(() => {
+    if (prototypeId && !isCreating) {
+      loadPrototype();
+    } else if (isCreating && !creationStartedRef.current) {
+      creationStartedRef.current = true;
+      setLoading(false);
+      startCreation();
+    }
+  }, [prototypeId, isCreating, loadPrototype, startCreation]);
+
+  // Save viewport preference to localStorage
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('prototype-viewport', viewport);
+    }
+  }, [viewport]);
+
+  // Auto-scroll to bottom when new messages arrive
+  useEffect(() => {
+    if (messagesEndRef.current && (messages.length > 0 || modifying)) {
+      messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [messages.length, modifying]);
+
+  const handleModify = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (!command.trim() || modifying || !prototypeId) {
+      return;
+    }
+
+    setModifying(true);
+
+    try {
+      await apiClient.modifyPrototype(prototypeId as string, command.trim(), async (event: StreamEvent) => {
+        if (event.type === 'output' && event.message) {
+          // Show status messages
+          setMessages(prev => [...prev, event.message!]);
+        } else if (event.type === 'error' && event.message) {
+          setMessages(prev => [...prev, `ERROR: ${event.message}`]);
+        } else if (event.type === 'complete') {
+          try {
+            // Reload the prototype to get fresh data
+            const updatedPrototype = await apiClient.getPrototype(prototypeId as string);
+            setPrototype(updatedPrototype);
+            
+            // Update WebContainer with new code
+            const updateWebContainer = async (retries = 3) => {
+              for (let attempt = 1; attempt <= retries; attempt++) {
+                try {
+                  if (!writeFile || typeof writeFile !== 'function') {
+                    if (attempt === retries) {
+                      throw new Error('WebContainer writeFile function not available');
+                    }
+                    // Wait a bit for WebContainer to be ready
+                    console.log(`WebContainer not ready, attempt ${attempt}/${retries}, waiting...`);
+                    await new Promise(resolve => setTimeout(resolve, 1000));
+                    continue;
+                  }
+                  
+                  console.log('Updating WebContainer with new code...');
+                  await writeFile('App.tsx', updatedPrototype.component_code);
+                  return;
+                } catch (error) {
+                  console.warn(`WebContainer update attempt ${attempt} failed:`, error);
+                  if (attempt === retries) {
+                    throw error;
+                  }
+                  // Wait before retry
+                  await new Promise(resolve => setTimeout(resolve, 1000));
+                }
+              }
+            };
+            
+            try {
+              await updateWebContainer();
+            } catch (error) {
+              console.error('Failed to update WebContainer after retries:', error);
+            }
+            
+          } catch (error) {
+            console.error('Failed to reload prototype:', error);
+          }
+          
+          setCommand(''); // Clear command on success
+        } else if (event.type === 'failed') {
+          setMessages(prev => [...prev, `❌ Failed to modify prototype: ${event.error || 'Unknown error'}`]);
+        }
+      });
+    } catch (error) {
+      console.error('Failed to modify prototype:', error);
+      setMessages(prev => [...prev, `❌ Error: ${error instanceof Error ? error.message : 'Failed to modify prototype'}`]);
+    } finally {
+      setModifying(false);
+    }
+  };
+
+  const handleCloseOutput = () => {
+    setMessages([]);
+    setCommand('');
+  };
+
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-neutral-50 flex items-center justify-center">
+        <div className="animate-spin h-8 w-8 border-2 border-neutral-300 border-t-neutral-900 rounded-full"></div>
+      </div>
+    );
+  }
+
+  if (error || (!prototype && !isCreating)) {
+    const isNetworkError = error?.includes('Failed to fetch') || error?.includes('Network');
+    const isNotFound = error?.includes('404') || (!error && !prototype && !isCreating);
+    
+    return (
+      <div className="min-h-screen bg-neutral-50 flex items-center justify-center">
+        <div className="text-center max-w-md mx-auto p-6">
+          <div className="mb-6">
+            {isNetworkError ? (
+              <div className="w-12 h-12 mx-auto mb-4 bg-yellow-100 rounded-full flex items-center justify-center">
+                <div className="w-6 h-6 border-2 border-yellow-600 border-t-transparent rounded-full animate-spin"></div>
+              </div>
+            ) : (
+              <div className="w-12 h-12 mx-auto mb-4 bg-red-100 rounded-full flex items-center justify-center">
+                <span className="text-red-600 text-xl">!</span>
+              </div>
+            )}
+          </div>
+          
+          <h1 className="text-xl font-semibold text-neutral-900 mb-2">
+            {isNetworkError ? 'Connection Problem' : isNotFound ? 'Prototype Not Found' : 'Something went wrong'}
+          </h1>
+          
+          <p className="text-neutral-600 mb-6 text-sm leading-relaxed">
+            {isNetworkError 
+              ? 'Unable to connect to the server. Please check your connection and try again.'
+              : isNotFound 
+              ? `The prototype "${prototypeId}" doesn't exist or has been removed.`
+              : error || 'An unexpected error occurred while loading the prototype.'
+            }
+          </p>
+          
+          <div className="flex flex-col gap-3">
+            {isNetworkError && (
+              <Button 
+                onClick={() => window.location.reload()}
+                className="flex items-center justify-center space-x-2 bg-blue-600 hover:bg-blue-700"
+              >
+                <span>Try Again</span>
+              </Button>
+            )}
+            <Button 
+              variant={isNetworkError ? "outline" : "default"}
+              onClick={() => router.push('/')}
+              className="flex items-center justify-center space-x-2"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span>Back to Gallery</span>
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-neutral-50 flex flex-col">
+      {/* Header - Full-width modern style */}
+      <div className="bg-white border-b border-neutral-200 shadow-sm">
+        <div className="w-full px-6 py-4">
+          <div className="flex items-center justify-between">
+            {/* Left: Navigation and Title */}
+            <div className="flex items-center space-x-4 min-w-0 flex-1">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => router.push('/')}
+                className="flex items-center space-x-2 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 px-3 py-2 rounded-lg transition-all duration-200 flex-shrink-0"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                <span className="text-sm font-medium">Gallery</span>
+              </Button>
+              
+              <div className="h-5 w-px bg-neutral-300 flex-shrink-0" />
+              
+              <div className="flex flex-col min-w-0 flex-1">
+                <h1 className="text-lg font-semibold text-neutral-900 leading-tight truncate">
+                  {isCreating ? 'Creating Prototype...' : prototype?.title}
+                </h1>
+                {isCreating ? (
+                  <p className="text-sm text-neutral-600 mt-0.5 leading-relaxed truncate">
+                    {creationIdea}
+                  </p>
+                ) : prototype?.description && (
+                  <p className="text-sm text-neutral-600 mt-0.5 leading-relaxed truncate">
+                    {prototype.description}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Right: Controls and Metadata */}
+            <div className="flex items-center space-x-4 flex-shrink-0">
+              {!isCreating && (
+                <>
+                  <ViewportControls 
+                    onViewportChange={setViewport}
+                    currentViewport={viewport}
+                  />
+                  
+                  <div className="text-xs text-neutral-500 font-medium bg-neutral-100 px-3 py-1.5 rounded-full">
+                    Updated {new Date(prototype!.updated_at).toLocaleDateString('en-US', {
+                      month: 'short',
+                      day: 'numeric',
+                      year: 'numeric'
+                    })}
+                  </div>
+                </>
+              )}
+              {isCreating && (
+                <div className="text-xs text-neutral-500 font-medium bg-blue-100 px-3 py-1.5 rounded-full">
+                  Creating...
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Content - Figma-style layout */}
+      <div className="flex-1 flex bg-neutral-50 min-h-0">
+        {/* Prototype Preview */}
+        <div className="flex-1 overflow-auto">
+          <div className="h-full min-h-[600px] flex items-center justify-center p-8">
+            {isCreating ? (
+              <CreationPlaceholder idea={creationIdea} />
+            ) : (
+              <WebContainerWrapper 
+                prototypeId={prototypeId as string}
+                viewport={viewport}
+                onWebContainerReady={(writeFileFunc) => {
+                  console.log('WebContainer ready, writeFile function received:', typeof writeFileFunc);
+                  setWriteFile(() => writeFileFunc);
+                }}
+              />
+            )}
+          </div>
+        </div>
+
+        {/* Command Panel - Figma-style sidebar */}
+        <div className="w-96 bg-white border-l border-neutral-200 flex flex-col shadow-sm min-h-0">
+          {/* Header */}
+          <div className="p-6 border-b border-neutral-200">
+            <h2 className="text-lg font-semibold text-neutral-900">
+              {isCreating ? 'Creating Prototype' : 'Modify Prototype'}
+            </h2>
+            <p className="text-sm text-neutral-600 mt-2">
+              {isCreating 
+                ? 'Watch as Claude builds your prototype in real-time' 
+                : 'Tell Claude what changes you\'d like to make'
+              }
+            </p>
+          </div>
+
+          <div className="flex-1 flex flex-col min-h-0">
+            {/* Output Panel - Figma-style conversation card */}
+            {(messages.length > 0 || modifying || creating) && (
+              <div className="flex-1 flex flex-col p-6 border-b border-neutral-200 animate-in slide-in-from-top-2 duration-300 min-h-0">
+                <div className="flex items-center justify-between mb-4 flex-shrink-0">
+                  <h3 className="font-medium text-neutral-900">Conversation</h3>
+                  {!modifying && !creating && messages.length > 0 && (
+                    <Button
+                      variant="ghost"  
+                      size="sm"
+                      onClick={handleCloseOutput}
+                      className="text-neutral-500 hover:text-neutral-700 hover:bg-neutral-100 h-8 px-3 rounded-2xl transition-all duration-200"
+                    >
+                      Clear
+                    </Button>
+                  )}
+                </div>
+                <div className="flex-1 bg-neutral-50 rounded-2xl p-4 overflow-y-auto overflow-x-hidden min-h-0">
+                  <div className="space-y-3">
+                    {messages.map((message, index) => (
+                      <div 
+                        key={index} 
+                        className="animate-in fade-in-0 slide-in-from-bottom-1 duration-200"
+                        style={{ animationDelay: `${index * 50}ms` }}
+                      >
+                        <MessageRenderer rawMessage={message} />
+                      </div>
+                    ))}
+                    {(modifying || creating) && (
+                      <div className="flex items-center gap-3 p-4 bg-blue-50 border border-blue-200 rounded-2xl animate-in fade-in-0 duration-300">
+                        <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>
+                        <span className="text-blue-700 text-sm">
+                          {creating ? 'Claude is creating your prototype...' : 'Claude is working on your request...'}
+                        </span>
+                      </div>
+                    )}
+                    <div ref={messagesEndRef} />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Input Panel - Figma-style input card */}
+            {!isCreating && (
+              <div className="flex-shrink-0">
+                <div className="p-6">
+                  {/* Input Card */}
+                  <div className="bg-neutral-50 rounded-2xl p-4 border border-neutral-200">
+                    <form onSubmit={handleModify} className="flex flex-col space-y-4">
+                      <div className="relative">
+                        <textarea
+                          ref={textareaRef}
+                          value={command}
+                          onChange={(e) => {
+                            setCommand(e.target.value);
+                            // Auto-resize textarea
+                            if (textareaRef.current) {
+                              textareaRef.current.style.height = 'auto';
+                              textareaRef.current.style.height = Math.min(textareaRef.current.scrollHeight, 120) + 'px';
+                            }
+                          }}
+                          placeholder="Describe your changes..."
+                          className="w-full min-h-[60px] max-h-[120px] p-4 text-sm border-0 bg-white rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none leading-relaxed transition-all duration-200 shadow-sm"
+                          disabled={modifying}
+                          rows={2}
+                        />
+                      </div>
+                      
+                      <Button
+                        type="submit"
+                        disabled={modifying || !command.trim()}
+                        className="w-full flex items-center justify-center space-x-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 h-12 rounded-2xl transition-all duration-200 hover:shadow-md"
+                      >
+                        {modifying ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Send className="h-4 w-4" />
+                        )}
+                        <span>{modifying ? 'Modifying...' : 'Run Command'}</span>
+                      </Button>
+                    </form>
+                  </div>
+
+                  {/* Example prompts - Figma-style */}
+                  {!command.trim() && !modifying && (
+                    <div className="mt-6">
+                      <div className="text-xs font-medium text-neutral-700 mb-3">Try these examples:</div>
+                      <div className="space-y-2">
+                        {[
+                          "Change the button color to green",
+                          "Add a loading spinner when clicked",
+                          "Add an input field above the button"
+                        ].map((example, index) => (
+                          <button
+                            key={index}
+                            type="button"
+                            onClick={() => setCommand(example)}
+                            className="block w-full text-left p-3 text-xs text-neutral-600 hover:text-blue-600 hover:bg-blue-50 rounded-2xl transition-all duration-200 border border-neutral-200 hover:border-blue-200"
+                          >
+                            {example}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Main Component with Authentication Guards
+export default function PrototypePage() {
+  return (
+    <>
+      <SignedOut>
+        <UnauthenticatedPrototypePage />
+      </SignedOut>
+      <SignedIn>
+        <AuthenticatedPrototypePage />
+      </SignedIn>
+    </>
+  );
+}
