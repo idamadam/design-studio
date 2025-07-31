@@ -53,6 +53,101 @@ async function getWebContainerInstance(): Promise<WebContainer> {
   return initializationPromise;
 }
 
+// Helper function to detect browser name
+function getBrowserName(): string {
+  const userAgent = navigator.userAgent;
+  if (userAgent.includes('Chrome') && !userAgent.includes('Edg')) return 'Chrome';
+  if (userAgent.includes('Edg')) return 'Edge';
+  if (userAgent.includes('Firefox')) return 'Firefox';
+  if (userAgent.includes('Safari') && !userAgent.includes('Chrome')) return 'Safari';
+  return 'Unknown';
+}
+
+// Check WebContainer compatibility
+function checkWebContainerCompatibility() {
+  const issues: string[] = [];
+  
+  // Check if we're in a browser environment
+  if (typeof window === 'undefined') {
+    issues.push('Server-side rendering detected');
+    return { compatible: false, issues };
+  }
+  
+  // Check for crossOriginIsolated
+  if (!window.crossOriginIsolated) {
+    issues.push('crossOriginIsolated is false - missing COOP/COEP headers or network interference');
+  }
+  
+  // Check for SharedArrayBuffer support
+  if (typeof SharedArrayBuffer === 'undefined') {
+    issues.push('SharedArrayBuffer is not available');
+  }
+  
+  // Check for Worker support
+  if (typeof Worker === 'undefined') {
+    issues.push('Web Workers are not supported');
+  }
+  
+  // Additional debugging information
+  const debugInfo = {
+    // Browser capabilities
+    crossOriginIsolated: window.crossOriginIsolated,
+    sharedArrayBuffer: typeof SharedArrayBuffer !== 'undefined',
+    worker: typeof Worker !== 'undefined',
+    
+    // Network and security context
+    isSecureContext: window.isSecureContext,
+    location: {
+      protocol: window.location.protocol,
+      hostname: window.location.hostname,
+      port: window.location.port
+    },
+    
+    // Browser information
+    userAgent: navigator.userAgent,
+    browserName: getBrowserName(),
+    
+    // Detected issues
+    issues: issues.length > 0 ? issues : 'All checks passed'
+  };
+  
+  // Log compatibility status with enhanced debugging
+  console.log('[WebContainer Compatibility]', debugInfo);
+  
+  // Log specific guidance based on detected issues
+  if (!window.crossOriginIsolated) {
+    const isLocalhost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+    const isLocalNetwork = window.location.hostname.startsWith('192.168.') || window.location.hostname.startsWith('10.') || window.location.hostname.startsWith('172.');
+    const isSecure = window.location.protocol === 'https:';
+    
+    console.warn('[WebContainer] crossOriginIsolated is false. This usually indicates:');
+    console.warn('  • Missing COOP/COEP headers from the server');
+    
+    if (isLocalNetwork && !isSecure) {
+      console.warn('  • For local network access, try localhost (127.0.0.1) instead');
+      console.warn('  • Some browsers are stricter with network IPs vs localhost');
+    } else if (!isLocalhost && !isSecure) {
+      console.warn('  • Non-localhost domains require HTTPS for crossOriginIsolated');
+    }
+    
+    console.warn('  • Corporate firewall/proxy stripping security headers');
+    console.warn('  • CDN not forwarding required headers');
+    console.warn('  • Browser extensions blocking headers');
+  }
+  
+  if (typeof SharedArrayBuffer === 'undefined') {
+    console.warn('[WebContainer] SharedArrayBuffer is not available. This can be caused by:');
+    console.warn('  • Browser security settings');
+    console.warn('  • Corporate IT policies');
+    console.warn('  • Outdated browser version');
+  }
+  
+  return {
+    compatible: issues.length === 0,
+    issues
+  };
+}
+
 export default function WebContainerPrototype({ 
   prototypeId, 
   viewport,
@@ -66,6 +161,7 @@ export default function WebContainerPrototype({
   const [url, setUrl] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [compatibilityCheck, setCompatibilityCheck] = useState<{compatible: boolean, issues: string[]} | null>(null);
   const [claudeIntegration, setClaudeIntegration] = useState<ClaudeWebContainerIntegration | null>(null);
   const [claudeReady, setClaudeReady] = useState(false);
   const [loadingSteps, setLoadingSteps] = useState<{
@@ -85,6 +181,9 @@ export default function WebContainerPrototype({
   // Mount effect to ensure client-side only rendering
   useEffect(() => {
     setMounted(true);
+    // Check WebContainer compatibility once mounted
+    const compat = checkWebContainerCompatibility();
+    setCompatibilityCheck(compat);
   }, []);
 
   const updateLoadingStep = (stepName: string, status: 'active' | 'completed', details?: string) => {
@@ -102,6 +201,13 @@ export default function WebContainerPrototype({
   useEffect(() => {
     // Only initialize after component is mounted on client
     if (!mounted) return;
+    
+    // Check compatibility before attempting WebContainer initialization
+    if (compatibilityCheck && !compatibilityCheck.compatible) {
+      setError(`WebContainer is not supported in this environment: ${compatibilityCheck.issues.join(', ')}`);
+      setLoading(false);
+      return;
+    }
     
     async function initWebContainer() {
       // Prevent multiple initializations
@@ -195,7 +301,7 @@ export default function WebContainerPrototype({
         devServerProcesses.delete(prototypeId);
       }
     };
-  }, [prototypeId, mounted]);
+  }, [prototypeId, mounted, compatibilityCheck]);
 
   // Effect to handle API key changes
   useEffect(() => {
@@ -216,22 +322,50 @@ export default function WebContainerPrototype({
 
   // Expose file writing capability when WebContainer is ready
   useEffect(() => {
-    if (webcontainer && onWebContainerReady) {
-      const writeFile = async (filePath: string, content: string) => {
+    // Only expose writeFile when WebContainer is fully loaded and not in loading state
+    if (webcontainer && onWebContainerReady && !loading) {
+      const writeFile = async (filePath: string | null | undefined, content: string | null | undefined) => {
+        // Handle null/undefined filePath safely
+        const safePath = filePath || 'App.tsx';
+        
+        // Validate content - don't write empty/missing content
+        if (!content || content.trim() === '') {
+          console.warn(`[WebContainer] Skipping write to ${safePath} - content is empty or missing:`, {
+            contentType: typeof content,
+            contentValue: content,
+            caller: new Error().stack?.split('\n')[2]?.trim()
+          });
+          return; // Skip the write instead of throwing error
+        }
+        
         try {
-          // Default to App.tsx if no path specified
-          const fullPath = filePath.startsWith('/') 
-            ? filePath 
-            : `/projects/${prototypeId}/src/${filePath || 'App.tsx'}`;
+          // Additional safety check - ensure WebContainer is still available
+          if (!webcontainer) {
+            throw new Error('WebContainer is not available');
+          }
+          
+          const fullPath = safePath.startsWith('/') 
+            ? safePath 
+            : `/projects/${prototypeId}/src/${safePath}`;
+          
+          console.log(`[WebContainer] Writing file to: ${fullPath}, content length: ${content.length}`);
           await webcontainer.fs.writeFile(fullPath, content);
+          console.log(`[WebContainer] Successfully wrote file: ${fullPath}`);
         } catch (error) {
-          console.error(`Failed to write file:`, error);
-          throw error;
+          console.error(`[WebContainer] Failed to write file. Input: ${filePath}, Resolved: ${safePath}, Content length: ${content?.length || 0}`, error);
+          throw new Error(`Failed to write file: ${error instanceof Error ? error.message : 'Unknown error'}`);
         }
       };
-      onWebContainerReady(writeFile);
+      
+      // Add a small delay to ensure WebContainer is fully settled
+      const timer = setTimeout(() => {
+        console.log(`[WebContainer] Exposing writeFile function for prototype: ${prototypeId}`);
+        onWebContainerReady(writeFile);
+      }, 100);
+      
+      return () => clearTimeout(timer);
     }
-  }, [webcontainer, onWebContainerReady, prototypeId]);
+  }, [webcontainer, onWebContainerReady, prototypeId, loading]);
 
   // Expose Claude integration methods
   const executeClaudeCommand = async (command: string) => {
@@ -343,9 +477,68 @@ export default function WebContainerPrototype({
   }
 
   if (error) {
-    return <div className="text-red-600 p-4 border border-red-200 rounded">
-      Error: {error}
-    </div>;
+    const isCompatibilityError = compatibilityCheck && !compatibilityCheck.compatible;
+    
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[600px] px-8">
+        <div className="w-full max-w-2xl space-y-6">
+          {/* Error icon */}
+          <div className="flex justify-center">
+            <div className="h-16 w-16 rounded-full bg-red-100 flex items-center justify-center">
+              <svg className="h-8 w-8 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.732-.833-2.464 0L4.35 16.5c-.77.833.192 2.5 1.732 2.5z" />
+              </svg>
+            </div>
+          </div>
+
+          {/* Error title and message */}
+          <div className="text-center space-y-4">
+            <h2 className="text-xl font-semibold text-neutral-900">
+              {isCompatibilityError ? 'WebContainer Not Supported' : 'WebContainer Error'}
+            </h2>
+            
+            <div className="text-sm text-neutral-600 space-y-2">
+              <p className="font-medium">{error}</p>
+              
+              {isCompatibilityError && (
+                <div className="mt-4 p-4 bg-yellow-50 border border-yellow-200 rounded-lg text-left">
+                  <h3 className="font-semibold text-yellow-800 mb-2">Troubleshooting Steps:</h3>
+                  <ul className="space-y-1 text-yellow-700 text-xs">
+                    <li>• Check if your network/firewall is blocking required headers</li>
+                    <li>• Try accessing via localhost (127.0.0.1) instead of network IP</li>
+                    <li>• Try a different browser (Chrome/Edge recommended)</li>
+                    <li>• Disable browser extensions that might interfere</li>
+                    <li>• If on public domain, ensure HTTPS is used</li>
+                    <li>• Contact your IT admin if on a corporate network</li>
+                  </ul>
+                  
+                  {compatibilityCheck.issues.length > 0 && (
+                    <div className="mt-3">
+                      <h4 className="font-semibold text-yellow-800 mb-1">Detected Issues:</h4>
+                      <ul className="space-y-1 text-yellow-700 text-xs">
+                        {compatibilityCheck.issues.map((issue, i) => (
+                          <li key={i}>• {issue}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Refresh button */}
+          <div className="flex justify-center">
+            <button
+              onClick={() => window.location.reload()}
+              className="px-4 py-2 bg-neutral-900 text-white text-sm rounded-md hover:bg-neutral-800 transition-colors"
+            >
+              Refresh Page
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   // Get viewport dimensions
@@ -878,6 +1071,35 @@ const TabsContent = React.forwardRef<
 TabsContent.displayName = TabsPrimitive.Content.displayName
 
 export { Tabs, TabsList, TabsTrigger, TabsContent }`
+      }
+    },
+    'slider.tsx': {
+      file: {
+        contents: `import * as React from "react"
+import * as SliderPrimitive from "@radix-ui/react-slider"
+import { cn } from "@/lib/utils"
+
+const Slider = React.forwardRef<
+  React.ElementRef<typeof SliderPrimitive.Root>,
+  React.ComponentPropsWithoutRef<typeof SliderPrimitive.Root>
+>(({ className, ...props }, ref) => (
+  <SliderPrimitive.Root
+    ref={ref}
+    className={cn(
+      "relative flex w-full touch-none select-none items-center",
+      className
+    )}
+    {...props}
+  >
+    <SliderPrimitive.Track className="relative h-1.5 w-full grow overflow-hidden rounded-full bg-primary/20">
+      <SliderPrimitive.Range className="absolute h-full bg-primary" />
+    </SliderPrimitive.Track>
+    <SliderPrimitive.Thumb className="block h-4 w-4 rounded-full border border-primary/50 bg-background shadow transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50" />
+  </SliderPrimitive.Root>
+))
+Slider.displayName = SliderPrimitive.Root.displayName
+
+export { Slider }`
       }
     }
   };
