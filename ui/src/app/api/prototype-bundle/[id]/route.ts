@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { auth } from '@clerk/nextjs/server';
 import { apiClient } from '@/lib/simple-api-client';
 import * as esbuild from 'esbuild-wasm';
 import fs from 'fs/promises';
@@ -18,6 +19,13 @@ async function initializeEsbuild() {
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
+    // Check authentication
+    const { userId } = await auth();
+    
+    if (!userId) {
+      return new NextResponse('Authentication required', { status: 401 });
+    }
+
     const { id } = await params;
     const prototype = await apiClient.getPrototype(id);
     

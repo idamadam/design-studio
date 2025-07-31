@@ -2,11 +2,13 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import { SignedIn, SignedOut, SignInButton, SignUpButton } from '@clerk/nextjs';
 import { apiClient, PrototypeData } from '@/lib/simple-api-client';
 import { Button } from '@/components/ui/button';
 import { Sparkles, Send } from 'lucide-react';
 
-export default function HomePage() {
+// Authenticated Design Studio Component
+function AuthenticatedDesignStudio() {
   const [prototypes, setPrototypes] = useState<PrototypeData[]>([]);
   const [loading, setLoading] = useState(true);
   const [idea, setIdea] = useState('');
@@ -402,5 +404,124 @@ export default function HomePage() {
         </div>
       )}
     </div>
+  );
+}
+
+// Unauthenticated Landing Page Component
+function LandingPage() {
+  return (
+    <div className="min-h-screen bg-neutral-50">
+      {/* Hero Section */}
+      <div className="bg-white border-b border-neutral-200">
+        <div className="max-w-4xl mx-auto px-6 py-24 text-center">
+          <div className="flex items-center justify-center mb-8">
+            <div className="p-4 bg-blue-100 rounded-2xl mr-6">
+              <Sparkles className="h-12 w-12 text-blue-600" />
+            </div>
+            <h1 className="text-5xl font-bold text-neutral-900">
+              Design Studio
+            </h1>
+          </div>
+          <p className="text-xl text-neutral-600 leading-relaxed mb-12 max-w-2xl mx-auto">
+            Create interactive prototypes with AI assistance. Describe your design idea and get a complete, functional prototype in minutes.
+          </p>
+          
+          <div className="flex items-center justify-center space-x-4 mb-16">
+            <SignInButton>
+              <Button className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-4 text-lg font-medium rounded-2xl shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200">
+                Sign In to Get Started
+              </Button>
+            </SignInButton>
+            <SignUpButton>
+              <Button variant="outline" className="px-8 py-4 text-lg font-medium rounded-2xl border-2 hover:bg-neutral-50 transition-all duration-200">
+                Create Account
+              </Button>
+            </SignUpButton>
+          </div>
+        </div>
+      </div>
+
+      {/* Features Section */}
+      <div className="max-w-6xl mx-auto px-6 py-24">
+        <div className="text-center mb-16">
+          <h2 className="text-3xl font-bold text-neutral-900 mb-4">
+            Why Choose Design Studio?
+          </h2>
+          <p className="text-lg text-neutral-600 max-w-2xl mx-auto">
+            Turn your design ideas into interactive prototypes faster than ever before
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          <div className="bg-white rounded-2xl border border-neutral-200 p-8 text-center hover:shadow-lg transition-shadow duration-200">
+            <div className="w-16 h-16 bg-blue-100 rounded-2xl flex items-center justify-center mx-auto mb-6">
+              <svg className="w-8 h-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+              </svg>
+            </div>
+            <h3 className="text-xl font-semibold text-neutral-900 mb-4">Lightning Fast</h3>
+            <p className="text-neutral-600 leading-relaxed">
+              Go from idea to interactive prototype in minutes, not hours. Our AI understands your vision and builds it instantly.
+            </p>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-neutral-200 p-8 text-center hover:shadow-lg transition-shadow duration-200">
+            <div className="w-16 h-16 bg-purple-100 rounded-2xl flex items-center justify-center mx-auto mb-6">
+              <svg className="w-8 h-8 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zM21 5a2 2 0 00-2-2h-4a2 2 0 00-2 2v12a4 4 0 004 4h4a2 2 0 002-2V5z" />
+              </svg>
+            </div>
+            <h3 className="text-xl font-semibold text-neutral-900 mb-4">Interactive & Real</h3>
+            <p className="text-neutral-600 leading-relaxed">
+              Create fully functional prototypes with real interactions, not just static mockups. Test user flows immediately.
+            </p>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-neutral-200 p-8 text-center hover:shadow-lg transition-shadow duration-200">
+            <div className="w-16 h-16 bg-green-100 rounded-2xl flex items-center justify-center mx-auto mb-6">
+              <svg className="w-8 h-8 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+              </svg>
+            </div>
+            <h3 className="text-xl font-semibold text-neutral-900 mb-4">AI-Powered</h3>
+            <p className="text-neutral-600 leading-relaxed">
+              Just describe what you want to build. Our AI handles the complex code while you focus on the creative vision.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* CTA Section */}
+      <div className="bg-gradient-to-br from-blue-50 to-purple-50 border-t border-neutral-200">
+        <div className="max-w-4xl mx-auto px-6 py-24 text-center">
+          <h2 className="text-3xl font-bold text-neutral-900 mb-6">
+            Ready to bring your ideas to life?
+          </h2>
+          <p className="text-lg text-neutral-600 mb-12 max-w-2xl mx-auto">
+            Join thousands of designers and developers who are already using Design Studio to prototype faster and iterate smarter.
+          </p>
+          
+          <SignUpButton>
+            <Button className="bg-blue-600 hover:bg-blue-700 text-white px-10 py-4 text-lg font-medium rounded-2xl shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200">
+              Get Started Free
+            </Button>
+          </SignUpButton>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Main HomePage Component
+export default function HomePage() {
+  return (
+    <>
+      <SignedOut>
+        <LandingPage />
+      </SignedOut>
+      <SignedIn>
+        <AuthenticatedDesignStudio />
+      </SignedIn>
+    </>
   );
 }

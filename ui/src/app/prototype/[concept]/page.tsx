@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { SignedIn, SignedOut, SignInButton } from '@clerk/nextjs';
 import { apiClient, PrototypeData, StreamEvent } from '@/lib/simple-api-client';
 import WebContainerWrapper from '@/components/WebContainerWrapper';
 import CreationPlaceholder from '@/components/CreationPlaceholder';
@@ -11,7 +12,49 @@ import { ArrowLeft, Send, Loader2 } from 'lucide-react';
 import MessageRenderer from '@/components/MessageRenderer';
 import ViewportControls, { ViewportSize } from '@/components/ViewportControls';
 
-export default function PrototypePage() {
+// Unauthenticated Access Denied Component
+function UnauthenticatedPrototypePage() {
+  const router = useRouter();
+  
+  return (
+    <div className="min-h-screen bg-neutral-50 flex items-center justify-center">
+      <div className="text-center max-w-md mx-auto p-6">
+        <div className="w-16 h-16 mx-auto mb-6 bg-blue-100 rounded-2xl flex items-center justify-center">
+          <svg className="w-8 h-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+        </div>
+        
+        <h1 className="text-2xl font-bold text-neutral-900 mb-4">
+          Sign In Required
+        </h1>
+        
+        <p className="text-neutral-600 mb-8 leading-relaxed">
+          You need to sign in to view and interact with prototypes in Design Studio.
+        </p>
+        
+        <div className="flex flex-col gap-3">
+          <SignInButton>
+            <Button className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-2xl">
+              Sign In to Continue
+            </Button>
+          </SignInButton>
+          <Button 
+            variant="outline"
+            onClick={() => router.push('/')}
+            className="px-6 py-3 rounded-2xl"
+          >
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Back to Home
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Authenticated Prototype Page Component
+function AuthenticatedPrototypePage() {
   const { concept: prototypeId } = useParams();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -459,5 +502,19 @@ export default function PrototypePage() {
         </div>
       </div>
     </div>
+  );
+}
+
+// Main Component with Authentication Guards
+export default function PrototypePage() {
+  return (
+    <>
+      <SignedOut>
+        <UnauthenticatedPrototypePage />
+      </SignedOut>
+      <SignedIn>
+        <AuthenticatedPrototypePage />
+      </SignedIn>
+    </>
   );
 }

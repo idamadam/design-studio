@@ -1,9 +1,23 @@
 import { NextRequest } from 'next/server';
+import { auth } from '@clerk/nextjs/server';
 
 // Backend API URL - should be configurable via environment variables
 const BACKEND_API_URL = process.env.BACKEND_API_URL || 'http://localhost:3001';
 
 export async function POST(request: NextRequest) {
+  // Check authentication
+  const { userId } = await auth();
+  
+  if (!userId) {
+    return new Response(
+      JSON.stringify({ error: 'Authentication required' }),
+      { 
+        status: 401,
+        headers: { 'Content-Type': 'application/json' }
+      }
+    );
+  }
+
   const body = await request.json();
   const { conceptId, version = 'v1', feedback, createIteration = false } = body;
 
