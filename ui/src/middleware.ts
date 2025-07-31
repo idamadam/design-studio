@@ -1,11 +1,11 @@
-import { clerkMiddleware } from '@clerk/nextjs/server'
+// Temporarily disabled middleware for testing
+// import { clerkMiddleware } from '@clerk/nextjs/server'
 
-// Temporarily disable auth protection for testing
-export default clerkMiddleware()
+// export default clerkMiddleware()
 
-export const config = {
-  matcher: [
-    '/((?!.*\\..*|_next).*)',
-    '/(api|trpc)(.*)',
-  ],
-}
+// export const config = {
+//   matcher: [
+//     '/((?!.*\\..*|_next).*)',
+//     '/(api|trpc)(.*)',
+//   ],
+// }
