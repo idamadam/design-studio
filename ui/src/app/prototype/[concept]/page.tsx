@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { apiClient, PrototypeData, StreamEvent } from '@/lib/simple-api-client';
-import WebContainerPrototype from '@/components/WebContainerPrototype';
+import WebContainerWrapper from '@/components/WebContainerWrapper';
 import CreationPlaceholder from '@/components/CreationPlaceholder';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -293,7 +293,7 @@ export default function PrototypePage() {
             {isCreating ? (
               <CreationPlaceholder idea={creationIdea} />
             ) : (
-              <WebContainerPrototype 
+              <WebContainerWrapper 
                 prototypeId={prototypeId as string}
                 viewport={viewport}
                 onWebContainerReady={setWriteFile}

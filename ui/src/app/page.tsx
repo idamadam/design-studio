@@ -11,6 +11,11 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
   const [idea, setIdea] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [apiUrl, setApiUrl] = useState<string>('');
+  const [retrying, setRetrying] = useState(false);
+  const [healthStatus, setHealthStatus] = useState<string | null>(null);
+  const [checkingHealth, setCheckingHealth] = useState(false);
   const [charCount, setCharCount] = useState(0);
   const [isFirstTime, setIsFirstTime] = useState(false);
   const router = useRouter();
@@ -26,6 +31,8 @@ export default function HomePage() {
   ];
 
   useEffect(() => {
+    // Get and display the API URL being used
+    setApiUrl(apiClient.getBaseUrl());
     loadPrototypes();
     
     // Check if this is a first-time user
@@ -43,14 +50,43 @@ export default function HomePage() {
     }
   }, []);
 
-  const loadPrototypes = async () => {
+  const loadPrototypes = async (retry = false) => {
+    if (retry) {
+      setRetrying(true);
+      setApiError(null);
+    }
+    
     try {
       const data = await apiClient.getAllPrototypes();
       setPrototypes(data);
-    } catch (error) {
+      setApiError(null);
+    } catch (error: any) {
       console.error('Failed to load prototypes:', error);
+      const errorMessage = error.message || 'Unknown error occurred';
+      setApiError(`Failed to connect to API: ${errorMessage}`);
     } finally {
       setLoading(false);
+      setRetrying(false);
+    }
+  };
+
+  const handleRetry = () => {
+    setLoading(true);
+    loadPrototypes(true);
+  };
+
+  const handleHealthCheck = async () => {
+    setCheckingHealth(true);
+    setHealthStatus(null);
+    
+    try {
+      const health = await apiClient.checkHealth();
+      setHealthStatus(`✅ Backend is healthy (${health.status})`);
+    } catch (error: any) {
+      const errorMsg = error.message || 'Unknown error';
+      setHealthStatus(`❌ Health check failed: ${errorMsg}`);
+    } finally {
+      setCheckingHealth(false);
     }
   };
 
@@ -126,6 +162,71 @@ export default function HomePage() {
           )}
         </div>
       </div>
+
+      {/* API Status and Error Display */}
+      {(apiError || apiUrl) && (
+        <div className="max-w-3xl mx-auto px-6 py-4">
+          {apiError && (
+            <div className="bg-red-50 border border-red-200 rounded-2xl p-6 mb-4">
+              <div className="flex items-start space-x-3">
+                <div className="w-6 h-6 rounded-full bg-red-200 flex items-center justify-center flex-shrink-0 mt-0.5">
+                  <svg className="w-4 h-4 text-red-600" fill="currentColor" viewBox="0 0 20 20">
+                    <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+                  </svg>
+                </div>
+                <div className="flex-1">
+                  <h3 className="font-semibold text-red-900 mb-2">Connection Error</h3>
+                  <p className="text-sm text-red-700 mb-3">{apiError}</p>
+                  <div className="text-xs text-red-600 mb-4 font-mono bg-red-100 p-2 rounded">
+                    Trying to connect to: {apiUrl}
+                  </div>
+                  {healthStatus && (
+                    <div className="text-sm mb-4 p-2 rounded bg-neutral-100 border">
+                      {healthStatus}
+                    </div>
+                  )}
+                  <div className="space-x-2">
+                    <Button
+                      onClick={handleRetry}
+                      disabled={retrying}
+                      className="bg-red-600 hover:bg-red-700 text-white text-sm"
+                    >
+                      {retrying ? 'Retrying...' : 'Retry Connection'}
+                    </Button>
+                    <Button
+                      onClick={handleHealthCheck}
+                      disabled={checkingHealth}
+                      variant="outline"
+                      className="text-sm"
+                    >
+                      {checkingHealth ? 'Checking...' : 'Test Backend'}
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+          
+          {/* Debug info - only show on iPad/mobile or if there's an error */}
+          {(apiUrl && (typeof window !== 'undefined' && (window.innerWidth < 1024 || apiError))) && (
+            <div className="bg-blue-50 border border-blue-200 rounded-2xl p-4 mb-4">
+              <div className="flex items-center space-x-2 mb-2">
+                <div className="w-4 h-4 rounded-full bg-blue-200 flex items-center justify-center">
+                  <svg className="w-2 h-2 text-blue-600" fill="currentColor" viewBox="0 0 8 8">
+                    <circle cx="4" cy="4" r="3"/>
+                  </svg>
+                </div>
+                <span className="text-sm font-medium text-blue-900">Debug Info</span>
+              </div>
+              <div className="text-xs text-blue-700 space-y-1">
+                <div>API URL: <span className="font-mono">{apiUrl}</span></div>
+                <div>Your IP: <span className="font-mono">{typeof window !== 'undefined' ? window.location.hostname : 'unknown'}</span></div>
+                <div>Port: <span className="font-mono">{typeof window !== 'undefined' ? window.location.port || '80' : 'unknown'}</span></div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Main Creation Area - Figma-style centered card */}
       <div className="max-w-3xl mx-auto px-6 py-12">

@@ -19,7 +19,6 @@ interface WebContainerPrototypeProps {
 // Global WebContainer instance with per-prototype workspaces
 let globalWebContainer: WebContainer | null = null;
 let initializationPromise: Promise<WebContainer> | null = null;
-let dependenciesInstalled = false;
 
 // Track dev server processes per prototype
 const devServerProcesses = new Map<string, WebContainerProcess>();
@@ -61,6 +60,8 @@ export default function WebContainerPrototype({
   onClaudeOutput,
   onWebContainerReady
 }: WebContainerPrototypeProps) {
+  // Only render on client side to avoid SSR issues
+  const [mounted, setMounted] = useState(false);
   const [webcontainer, setWebcontainer] = useState<WebContainer | null>(null);
   const [url, setUrl] = useState<string>('');
   const [loading, setLoading] = useState(true);
@@ -81,6 +82,11 @@ export default function WebContainerPrototype({
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const initializingRef = useRef(false);
 
+  // Mount effect to ensure client-side only rendering
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   const updateLoadingStep = (stepName: string, status: 'active' | 'completed', details?: string) => {
     setLoadingSteps(prev => prev.map(step => {
       if (step.step === stepName) {
@@ -94,6 +100,9 @@ export default function WebContainerPrototype({
   };
 
   useEffect(() => {
+    // Only initialize after component is mounted on client
+    if (!mounted) return;
+    
     async function initWebContainer() {
       // Prevent multiple initializations
       if (initializingRef.current) {
@@ -182,12 +191,11 @@ export default function WebContainerPrototype({
       // Kill the dev server for this prototype to free up the port
       const process = devServerProcesses.get(prototypeId);
       if (process) {
-        console.log(`Cleaning up dev server for ${prototypeId}`);
         process.kill();
         devServerProcesses.delete(prototypeId);
       }
     };
-  }, [prototypeId]);
+  }, [prototypeId, mounted]);
 
   // Effect to handle API key changes
   useEffect(() => {
@@ -216,7 +224,6 @@ export default function WebContainerPrototype({
             ? filePath 
             : `/projects/${prototypeId}/src/${filePath || 'App.tsx'}`;
           await webcontainer.fs.writeFile(fullPath, content);
-          console.log(`Updated ${fullPath} in WebContainer`);
         } catch (error) {
           console.error(`Failed to write file:`, error);
           throw error;
@@ -238,20 +245,25 @@ export default function WebContainerPrototype({
   // Attach methods to window for external access (for testing/debugging)
   useEffect(() => {
     if (typeof window !== 'undefined' && claudeIntegration) {
-      (window as any).claudeWebContainer = {
-        executeCommand: executeClaudeCommand,
-        modifyFile: claudeIntegration.modifyFile.bind(claudeIntegration),
-        createFile: claudeIntegration.createFile.bind(claudeIntegration),
-        askQuestion: claudeIntegration.askQuestion.bind(claudeIntegration),
-        readFile: claudeIntegration.readFile.bind(claudeIntegration),
-        writeFile: claudeIntegration.writeFile.bind(claudeIntegration),
-        isReady: claudeReady
-      };
+      try {
+        (window as any).claudeWebContainer = {
+          executeCommand: executeClaudeCommand,
+          modifyFile: claudeIntegration.modifyFile.bind(claudeIntegration),
+          createFile: claudeIntegration.createFile.bind(claudeIntegration),
+          askQuestion: claudeIntegration.askQuestion.bind(claudeIntegration),
+          readFile: claudeIntegration.readFile.bind(claudeIntegration),
+          writeFile: claudeIntegration.writeFile.bind(claudeIntegration),
+          isReady: claudeReady
+        };
+      } catch (error) {
+        console.warn('Failed to attach debug methods to window:', error);
+      }
     }
   }, [claudeIntegration, claudeReady]);
 
 
-  if (loading) {
+  // Show loading during SSR or client mounting
+  if (!mounted || loading) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[600px] px-8">
         <div className="w-full max-w-md space-y-8">
@@ -882,36 +894,27 @@ async function mountPrototypeFiles(
   // Check if this prototype's files are already mounted
   try {
     await container.fs.readdir(workingDir);
-    console.log(`Files already exist for ${prototypeId}, skipping mount`);
-    
     // Just update the App.tsx with the latest code
     await container.fs.writeFile(`${workingDir}/src/App.tsx`, prototype.component_code);
     return;
   } catch (e) {
     // Directory doesn't exist, proceed with mounting
-    console.log(`Creating new project structure for ${prototypeId}`);
   }
   
   // Create project structure in isolated directory
   const files = await createProjectStructure(prototype, prototypeId, apiKey);
   
-  // Validate file structure before mounting
-  console.log('Files structure to mount:', Object.keys(files));
-  
   try {
     // Mount the file system
     await container.mount(files);
-    console.log('Successfully mounted files to WebContainer');
   } catch (error) {
     console.error('Failed to mount files:', error);
-    console.log('File structure that failed:', files);
     throw error;
   }
 }
 
 async function createProjectStructure(prototype: PrototypeData, prototypeId: string, apiKey?: string) {
   // Default project template with correct WebContainer format in isolated directory
-  const projectDir = `projects/${prototypeId}`;
   const files = {
     'projects': {
       directory: {
@@ -1161,10 +1164,7 @@ export function cn(...inputs: ClassValue[]) {
   if (prototype.files_json) {
     try {
       const additionalFiles = JSON.parse(prototype.files_json);
-      console.log('📁 Found', Object.keys(additionalFiles).length, 'additional files in database');
-      console.log('📁 Files:', Object.keys(additionalFiles));
       mergeFiles(files.projects.directory[prototypeId].directory, additionalFiles);
-      console.log('📁 After merge, src/components contains:', Object.keys(files.projects?.directory?.[prototypeId]?.directory?.src?.directory?.components?.directory || {}));
     } catch (error) {
       console.error('Failed to parse files_json:', error);
     }
@@ -1194,7 +1194,6 @@ function mergeFiles(baseFiles: any, additionalFiles: any) {
     
     // Map database paths to WebContainer src paths
     const webContainerPath = `src/${filePath}`;
-    console.log('📁 Merging file:', filePath, '→', webContainerPath);
     
     // Handle nested paths like "components/EditAIResponseForm.tsx" → "src/components/EditAIResponseForm.tsx"
     if (webContainerPath.includes('/')) {
@@ -1248,12 +1247,9 @@ async function installDependencies(container: WebContainer, prototypeId: string,
   
   // Check if we've already installed dependencies for this prototype
   if (prototypeDependenciesInstalled.has(prototypeId)) {
-    console.log(`Dependencies already installed for ${prototypeId}, skipping`);
     onProgress?.('Using cached dependencies');
     return;
   }
-  
-  console.log('Installing dependencies for prototype:', prototypeId);
   onProgress?.('Checking package.json...');
   
   // Verify package.json exists and is valid
@@ -1262,7 +1258,6 @@ async function installDependencies(container: WebContainer, prototypeId: string,
     const packageJson = JSON.parse(packageJsonContent);
     const depCount = Object.keys(packageJson.dependencies || {}).length;
     const devDepCount = Object.keys(packageJson.devDependencies || {}).length;
-    console.log('📦 package.json valid:', depCount, 'dependencies,', devDepCount, 'dev dependencies');
     onProgress?.(`Found ${depCount} dependencies and ${devDepCount} dev dependencies`);
   } catch (error) {
     console.error('❌ Invalid package.json:', error);
@@ -1305,7 +1300,6 @@ async function installDependencies(container: WebContainer, prototypeId: string,
   
   // Mark this prototype as having dependencies installed
   prototypeDependenciesInstalled.add(prototypeId);
-  console.log('✅ Dependencies installed successfully for', prototypeId);
 }
 
 async function attemptInstall(container: WebContainer, workingDir: string, args: string[], onProgress?: (message: string) => void) {
@@ -1318,10 +1312,9 @@ async function attemptInstall(container: WebContainer, workingDir: string, args:
   installProcess.output.pipeTo(new WritableStream({
     write(data) {
       installOutput += data;
-      // Clean up ANSI escape sequences and only log meaningful messages
+      // Clean up ANSI escape sequences and only extract meaningful messages
       const cleaned = data.replace(/\x1b\[[0-9;]*[mGK]/g, '').trim();
       if (cleaned && !cleaned.match(/^[|/\\-]$/) && cleaned !== '�') {
-        console.log('📦 npm:', cleaned);
         // Extract meaningful progress messages
         if (cleaned.includes('added') && cleaned.includes('packages')) {
           onProgress?.(cleaned);
@@ -1364,7 +1357,6 @@ async function startDevServer(container: WebContainer, prototypeId: string): Pro
   
   // Kill ALL existing dev servers to free up ports
   for (const [id, process] of devServerProcesses.entries()) {
-    console.log(`Killing dev server for ${id}`);
     process.kill();
     devServerProcesses.delete(id);
   }
@@ -1378,20 +1370,16 @@ async function startDevServer(container: WebContainer, prototypeId: string): Pro
   // Store the process for later cleanup
   devServerProcesses.set(prototypeId, serverProcess);
   
-  // Stream server output with filtered logging
+  // Stream server output (silently, just for process health)
   serverProcess.output.pipeTo(new WritableStream({
     write(data) {
-      // Only log server startup and important messages, not hot reload spam
-      if (data.includes('Local:') || data.includes('ready') || data.includes('compiled') || data.includes('error')) {
-        console.log('🚀 dev server:', data.trim());
-      }
+      // Consume output to prevent buffer buildup, but don't log
     }
   }));
 
   // Wait for server to be ready
   return new Promise((resolve) => {
-    container.on('server-ready', (port, url) => {
-      console.log('Server ready on:', url);
+    container.on('server-ready', (_port, url) => {
       resolve(url);
     });
     

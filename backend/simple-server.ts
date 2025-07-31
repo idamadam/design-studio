@@ -10,6 +10,14 @@ const db = new SimpleDatabase();
 app.use(cors());
 app.use(express.json());
 
+// Request logging middleware
+app.use((req, _res, next) => {
+  const timestamp = new Date().toISOString();
+  const origin = req.get('Origin') || 'no-origin';
+  console.log(`📨 [${timestamp}] ${req.method} ${req.path} - Origin: ${origin} - IP: ${req.ip}`);
+  next();
+});
+
 // Health check
 app.get('/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
@@ -94,9 +102,13 @@ app.get('/api/prototypes/:id/history', async (req, res) => {
   }
 });
 
-const PORT = process.env.PORT || 3001;
-app.listen(PORT, () => {
-  console.log(`Simple server running on port ${PORT}`);
+const PORT = parseInt(process.env.PORT || '3001', 10);
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`🚀 Simple server running on port ${PORT}`);
+  console.log(`📍 Accessible at:`);
+  console.log(`   - Local: http://localhost:${PORT}`);
+  console.log(`   - Network: http://0.0.0.0:${PORT}`);
+  console.log(`🔍 Health check: /health`);
 });
 
 // Graceful shutdown

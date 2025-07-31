@@ -17,7 +17,48 @@ export interface StreamEvent {
 }
 
 export class SimpleApiClient {
-  private baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+  private baseUrl: string;
+
+  constructor() {
+    // Smart API URL detection
+    this.baseUrl = this.getApiUrl();
+  }
+
+  private getApiUrl(): string {
+    // Use environment variable if explicitly set
+    if (process.env.NEXT_PUBLIC_API_URL) {
+      console.log(`🔧 Using API URL from environment: ${process.env.NEXT_PUBLIC_API_URL}`);
+      return process.env.NEXT_PUBLIC_API_URL;
+    }
+
+    // Client-side detection for browser environments
+    if (typeof window !== 'undefined') {
+      const hostname = window.location.hostname;
+      console.log(`🔍 Detecting API URL from hostname: ${hostname}`);
+      
+      // If accessing via localhost/127.0.0.1, use localhost for API
+      if (hostname === 'localhost' || hostname === '127.0.0.1') {
+        const url = 'http://localhost:3001';
+        console.log(`✅ Using localhost API: ${url}`);
+        return url;
+      }
+      
+      // If accessing via network IP, use same IP for API
+      const url = `http://${hostname}:3001`;
+      console.log(`🌐 Using network API: ${url}`);
+      return url;
+    }
+
+    // Server-side fallback
+    const url = 'http://localhost:3001';
+    console.log(`🖥️ Using server-side fallback: ${url}`);
+    return url;
+  }
+
+  // Public method to get the base URL for debugging
+  getBaseUrl(): string {
+    return this.baseUrl;
+  }
 
   async createPrototype(idea: string, onUpdate: (event: StreamEvent) => void): Promise<string> {
     const response = await fetch(`${this.baseUrl}/api/prototypes/create`, {
@@ -96,13 +137,52 @@ export class SimpleApiClient {
   }
 
   async getAllPrototypes(): Promise<PrototypeData[]> {
-    const response = await fetch(`${this.baseUrl}/api/prototypes`);
+    return this.fetchWithRetry(`${this.baseUrl}/api/prototypes`);
+  }
+
+  // Helper method to add retry logic to fetch requests
+  private async fetchWithRetry(url: string, options: RequestInit = {}, maxRetries = 2): Promise<any> {
+    let lastError: Error | null = null;
     
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      try {
+        console.log(`🔄 Attempt ${attempt + 1}/${maxRetries + 1} to fetch: ${url}`);
+        
+        const response = await fetch(url, {
+          ...options,
+          headers: {
+            'Accept': 'application/json',
+            ...options.headers,
+          },
+        });
+        
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        }
+        
+        const result = await response.json();
+        console.log(`✅ Fetch successful after ${attempt + 1} attempt(s)`);
+        return result;
+        
+      } catch (error: any) {
+        console.warn(`❌ Attempt ${attempt + 1} failed:`, error.message);
+        lastError = error;
+        
+        // Don't retry on 4xx errors (client errors)
+        if (error.message && error.message.includes('HTTP 4')) {
+          throw error;
+        }
+        
+        // Wait before retrying (exponential backoff)
+        if (attempt < maxRetries) {
+          const delay = Math.pow(2, attempt) * 1000; // 1s, 2s, 4s...
+          console.log(`⏳ Waiting ${delay}ms before retry...`);
+          await new Promise(resolve => setTimeout(resolve, delay));
+        }
+      }
     }
     
-    return response.json();
+    throw lastError || new Error('All retry attempts failed');
   }
 
   async getPrototype(id: string): Promise<PrototypeData> {
@@ -126,6 +206,26 @@ export class SimpleApiClient {
     }
     
     return response.json();
+  }
+
+  // Health check method for connectivity testing
+  async checkHealth(): Promise<{ status: string; timestamp: string }> {
+    console.log(`🏥 Health check to: ${this.baseUrl}/health`);
+    
+    const response = await fetch(`${this.baseUrl}/health`, {
+      method: 'GET',
+      headers: {
+        'Accept': 'application/json',
+      },
+    });
+    
+    if (!response.ok) {
+      throw new Error(`Health check failed: HTTP ${response.status} ${response.statusText}`);
+    }
+    
+    const result = await response.json();
+    console.log('✅ Health check successful:', result);
+    return result;
   }
 }
 
