@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Clock, User, Bot, Terminal, CheckCircle, AlertCircle, ChevronDown, ChevronRight, Copy } from 'lucide-react';
 import { Button } from './ui/button';
+import TodoList from './TodoList';
 
 interface ClaudeMessage {
   type: string;
@@ -81,6 +82,10 @@ export default function MessageRenderer({ rawMessage }: MessageRendererProps) {
     const textContent = content.find(item => item.type === 'text')?.text || '';
     const toolUses = content.filter(item => item.type === 'tool_use');
     
+    // Check for TodoWrite tool calls
+    const todoWriteTools = toolUses.filter(tool => tool.name === 'TodoWrite');
+    const otherTools = toolUses.filter(tool => tool.name !== 'TodoWrite');
+    
     return (
       <div className="flex items-start gap-3">
         <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center flex-shrink-0">
@@ -95,19 +100,38 @@ export default function MessageRenderer({ rawMessage }: MessageRendererProps) {
             </div>
           )}
           
-          {toolUses.length > 0 && (
+          {/* Render TodoWrite tools as TodoList components */}
+          {/* TODO: Future enhancement - implement TodoProvider context to merge todo updates across messages */}
+          {todoWriteTools.length > 0 && (
+            <div className="mb-2">
+              {todoWriteTools.map((tool, index) => {
+                const todos = tool.input?.todos || [];
+                return (
+                  <div key={`todo-${tool.tool_use_id || index}`} className="mb-2">
+                    <TodoList todos={todos} />
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          
+          {/* Render other tools as before */}
+          {otherTools.length > 0 && (
             <div className="text-xs text-neutral-500 mb-2">
               <button 
                 onClick={() => setShowTechnicalDetails(!showTechnicalDetails)}
                 className="flex items-center gap-1 hover:text-neutral-700 transition-colors"
               >
                 {showTechnicalDetails ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
-                Claude used {toolUses.length} tool{toolUses.length !== 1 ? 's' : ''}
+                {otherTools.length === 1 
+                  ? `Claude used ${otherTools[0].name}`
+                  : `Claude used ${otherTools.length} tools`
+                }
               </button>
               
               {showTechnicalDetails && (
                 <div className="mt-2 space-y-2">
-                  {toolUses.map((tool, index) => (
+                  {otherTools.map((tool, index) => (
                     <div key={index} className="bg-neutral-50 rounded p-2 border border-neutral-200">
                       <div className="font-medium text-neutral-700 mb-1">{tool.name}</div>
                       {tool.input && (

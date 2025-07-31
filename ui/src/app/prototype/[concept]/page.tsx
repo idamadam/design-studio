@@ -36,11 +36,13 @@ export default function PrototypePage() {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [writeFile, setWriteFile] = useState<((filePath: string, content: string) => Promise<void>) | null>(null);
+  const creationStartedRef = useRef(false);
 
   useEffect(() => {
     if (prototypeId && !isCreating) {
       loadPrototype();
-    } else if (isCreating) {
+    } else if (isCreating && !creationStartedRef.current) {
+      creationStartedRef.current = true;
       setLoading(false);
       startCreation();
     }
@@ -86,11 +88,10 @@ export default function PrototypePage() {
     try {
       await apiClient.createPrototype(creationIdea, (event: StreamEvent) => {
         if (event.type === 'output' && event.message) {
-          setMessages(prev => [...prev, event.message]);
+          setMessages(prev => [...prev, event.message!]);
         } else if (event.type === 'error' && event.message) {
           setMessages(prev => [...prev, `ERROR: ${event.message}`]);
         } else if (event.type === 'complete' && event.id) {
-          setMessages(prev => [...prev, `✅ Prototype created successfully! Loading...`]);
           // Navigate to the actual prototype page
           router.replace(`/prototype/${event.id}`);
         } else if (event.type === 'failed') {
@@ -143,7 +144,6 @@ export default function PrototypePage() {
                   
                   console.log('Updating WebContainer with new code...');
                   await writeFile('App.tsx', updatedPrototype.component_code);
-                  setMessages(prev => [...prev, '✅ Prototype modified successfully! Changes applied to preview.']);
                   return;
                 } catch (error) {
                   console.warn(`WebContainer update attempt ${attempt} failed:`, error);
@@ -160,12 +160,10 @@ export default function PrototypePage() {
               await updateWebContainer();
             } catch (error) {
               console.error('Failed to update WebContainer after retries:', error);
-              setMessages(prev => [...prev, '✅ Prototype modified successfully! Refresh the page to see changes in the preview.']);
             }
             
           } catch (error) {
             console.error('Failed to reload prototype:', error);
-            setMessages(prev => [...prev, '✅ Modification completed, but failed to reload data. Please refresh the page.']);
           }
           
           setCommand(''); // Clear command on success
@@ -315,7 +313,7 @@ export default function PrototypePage() {
       </div>
 
       {/* Main Content - Figma-style layout */}
-      <div className="flex-1 flex bg-neutral-50">
+      <div className="flex-1 flex bg-neutral-50 min-h-0">
         {/* Prototype Preview */}
         <div className="flex-1 overflow-auto">
           <div className="h-full min-h-[600px] flex items-center justify-center p-8">
@@ -335,7 +333,7 @@ export default function PrototypePage() {
         </div>
 
         {/* Command Panel - Figma-style sidebar */}
-        <div className="w-96 bg-white border-l border-neutral-200 flex flex-col shadow-sm">
+        <div className="w-96 bg-white border-l border-neutral-200 flex flex-col shadow-sm min-h-0">
           {/* Header */}
           <div className="p-6 border-b border-neutral-200">
             <h2 className="text-lg font-semibold text-neutral-900">
@@ -352,7 +350,7 @@ export default function PrototypePage() {
           <div className="flex-1 flex flex-col min-h-0">
             {/* Output Panel - Figma-style conversation card */}
             {(messages.length > 0 || modifying || creating) && (
-              <div className="flex-1 flex flex-col p-6 border-b border-neutral-200 animate-in slide-in-from-top-2 duration-300 min-h-0 max-h-[calc(100vh-300px)]">
+              <div className="flex-1 flex flex-col p-6 border-b border-neutral-200 animate-in slide-in-from-top-2 duration-300 min-h-0">
                 <div className="flex items-center justify-between mb-4 flex-shrink-0">
                   <h3 className="font-medium text-neutral-900">Conversation</h3>
                   {!modifying && !creating && messages.length > 0 && (
@@ -366,7 +364,7 @@ export default function PrototypePage() {
                     </Button>
                   )}
                 </div>
-                <div className="flex-1 bg-neutral-50 rounded-2xl p-4 overflow-y-auto overflow-x-hidden min-h-0 max-h-full">
+                <div className="flex-1 bg-neutral-50 rounded-2xl p-4 overflow-y-auto overflow-x-hidden min-h-0">
                   <div className="space-y-3">
                     {messages.map((message, index) => (
                       <div 
@@ -393,67 +391,69 @@ export default function PrototypePage() {
 
             {/* Input Panel - Figma-style input card */}
             {!isCreating && (
-              <div className="p-6 flex-shrink-0">
-                {/* Input Card */}
-                <div className="bg-neutral-50 rounded-2xl p-4 border border-neutral-200">
-                  <form onSubmit={handleModify} className="flex flex-col space-y-4">
-                    <div className="relative">
-                      <textarea
-                        ref={textareaRef}
-                        value={command}
-                        onChange={(e) => {
-                          setCommand(e.target.value);
-                          // Auto-resize textarea
-                          if (textareaRef.current) {
-                            textareaRef.current.style.height = 'auto';
-                            textareaRef.current.style.height = Math.min(textareaRef.current.scrollHeight, 120) + 'px';
-                          }
-                        }}
-                        placeholder="Describe your changes..."
-                        className="w-full min-h-[60px] max-h-[120px] p-4 text-sm border-0 bg-white rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none leading-relaxed transition-all duration-200 shadow-sm"
-                        disabled={modifying}
-                        rows={2}
-                      />
-                    </div>
-                    
-                    <Button
-                      type="submit"
-                      disabled={modifying || !command.trim()}
-                      className="w-full flex items-center justify-center space-x-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 h-12 rounded-2xl transition-all duration-200 hover:shadow-md"
-                  >
-                    {modifying ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Send className="h-4 w-4" />
-                    )}
-                    <span>{modifying ? 'Modifying...' : 'Run Command'}</span>
-                  </Button>
-                </form>
-              </div>
-
-              {/* Example prompts - Figma-style */}
-              {!command.trim() && !modifying && (
-                <div className="mt-6">
-                  <div className="text-xs font-medium text-neutral-700 mb-3">Try these examples:</div>
-                  <div className="space-y-2">
-                    {[
-                      "Change the button color to green",
-                      "Add a loading spinner when clicked",
-                      "Add an input field above the button"
-                    ].map((example, index) => (
-                      <button
-                        key={index}
-                        type="button"
-                        onClick={() => setCommand(example)}
-                        className="block w-full text-left p-3 text-xs text-neutral-600 hover:text-blue-600 hover:bg-blue-50 rounded-2xl transition-all duration-200 border border-neutral-200 hover:border-blue-200"
+              <div className="flex-shrink-0">
+                <div className="p-6">
+                  {/* Input Card */}
+                  <div className="bg-neutral-50 rounded-2xl p-4 border border-neutral-200">
+                    <form onSubmit={handleModify} className="flex flex-col space-y-4">
+                      <div className="relative">
+                        <textarea
+                          ref={textareaRef}
+                          value={command}
+                          onChange={(e) => {
+                            setCommand(e.target.value);
+                            // Auto-resize textarea
+                            if (textareaRef.current) {
+                              textareaRef.current.style.height = 'auto';
+                              textareaRef.current.style.height = Math.min(textareaRef.current.scrollHeight, 120) + 'px';
+                            }
+                          }}
+                          placeholder="Describe your changes..."
+                          className="w-full min-h-[60px] max-h-[120px] p-4 text-sm border-0 bg-white rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none leading-relaxed transition-all duration-200 shadow-sm"
+                          disabled={modifying}
+                          rows={2}
+                        />
+                      </div>
+                      
+                      <Button
+                        type="submit"
+                        disabled={modifying || !command.trim()}
+                        className="w-full flex items-center justify-center space-x-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 h-12 rounded-2xl transition-all duration-200 hover:shadow-md"
                       >
-                        {example}
-                      </button>
-                    ))}
+                        {modifying ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Send className="h-4 w-4" />
+                        )}
+                        <span>{modifying ? 'Modifying...' : 'Run Command'}</span>
+                      </Button>
+                    </form>
                   </div>
+
+                  {/* Example prompts - Figma-style */}
+                  {!command.trim() && !modifying && (
+                    <div className="mt-6">
+                      <div className="text-xs font-medium text-neutral-700 mb-3">Try these examples:</div>
+                      <div className="space-y-2">
+                        {[
+                          "Change the button color to green",
+                          "Add a loading spinner when clicked",
+                          "Add an input field above the button"
+                        ].map((example, index) => (
+                          <button
+                            key={index}
+                            type="button"
+                            onClick={() => setCommand(example)}
+                            className="block w-full text-left p-3 text-xs text-neutral-600 hover:text-blue-600 hover:bg-blue-50 rounded-2xl transition-all duration-200 border border-neutral-200 hover:border-blue-200"
+                          >
+                            {example}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
+              </div>
             )}
           </div>
         </div>

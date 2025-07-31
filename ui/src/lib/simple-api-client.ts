@@ -116,14 +116,19 @@ export class SimpleApiClient {
                 } else if (parsed.type === 'failed') {
                   onUpdate({ type: 'failed', error: parsed.error || 'Unknown error' });
                 } else if (parsed.type === 'error') {
-                  onUpdate({ type: 'error', message: parsed.message || data });
+                  onUpdate({ type: 'error', message: parsed.message || parsed.error || 'Unknown error' });
+                } else if (parsed.type === 'output') {
+                  // Only handle explicitly typed output messages
+                  onUpdate({ type: 'output', message: parsed.message || data });
                 } else {
-                  // Handle raw output or other message types
+                  // For unknown JSON types, treat as output but don't duplicate
                   onUpdate({ type: 'output', message: data });
                 }
               } catch (e) {
-                // Handle non-JSON data as raw output
-                onUpdate({ type: 'output', message: data });
+                // Handle non-JSON data as raw output only if it's not empty
+                if (data.trim() !== '' && data.trim() !== '[DONE]') {
+                  onUpdate({ type: 'output', message: data });
+                }
               }
             }
           }
