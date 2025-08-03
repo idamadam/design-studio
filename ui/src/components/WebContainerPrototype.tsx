@@ -1078,11 +1078,25 @@ async function mountPrototypeFiles(
 ) {
   const workingDir = `/projects/${prototypeId}`;
   
+  // Get main component code using new API
+  const mainComponent = apiClient.getMainComponent(prototype);
+  if (!mainComponent) {
+    throw new Error('No main component found in prototype files');
+  }
+  
   // Check if this prototype's files are already mounted
   try {
     await container.fs.readdir(workingDir);
-    // Just update the App.tsx with the latest code
-    await container.fs.writeFile(`${workingDir}/src/App.tsx`, prototype.component_code);
+    // Update the App.tsx with the latest code
+    await container.fs.writeFile(`${workingDir}/src/App.tsx`, mainComponent);
+    
+    // Update any additional files from the new files structure
+    const allFiles = apiClient.getFiles(prototype);
+    for (const [fileName, content] of Object.entries(allFiles)) {
+      if (fileName !== 'App.tsx' && content) {
+        await container.fs.writeFile(`${workingDir}/src/${fileName}`, content);
+      }
+    }
     return;
   } catch {
     // Directory doesn't exist, proceed with mounting
@@ -1101,6 +1115,12 @@ async function mountPrototypeFiles(
 }
 
 async function createProjectStructure(prototype: PrototypeData, prototypeId: string) {
+  // Get main component code and validate
+  const mainComponent = apiClient.getMainComponent(prototype);
+  if (!mainComponent) {
+    throw new Error('No main component found in prototype. Cannot create project structure.');
+  }
+  
   // Default project template with correct WebContainer format in isolated directory
   const files = {
     'projects': {
@@ -1224,7 +1244,7 @@ export default {
       directory: {
         'App.tsx': {
           file: {
-            contents: transformPrototypeCode(prototype.component_code)
+            contents: transformPrototypeCode(apiClient.getMainComponent(prototype))
           }
         },
         'main.tsx': {
@@ -1331,20 +1351,32 @@ export function cn(...inputs: ClassValue[]) {
     }
   };
 
-  // Add multi-file support if available
-  if (prototype.files_json) {
-    try {
-      const additionalFiles = JSON.parse(prototype.files_json);
-      mergeFiles(files.projects.directory[prototypeId].directory, additionalFiles);
-    } catch (error) {
-      console.error('Failed to parse files_json:', error);
-    }
+  // Add multi-file support using new API
+  const allFiles = apiClient.getFiles(prototype);
+  if (Object.keys(allFiles).length > 1 || !allFiles['App.tsx']) {
+    // Merge additional files if there are more than just App.tsx or if App.tsx is not the main file
+    mergeFiles(files.projects.directory[prototypeId].directory, allFiles);
   }
 
   return files;
 }
 
 function transformPrototypeCode(code: string): string {
+  // Handle empty or undefined code
+  if (!code || code.trim() === '') {
+    console.warn('transformPrototypeCode received empty code, using fallback');
+    return `import React from 'react';
+
+export default function App() {
+  return (
+    <div className="p-8">
+      <h1 className="text-2xl font-bold">Prototype Loading...</h1>
+      <p className="text-gray-600 mt-2">No component code found.</p>
+    </div>
+  );
+}`;
+  }
+  
   // Minimal transformation - mostly just import path fixes
   return code
     .replace(/"use client";\s*\n/g, '')

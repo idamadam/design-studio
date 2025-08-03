@@ -185,7 +185,7 @@ function AuthenticatedPrototypePage() {
                   }
                   
                   console.log('Updating WebContainer with new code...');
-                  await writeFile('App.tsx', updatedPrototype.component_code);
+                  await writeFile('App.tsx', apiClient.getMainComponent(updatedPrototype));
                   return;
                 } catch (error) {
                   console.warn(`WebContainer update attempt ${attempt} failed:`, error);
