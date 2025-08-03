@@ -78,6 +78,12 @@ function AuthenticatedPrototypePage() {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [writeFile, setWriteFile] = useState<((filePath: string, content: string) => Promise<void>) | null>(null);
+
+  // Stable callback to prevent WebContainer re-initialization
+  const handleWebContainerReady = useCallback((writeFileFunc: (filePath: string, content: string) => Promise<void>) => {
+    console.log('WebContainer ready, writeFile function received:', typeof writeFileFunc);
+    setWriteFile(() => writeFileFunc);
+  }, []);
   const creationStartedRef = useRef(false);
 
   const loadPrototype = useCallback(async () => {
@@ -365,10 +371,7 @@ function AuthenticatedPrototypePage() {
               <WebContainerWrapper 
                 prototypeId={prototypeId as string}
                 viewport={viewport}
-                onWebContainerReady={(writeFileFunc) => {
-                  console.log('WebContainer ready, writeFile function received:', typeof writeFileFunc);
-                  setWriteFile(() => writeFileFunc);
-                }}
+                onWebContainerReady={handleWebContainerReady}
               />
             )}
           </div>

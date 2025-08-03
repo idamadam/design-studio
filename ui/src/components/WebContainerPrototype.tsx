@@ -155,6 +155,7 @@ export default function WebContainerPrototype({
   const [url, setUrl] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const writeFileExposedRef = useRef(false);
   const [compatibilityCheck, setCompatibilityCheck] = useState<{compatible: boolean, issues: string[]} | null>(null);
   const [loadingSteps, setLoadingSteps] = useState<{
     step: string;
@@ -268,7 +269,8 @@ export default function WebContainerPrototype({
   // Expose file writing capability when WebContainer is ready
   useEffect(() => {
     // Only expose writeFile when WebContainer is fully loaded and not in loading state
-    if (webcontainer && onWebContainerReady && !loading) {
+    // and we haven't already exposed it
+    if (webcontainer && onWebContainerReady && !loading && !writeFileExposedRef.current) {
       const writeFile = async (filePath: string | null | undefined, content: string | null | undefined) => {
         // Handle null/undefined filePath safely
         const safePath = filePath || 'App.tsx';
@@ -302,6 +304,9 @@ export default function WebContainerPrototype({
         }
       };
       
+      // Mark that we're about to expose the writeFile function
+      writeFileExposedRef.current = true;
+      
       // Add a small delay to ensure WebContainer is fully settled
       const timer = setTimeout(() => {
         console.log(`[WebContainer] Exposing writeFile function for prototype: ${prototypeId}`);
@@ -311,6 +316,11 @@ export default function WebContainerPrototype({
       return () => clearTimeout(timer);
     }
   }, [webcontainer, onWebContainerReady, prototypeId, loading]);
+
+  // Reset writeFile exposure flag when prototypeId changes
+  useEffect(() => {
+    writeFileExposedRef.current = false;
+  }, [prototypeId]);
 
 
   // Show loading during SSR or client mounting
