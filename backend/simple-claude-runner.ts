@@ -187,7 +187,7 @@ Create the component that demonstrates the core functionality of "${idea}" with 
     throw new Error('Unexpected end of runCreate method');
   }
 
-  async runModify(prototypeId: string, command: string, res: Response): Promise<void> {
+  async runModify(prototypeId: string, prompt: string, res: Response): Promise<void> {
     // Setup SSE
     res.writeHead(200, {
       'Content-Type': 'text/event-stream',
@@ -228,7 +228,7 @@ Create the component that demonstrates the core functionality of "${idea}" with 
 
       console.log('🔄 Starting Claude SDK for modify:', {
         prototypeId,
-        command,
+        prompt,
         tempDir
       });
 
@@ -246,7 +246,7 @@ Create the component that demonstrates the core functionality of "${idea}" with 
         // Use Claude Code SDK
         const query = await this.getClaudeQuery();
         for await (const message of query({
-          prompt: `MODIFICATION REQUEST: ${command}
+          prompt: `MODIFICATION REQUEST: ${prompt}
 
 CONTEXT: You are modifying a React prototype that runs in a WebContainer with live browser preview. Any changes you make will be instantly visible to the user.
 
@@ -259,7 +259,7 @@ CURRENT ENVIRONMENT:
 - Pre-installed packages: framer-motion, react-hook-form, zod, date-fns, recharts, etc.
 
 YOUR TASK:
-${command}
+${prompt}
 
 GUIDELINES:
 - Modify the existing code to fulfill the request
@@ -307,7 +307,7 @@ The main component file is current.tsx - modify it to implement the requested ch
             }
             
             // Save history entry and update prototype with all files
-            await this.savePrototypeHistory(prototypeId, command, mainCode);
+            await this.savePrototypeHistory(prototypeId, prompt, mainCode);
             await this.updatePrototype(prototypeId, mainCode, allFiles);
             
             res.write(`data: ${JSON.stringify({ type: 'complete', id: prototypeId })}\n\n`);
@@ -351,11 +351,11 @@ The main component file is current.tsx - modify it to implement the requested ch
     return await db.getPrototype(id);
   }
 
-  private async savePrototypeHistory(prototypeId: string, command: string, code: string): Promise<void> {
+  private async savePrototypeHistory(prototypeId: string, prompt: string, code: string): Promise<void> {
     // This will be implemented when we create the SimpleDatabase class
     const { SimpleDatabase } = await import('./simple-database');
     const db = new SimpleDatabase();
-    await db.savePrototypeHistory(prototypeId, command, code);
+    await db.savePrototypeHistory(prototypeId, prompt, code);
   }
 
   private async updatePrototype(id: string, code: string, files?: Record<string, string>): Promise<void> {
