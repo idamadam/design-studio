@@ -185,15 +185,12 @@ Create a comprehensive, feature-rich prototype that demonstrates the full potent
             // Collect all generated files
             const allFiles = await this.collectAllFiles(tempDir);
             
-            // Get main component code (prioritize App.tsx)
+            // Get main component code (App.tsx is required)
             let mainCode = '';
             if (allFiles['App.tsx']) {
               mainCode = allFiles['App.tsx'];
-            } else if (allFiles['current.tsx']) {
-              // Fallback to current.tsx for existing prototypes
-              mainCode = allFiles['current.tsx'];
             } else {
-              // If no main component found, use first .tsx file
+              // If no App.tsx found, use first .tsx file
               const tsxFile = Object.keys(allFiles).find(f => f.endsWith('.tsx'));
               mainCode = tsxFile ? allFiles[tsxFile] : '';
             }

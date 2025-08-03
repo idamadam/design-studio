@@ -297,7 +297,6 @@ export class SimpleApiClient {
     if (prototype.files) {
       return prototype.files['App.tsx'] || 
              prototype.files['src/App.tsx'] || 
-             prototype.files['current.tsx'] || 
              '';
     }
     
@@ -306,7 +305,6 @@ export class SimpleApiClient {
         const files = JSON.parse(prototype.files_json);
         return files['App.tsx'] || 
                files['src/App.tsx'] || 
-               files['current.tsx'] || 
                '';
       } catch {
         return '';
