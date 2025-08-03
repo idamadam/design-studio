@@ -95,6 +95,9 @@ function AuthenticatedPrototypePage() {
   // Live region for screen reader announcements
   const [liveMessage, setLiveMessage] = useState('');
   
+  // Runtime error handling
+  const [runtimeError, setRuntimeError] = useState<{ message: string; suggestedFix?: string } | null>(null);
+  
   // Debouncing for version switching
   const lastSwitchTime = useRef(0);
 
@@ -300,7 +303,7 @@ function AuthenticatedPrototypePage() {
         if (!files || typeof files !== 'object') {
           throw new Error('Invalid file data format');
         }
-      } catch (parseError) {
+      } catch {
         throw new Error('Version data is corrupted');
       }
 
@@ -361,6 +364,12 @@ function AuthenticatedPrototypePage() {
     } finally {
       setVersionSwitching(false);
     }
+  };
+
+  const handleRuntimeError = (message: string, suggestedFix?: string) => {
+    setRuntimeError({ message, suggestedFix });
+    // Auto-clear after 10 seconds if user doesn't interact
+    setTimeout(() => setRuntimeError(null), 10000);
   };
 
   const returnToCurrent = async () => {
@@ -592,6 +601,7 @@ function AuthenticatedPrototypePage() {
                 prototypeId={prototypeId as string}
                 viewport={viewport}
                 onWebContainerReady={handleWebContainerReady}
+                onRuntimeError={handleRuntimeError}
               />
             )}
           </div>
@@ -612,6 +622,49 @@ function AuthenticatedPrototypePage() {
         ) : (
           /* Command Panel - Figma-style sidebar */
           <div className="w-96 bg-white border-l border-neutral-200 flex flex-col shadow-sm min-h-0">
+          
+          {/* Runtime Error Banner */}
+          {runtimeError && (
+            <div className="bg-orange-50 border-b border-orange-200 p-4 animate-in slide-in-from-top-2 duration-300">
+              <div className="flex items-start space-x-3">
+                <div className="flex-shrink-0">
+                  <div className="w-5 h-5 bg-orange-100 rounded-full flex items-center justify-center">
+                    <svg className="w-3 h-3 text-orange-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.732-.833-2.464 0L4.35 16.5c-.77.833.192 2.5 1.732 2.5z" />
+                    </svg>
+                  </div>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-orange-900">Runtime Error Detected</p>
+                  <p className="text-xs text-orange-700 mt-1">{runtimeError.message}</p>
+                  {runtimeError.suggestedFix && (
+                    <div className="mt-2">
+                      <p className="text-xs font-medium text-orange-800">Suggested Fix:</p>
+                      <p className="text-xs text-orange-700">{runtimeError.suggestedFix}</p>
+                      <button
+                        onClick={() => {
+                          setCommand(runtimeError.suggestedFix!);
+                          setRuntimeError(null);
+                        }}
+                        className="mt-2 text-xs bg-orange-600 text-white px-2 py-1 rounded hover:bg-orange-700 transition-colors"
+                      >
+                        Use This Fix
+                      </button>
+                    </div>
+                  )}
+                </div>
+                <button
+                  onClick={() => setRuntimeError(null)}
+                  className="flex-shrink-0 text-orange-500 hover:text-orange-700"
+                >
+                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          )}
+          
           {/* Header */}
           <div className="p-6 border-b border-neutral-200">
             <h2 className="text-lg font-semibold text-neutral-900">

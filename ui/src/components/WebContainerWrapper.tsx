@@ -33,6 +33,7 @@ interface WebContainerWrapperProps {
   prototypeId: string;
   viewport?: ViewportSize;
   onWebContainerReady?: (writeFile: (filePath: string, content: string) => Promise<void>) => void;
+  onRuntimeError?: (errorMessage: string, suggestedFix?: string) => void;
 }
 
 export default function WebContainerWrapper(props: WebContainerWrapperProps) {

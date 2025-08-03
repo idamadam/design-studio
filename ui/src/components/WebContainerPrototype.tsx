@@ -10,6 +10,7 @@ interface WebContainerPrototypeProps {
   prototypeId: string;
   viewport?: ViewportSize;
   onWebContainerReady?: (writeFile: (filePath: string, content: string) => Promise<void>) => void;
+  onRuntimeError?: (errorMessage: string, suggestedFix?: string) => void;
 }
 
 // Global WebContainer instance with per-prototype workspaces
@@ -147,7 +148,8 @@ function checkWebContainerCompatibility() {
 export default function WebContainerPrototype({ 
   prototypeId, 
   viewport,
-  onWebContainerReady
+  onWebContainerReady,
+  onRuntimeError
 }: WebContainerPrototypeProps) {
   // Only render on client side to avoid SSR issues
   const [mounted, setMounted] = useState(false);
@@ -265,6 +267,76 @@ export default function WebContainerPrototype({
     };
   }, [prototypeId, mounted, compatibilityCheck]);
 
+
+  // Setup cross-origin error capture via postMessage
+  useEffect(() => {
+    const handleMessage = (event: MessageEvent) => {
+      // Verify the message is from our WebContainer
+      if (event.data?.source !== 'design-studio-webcontainer') {
+        return;
+      }
+
+      const errorInfo = event.data.errorInfo;
+      if (!errorInfo) return;
+
+      console.error('[WebContainer Runtime Error]', errorInfo);
+
+      // Create user-friendly error message and suggested fix
+      let friendlyMessage = '';
+      let suggestedFix = '';
+
+      if (errorInfo.type === 'javascript-error') {
+        const errorMsg = errorInfo.message;
+        const filename = errorInfo.filename;
+        const line = errorInfo.line;
+
+        // Handle specific error types
+        if (errorMsg.includes("doesn't provide an export named")) {
+          const match = errorMsg.match(/doesn't provide an export named[:\s]*['"]*([^'"]*)['"]*?/i);
+          const exportName = match?.[1] || 'unknown';
+          friendlyMessage = `Import Error: '${exportName}' is not a valid export. Check your import statement in ${filename}:${line}`;
+          
+          // Generate specific suggestions for common icon imports
+          if (exportName === 'Help') {
+            suggestedFix = `Replace the import "{ Help }" with "{ HelpCircle }" or "{ Info }" from 'lucide-react'`;
+          } else if (exportName.includes('Icon') || exportName.charAt(0) === exportName.charAt(0).toUpperCase()) {
+            suggestedFix = `Check the correct name for the '${exportName}' icon in the lucide-react documentation`;
+          } else {
+            suggestedFix = `Verify that '${exportName}' is exported from the module you're importing from`;
+          }
+        } else if (errorMsg.includes('Cannot resolve module')) {
+          friendlyMessage = `Module Error: Unable to find the imported module. ${errorMsg}`;
+          suggestedFix = 'Check that the module name is spelled correctly and the package is installed';
+        } else if (errorMsg.includes('Uncaught')) {
+          friendlyMessage = `Runtime Error: ${errorMsg.replace('Uncaught ', '')}`;
+          suggestedFix = 'Check the browser console for more details about this error';
+        } else {
+          friendlyMessage = `JavaScript Error: ${errorMsg}`;
+          suggestedFix = 'Review the code and check for syntax errors or missing dependencies';
+        }
+      } else if (errorInfo.type === 'promise-rejection') {
+        friendlyMessage = `Promise Error: ${errorInfo.message}`;
+        suggestedFix = 'Check for missing await keywords or add proper error handling to promises';
+      }
+
+      // Call the parent callback if provided
+      if (onRuntimeError && friendlyMessage) {
+        onRuntimeError(friendlyMessage, suggestedFix);
+      }
+
+      // Update the existing error state to show in UI
+      if (friendlyMessage) {
+        setError(friendlyMessage);
+      }
+    };
+
+    // Add message listener to window
+    window.addEventListener('message', handleMessage);
+
+    return () => {
+      window.removeEventListener('message', handleMessage);
+    };
+  }, [onRuntimeError]);
 
   // Expose file writing capability when WebContainer is ready
   useEffect(() => {
@@ -416,14 +488,17 @@ export default function WebContainerPrototype({
 
   if (error) {
     const isCompatibilityError = compatibilityCheck && !compatibilityCheck.compatible;
+    const isRuntimeError = error.includes('Import Error:') || error.includes('Runtime Error:') || error.includes('Promise Error:');
     
     return (
       <div className="flex flex-col items-center justify-center min-h-[600px] px-8">
         <div className="w-full max-w-2xl space-y-6">
           {/* Error icon */}
           <div className="flex justify-center">
-            <div className="h-16 w-16 rounded-full bg-red-100 flex items-center justify-center">
-              <svg className="h-8 w-8 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <div className={`h-16 w-16 rounded-full flex items-center justify-center ${
+              isRuntimeError ? 'bg-orange-100' : 'bg-red-100'
+            }`}>
+              <svg className={`h-8 w-8 ${isRuntimeError ? 'text-orange-600' : 'text-red-600'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.732-.833-2.464 0L4.35 16.5c-.77.833.192 2.5 1.732 2.5z" />
               </svg>
             </div>
@@ -432,11 +507,27 @@ export default function WebContainerPrototype({
           {/* Error title and message */}
           <div className="text-center space-y-4">
             <h2 className="text-xl font-semibold text-neutral-900">
-              {isCompatibilityError ? 'WebContainer Not Supported' : 'WebContainer Error'}
+              {isCompatibilityError ? 'WebContainer Not Supported' : isRuntimeError ? 'Prototype Runtime Error' : 'WebContainer Error'}
             </h2>
             
             <div className="text-sm text-neutral-600 space-y-2">
               <p className="font-medium">{error}</p>
+              
+              {isRuntimeError && (
+                <div className="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg text-left">
+                  <h3 className="font-semibold text-blue-800 mb-2">Quick Fix Suggestions:</h3>
+                  <ul className="space-y-1 text-blue-700 text-xs">
+                    {error.includes("'Help' is not a valid export") && (
+                      <li>• Try using &apos;HelpCircle&apos;, &apos;Info&apos;, or &apos;QuestionMark&apos; instead of &apos;Help&apos;</li>
+                    )}
+                    {error.includes('Import Error:') && (
+                      <li>• Check the import statement and verify the export name exists</li>
+                    )}
+                    <li>• Use the modify prototype feature to fix the error</li>
+                    <li>• Check the browser console for more detailed error information</li>
+                  </ul>
+                </div>
+              )}
               
               {isCompatibilityError && (
                 <div className="mt-4 p-4 bg-yellow-50 border border-yellow-200 rounded-lg text-left">
@@ -450,7 +541,7 @@ export default function WebContainerPrototype({
                     <li>• Contact your IT admin if on a corporate network</li>
                   </ul>
                   
-                  {compatibilityCheck.issues.length > 0 && (
+                  {compatibilityCheck && compatibilityCheck.issues.length > 0 && (
                     <div className="mt-3">
                       <h4 className="font-semibold text-yellow-800 mb-1">Detected Issues:</h4>
                       <ul className="space-y-1 text-yellow-700 text-xs">
@@ -465,8 +556,16 @@ export default function WebContainerPrototype({
             </div>
           </div>
 
-          {/* Refresh button */}
-          <div className="flex justify-center">
+          {/* Action buttons */}
+          <div className="flex justify-center space-x-3">
+            {isRuntimeError && (
+              <button
+                onClick={() => setError(null)}
+                className="px-4 py-2 bg-blue-600 text-white text-sm rounded-md hover:bg-blue-700 transition-colors"
+              >
+                Continue Anyway
+              </button>
+            )}
             <button
               onClick={() => window.location.reload()}
               className="px-4 py-2 bg-neutral-900 text-white text-sm rounded-md hover:bg-neutral-800 transition-colors"
@@ -848,6 +947,59 @@ export function cn(...inputs: ClassValue[]) {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Design Studio Prototype</title>
+  <script>
+    // Error handling script to communicate with parent window
+    window.addEventListener('error', function(event) {
+      console.log('[Design Studio] JavaScript Error:', event.error);
+      
+      // Extract error information
+      const errorInfo = {
+        type: 'javascript-error',
+        message: event.error?.message || event.message || 'Unknown error',
+        filename: event.filename || 'unknown',
+        line: event.lineno || 0,
+        column: event.colno || 0,
+        stack: event.error?.stack || '',
+        timestamp: Date.now()
+      };
+      
+      // Send to parent window (works cross-origin)
+      try {
+        window.parent.postMessage({
+          source: 'design-studio-webcontainer',
+          errorInfo: errorInfo
+        }, '*');
+      } catch (e) {
+        console.warn('[Design Studio] Could not send error to parent:', e);
+      }
+    });
+    
+    // Handle unhandled promise rejections
+    window.addEventListener('unhandledrejection', function(event) {
+      console.log('[Design Studio] Unhandled Promise Rejection:', event.reason);
+      
+      const errorInfo = {
+        type: 'promise-rejection',
+        message: event.reason?.message || event.reason || 'Promise rejection',
+        filename: 'unknown',
+        line: 0,
+        column: 0,
+        stack: event.reason?.stack || '',
+        timestamp: Date.now()
+      };
+      
+      try {
+        window.parent.postMessage({
+          source: 'design-studio-webcontainer',
+          errorInfo: errorInfo
+        }, '*');
+      } catch (e) {
+        console.warn('[Design Studio] Could not send promise rejection to parent:', e);
+      }
+    });
+    
+    console.log('[Design Studio] Error reporting initialized');
+  </script>
 </head>
 <body>
   <div id="root"></div>
