@@ -87,19 +87,18 @@ export class SimpleClaudeRunner {
         for await (const message of query({
           prompt: `Create a React prototype for: "${idea}"
 
-CONTEXT: You are working in a full development environment that will be mounted in a WebContainer with Vite dev server. The component you create will be automatically displayed in a browser with live reload.
+CONTEXT: You are creating a React component that will be displayed in a WebContainer. Focus solely on writing component code.
 
-ENVIRONMENT SETUP:
-- Full Node.js environment with npm/Vite
-- All shadcn/ui components pre-installed
-- Tailwind CSS configured
+AVAILABLE RESOURCES:
+- shadcn/ui components are available (Button, Card, Input, Select, Badge, Textarea, etc.)
+- Tailwind CSS for styling
 - TypeScript support
-- Common packages available: framer-motion, react-hook-form, zod, date-fns, etc.
+- Common packages: framer-motion, react-hook-form, zod, date-fns, etc.
 
 REQUIREMENTS:
 - Create the main component in App.tsx
 - Use TypeScript with proper typing
-- Use shadcn/ui components (Button, Card, Input, Select, Badge, Textarea, etc.)
+- Use existing shadcn/ui components only
 - Use Tailwind CSS for styling
 - Export as default function component
 - Make it interactive and functional
@@ -108,10 +107,10 @@ REQUIREMENTS:
 - Clean typography and smooth transitions
 - Professional, modern SaaS feel
 
-IMPORTANT: 
-- The component will run in a live browser environment
-- You can use any pre-installed packages
-- Focus on creating a polished, interactive experience
+IMPORTANT CONSTRAINTS:
+- Only edit/create files - do not run servers or bash commands
+- Use only available components, do not install packages
+- Focus on component code only, not development infrastructure
 - Include realistic mock data and working interactions
 - Consider responsive design
 
@@ -120,7 +119,7 @@ Create the component that demonstrates the core functionality of "${idea}" with 
           options: {
             cwd: tempDir,
             permissionMode: 'acceptEdits',
-            allowedTools: ['Edit', 'Write', 'Read', 'Bash'],
+            allowedTools: ['Edit', 'Write', 'Read'],
             model: "sonnet"
           }
         })) {
@@ -223,9 +222,13 @@ Create the component that demonstrates the core functionality of "${idea}" with 
           await fs.writeFile(fullPath, content as string);
         }
       } else {
-        // Fallback: write main component as App.tsx
+        // Fallback: write main component as App.tsx using new API
+        const { SimpleDatabase } = await import('./simple-database');
+        const db = new SimpleDatabase();
+        const mainComponent = db.getMainComponent(prototype.files || {});
+        
         const currentPath = path.join(tempDir, 'App.tsx');
-        await fs.writeFile(currentPath, prototype.component_code);
+        await fs.writeFile(currentPath, mainComponent || '// No component code found');
       }
 
       console.log('🔄 Starting Claude SDK for modify:', {
@@ -250,15 +253,13 @@ Create the component that demonstrates the core functionality of "${idea}" with 
         for await (const message of query({
           prompt: `MODIFICATION REQUEST: ${prompt}
 
-CONTEXT: You are modifying a React prototype that runs in a WebContainer with live browser preview. Any changes you make will be instantly visible to the user.
+CONTEXT: You are modifying a React prototype component. Focus on updating the component code to fulfill the request.
 
-CURRENT ENVIRONMENT:
-- Full Node.js development environment
-- Vite dev server with hot reload
-- All shadcn/ui components available
+AVAILABLE RESOURCES:
+- shadcn/ui components available (Button, Card, Input, Select, Badge, Textarea, etc.)
 - Tailwind CSS configured
 - TypeScript support
-- Pre-installed packages: framer-motion, react-hook-form, zod, date-fns, recharts, etc.
+- Existing packages: framer-motion, react-hook-form, zod, date-fns, recharts, etc.
 
 YOUR TASK:
 ${prompt}
@@ -268,16 +269,17 @@ GUIDELINES:
 - Maintain the current design aesthetic
 - Ensure changes work with the existing component structure
 - Use TypeScript properly
-- Test that your changes make sense in the live environment
 - Focus on the specific modification requested
 - Keep the component professional and polished
+- Only edit files - do not run commands or start servers
+- Use existing components and packages only
 
 The main component file is App.tsx - modify it to implement the requested changes.`,
           abortController,
           options: {
             cwd: tempDir,
             permissionMode: 'acceptEdits',
-            allowedTools: ['Edit', 'Write', 'Read', 'Bash'],
+            allowedTools: ['Edit', 'Write', 'Read'],
             model: "sonnet"
           }
         })) {
