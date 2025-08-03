@@ -47,12 +47,12 @@ export default function MessageRenderer({ rawMessage }: MessageRendererProps) {
   } catch {
     // Not JSON, render as plain text message
     return (
-      <div className="flex items-start gap-3">
-        <div className="w-8 h-8 bg-neutral-200 rounded-full flex items-center justify-center flex-shrink-0">
-          <Bot className="h-4 w-4 text-neutral-600" />
+      <div className="flex items-start gap-4">
+        <div className="w-10 h-10 bg-gradient-to-br from-neutral-500 to-neutral-600 rounded-2xl flex items-center justify-center flex-shrink-0 shadow-sm">
+          <Bot className="h-5 w-5 text-white" />
         </div>
-        <div className="flex-1 bg-white rounded-lg p-3 shadow-sm border border-neutral-200">
-          <div className="text-sm text-neutral-900 whitespace-pre-wrap">
+        <div className="flex-1 bg-white rounded-2xl p-6 shadow-sm border border-neutral-200/50 hover:shadow-md transition-all duration-200">
+          <div className="text-base text-neutral-900 whitespace-pre-wrap leading-relaxed">
             {rawMessage}
           </div>
         </div>
@@ -68,8 +68,8 @@ export default function MessageRenderer({ rawMessage }: MessageRendererProps) {
   // System initialization message
   if (parsedMessage.type === 'system' && parsedMessage.subtype === 'init') {
     return (
-      <div className="flex items-center justify-center py-2">
-        <div className="text-xs text-neutral-500 bg-neutral-100 px-3 py-1 rounded-full">
+      <div className="flex items-center justify-center py-4">
+        <div className="text-sm text-neutral-600 bg-blue-50 px-6 py-3 rounded-full border border-blue-200/50 shadow-sm">
           Claude is ready to help
         </div>
       </div>
@@ -87,14 +87,14 @@ export default function MessageRenderer({ rawMessage }: MessageRendererProps) {
     const otherTools = toolUses.filter(tool => tool.name !== 'TodoWrite');
     
     return (
-      <div className="flex items-start gap-3">
-        <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center flex-shrink-0">
-          <Bot className="h-4 w-4 text-blue-600" />
+      <div className="flex items-start gap-4">
+        <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-blue-600 rounded-2xl flex items-center justify-center flex-shrink-0 shadow-sm">
+          <Bot className="h-5 w-5 text-white" />
         </div>
         <div className="flex-1">
           {textContent && (
-            <div className="bg-white rounded-lg p-3 shadow-sm border border-neutral-200 mb-2">
-              <div className="text-sm text-neutral-900 leading-relaxed whitespace-pre-wrap">
+            <div className="bg-white rounded-2xl p-6 shadow-sm border border-neutral-200/50 mb-3 hover:shadow-md transition-all duration-200">
+              <div className="text-base text-neutral-900 leading-relaxed whitespace-pre-wrap">
                 {textContent}
               </div>
             </div>
@@ -122,12 +122,12 @@ export default function MessageRenderer({ rawMessage }: MessageRendererProps) {
           
           {/* Render other tools as before */}
           {otherTools.length > 0 && (
-            <div className="text-xs text-neutral-500 mb-2">
+            <div className="text-sm text-neutral-600 mb-3">
               <button 
                 onClick={() => setShowTechnicalDetails(!showTechnicalDetails)}
-                className="flex items-center gap-1 hover:text-neutral-700 transition-colors"
+                className="flex items-center gap-2 hover:text-neutral-800 transition-all duration-200 px-4 py-2 rounded-full hover:bg-neutral-100"
               >
-                {showTechnicalDetails ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+                {showTechnicalDetails ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
                 {otherTools.length === 1 
                   ? `Claude used ${otherTools[0].name}`
                   : `Claude used ${otherTools.length} tools`
@@ -135,12 +135,12 @@ export default function MessageRenderer({ rawMessage }: MessageRendererProps) {
               </button>
               
               {showTechnicalDetails && (
-                <div className="mt-2 space-y-2">
+                <div className="mt-4 space-y-3">
                   {otherTools.map((tool, index) => (
-                    <div key={index} className="bg-neutral-50 rounded p-2 border border-neutral-200">
-                      <div className="font-medium text-neutral-700 mb-1">{tool.name}</div>
+                    <div key={index} className="bg-neutral-50 rounded-2xl p-4 border border-neutral-200/50">
+                      <div className="font-semibold text-neutral-800 mb-2 text-sm">{tool.name}</div>
                       {tool.input && (
-                        <pre className="text-xs text-neutral-600 overflow-auto">
+                        <pre className="text-xs text-neutral-700 overflow-x-hidden font-mono bg-white p-3 rounded-xl border border-neutral-200 whitespace-pre-wrap break-words max-w-full">
                           {JSON.stringify(tool.input, null, 2)}
                         </pre>
                       )}
@@ -161,16 +161,16 @@ export default function MessageRenderer({ rawMessage }: MessageRendererProps) {
     if (!showTechnicalDetails) return null;
     
     return (
-      <div className="flex items-start gap-3">
-        <div className="w-8 h-8 bg-neutral-100 rounded-full flex items-center justify-center flex-shrink-0">
-          <Terminal className="h-4 w-4 text-neutral-500" />
+      <div className="flex items-start gap-4">
+        <div className="w-10 h-10 bg-gradient-to-br from-neutral-400 to-neutral-500 rounded-2xl flex items-center justify-center flex-shrink-0 shadow-sm">
+          <Terminal className="h-5 w-5 text-white" />
         </div>
-        <div className="flex-1 bg-neutral-50 rounded-lg p-3 border border-neutral-200">
-          <div className="text-xs text-neutral-600 font-medium mb-2">System Response</div>
+        <div className="flex-1 bg-neutral-50 rounded-2xl p-6 border border-neutral-200/50">
+          <div className="text-sm text-neutral-700 font-semibold mb-3">System Response</div>
           {parsedMessage.message.content.map((item, index) => {
             if (item.type === 'tool_result') {
               return (
-                <div key={index} className="text-xs text-neutral-700 font-mono whitespace-pre-wrap">
+                <div key={index} className="text-sm text-neutral-800 font-mono whitespace-pre-wrap break-words max-w-full overflow-x-hidden bg-white p-4 rounded-xl border border-neutral-200">
                   {typeof item.content === 'string' ? item.content : JSON.stringify(item.content, null, 2)}
                 </div>
               );
@@ -187,16 +187,16 @@ export default function MessageRenderer({ rawMessage }: MessageRendererProps) {
     const isSuccess = !parsedMessage.is_error;
     
     return (
-      <div className="flex items-center justify-center py-2">
-        <div className={`text-xs px-3 py-1 rounded-full flex items-center gap-2 ${
+      <div className="flex items-center justify-center py-4">
+        <div className={`text-sm px-6 py-3 rounded-full flex items-center gap-3 shadow-sm border transition-all duration-200 ${
           isSuccess 
-            ? 'text-green-700 bg-green-100' 
-            : 'text-red-700 bg-red-100'
+            ? 'text-green-800 bg-green-50 border-green-200/50' 
+            : 'text-red-800 bg-red-50 border-red-200/50'
         }`}>
           {isSuccess ? (
-            <CheckCircle className="h-3 w-3" />
+            <CheckCircle className="h-4 w-4" />
           ) : (
-            <AlertCircle className="h-3 w-3" />
+            <AlertCircle className="h-4 w-4" />
           )}
           {isSuccess ? '✅ Changes applied successfully!' : '❌ Something went wrong'}
           {parsedMessage.duration_ms && (
@@ -211,23 +211,23 @@ export default function MessageRenderer({ rawMessage }: MessageRendererProps) {
 
   // Fallback for unknown message types
   return (
-    <div className="flex items-start gap-3">
-      <div className="w-8 h-8 bg-yellow-100 rounded-full flex items-center justify-center flex-shrink-0">
-        <AlertCircle className="h-4 w-4 text-yellow-600" />
+    <div className="flex items-start gap-4">
+      <div className="w-10 h-10 bg-gradient-to-br from-yellow-500 to-yellow-600 rounded-2xl flex items-center justify-center flex-shrink-0 shadow-sm">
+        <AlertCircle className="h-5 w-5 text-white" />
       </div>
       <div className="flex-1">
-        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-sm font-medium text-yellow-800">
+        <div className="bg-yellow-50 border border-yellow-200/50 rounded-2xl p-6">
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-base font-semibold text-yellow-900">
               Unknown message type: {parsedMessage.type}
             </span>
             <Button
               variant="ghost"
               size="sm"
               onClick={() => setShowTechnicalDetails(!showTechnicalDetails)}
-              className="h-6 px-2 text-yellow-700 hover:text-yellow-800"
+              className="h-8 px-4 text-yellow-800 hover:text-yellow-900 rounded-full hover:bg-yellow-100 transition-all duration-200"
             >
-              {showTechnicalDetails ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+              {showTechnicalDetails ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
               Details
             </Button>
           </div>
@@ -237,11 +237,11 @@ export default function MessageRenderer({ rawMessage }: MessageRendererProps) {
                 variant="ghost"
                 size="sm" 
                 onClick={() => copyToClipboard(JSON.stringify(parsedMessage, null, 2))}
-                className="absolute top-2 right-2 h-6 px-2 text-yellow-600 hover:text-yellow-700"
+                className="absolute top-3 right-3 h-8 px-3 text-yellow-700 hover:text-yellow-800 rounded-full hover:bg-yellow-200 transition-all duration-200"
               >
-                <Copy className="h-3 w-3" />
+                <Copy className="h-4 w-4" />
               </Button>
-              <pre className="text-xs text-yellow-700 overflow-auto whitespace-pre-wrap bg-yellow-100 p-2 rounded border">
+              <pre className="text-sm text-yellow-800 overflow-x-hidden whitespace-pre-wrap break-words max-w-full bg-yellow-100 p-4 rounded-xl border border-yellow-200">
                 {JSON.stringify(parsedMessage, null, 2)}
               </pre>
             </div>
