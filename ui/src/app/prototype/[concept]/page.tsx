@@ -12,6 +12,7 @@ import MessageRenderer from '@/components/MessageRenderer';
 import ViewportControls, { ViewportSize } from '@/components/ViewportControls';
 import VersionDropdown from '@/components/VersionDropdown';
 import HistoricalContextCard from '@/components/HistoricalContextCard';
+import { toast } from 'sonner';
 
 // Unauthenticated Access Denied Component
 function UnauthenticatedPrototypePage() {
@@ -88,6 +89,14 @@ function AuthenticatedPrototypePage() {
   const [viewingVersionData, setViewingVersionData] = useState<VersionMetadata | null>(null);
   const [versionSwitching, setVersionSwitching] = useState(false);
   const [historyMetadataForCard, setHistoryMetadataForCard] = useState<HistoryMetadata | null>(null);
+  
+  // Toast notifications using Sonner
+  
+  // Live region for screen reader announcements
+  const [liveMessage, setLiveMessage] = useState('');
+  
+  // Debouncing for version switching
+  const lastSwitchTime = useRef(0);
 
   // Stable callback to prevent WebContainer re-initialization
   const handleWebContainerReady = useCallback((writeFileFunc: (filePath: string, content: string) => Promise<void>) => {
@@ -257,9 +266,16 @@ function AuthenticatedPrototypePage() {
 
   const handleVersionSwitch = async (versionId: string, versionMetadata?: VersionMetadata) => {
     if (!writeFile) {
-      console.error('WebContainer writeFile function not available');
+      toast.error('Please wait for the prototype to finish loading.');
       return;
     }
+
+    // Debounce rapid clicking (500ms minimum between switches)
+    const now = Date.now();
+    if (now - lastSwitchTime.current < 500) {
+      return;
+    }
+    lastSwitchTime.current = now;
 
     setVersionSwitching(true);
     
@@ -272,7 +288,21 @@ function AuthenticatedPrototypePage() {
 
       // Load the historical version files
       const versionData = await apiClient.getPrototypeFiles(versionId);
-      const files = JSON.parse(versionData.files_json);
+      
+      // Validate and parse files data
+      if (!versionData.files_json) {
+        throw new Error('Version data is incomplete');
+      }
+      
+      let files: Record<string, string>;
+      try {
+        files = JSON.parse(versionData.files_json);
+        if (!files || typeof files !== 'object') {
+          throw new Error('Invalid file data format');
+        }
+      } catch (parseError) {
+        throw new Error('Version data is corrupted');
+      }
 
       // Update WebContainer with historical files
       for (const [filePath, content] of Object.entries(files)) {
@@ -299,12 +329,35 @@ function AuthenticatedPrototypePage() {
           setHistoryMetadataForCard(metadata);
         } catch (error) {
           console.error('Failed to load history metadata for context card:', error);
+          // Don't show toast for this as it's not critical and happens in background
         }
       }
 
+      // Show success message and announce to screen readers
+      const versionNumber = versionMetadata?.version_number || 'historical';
+      toast.success(`Switched to version ${versionNumber}`);
+      setLiveMessage(`Switched to version ${versionNumber}. Now viewing historical version.`);
+      setTimeout(() => setLiveMessage(''), 3000);
+
     } catch (error) {
       console.error('Failed to switch to version:', error);
-      // TODO: Show error toast
+      
+      // Show user-friendly error message based on error type
+      if (error instanceof Error) {
+        if (error.message.includes('not found')) {
+          toast.error('This version is no longer available.');
+        } else if (error.message.includes('corrupted')) {
+          toast.error('Version data is corrupted. Please try a different version.');
+        } else if (error.message.includes('incomplete')) {
+          toast.error('Version data is incomplete. Please try a different version.');
+        } else if (error.message.includes('Failed to fetch')) {
+          toast.error('Unable to load version. Please check your connection and try again.');
+        } else {
+          toast.error('Failed to load version. Please try again.');
+        }
+      } else {
+        toast.error('An unexpected error occurred. Please try again.');
+      }
     } finally {
       setVersionSwitching(false);
     }
@@ -333,9 +386,14 @@ function AuthenticatedPrototypePage() {
       setViewingVersionId(null);
       setViewingVersionData(null);
 
+      // Show success message and announce to screen readers
+      toast.success('Returned to current version');
+      setLiveMessage('Returned to current version. Now viewing the latest version.');
+      setTimeout(() => setLiveMessage(''), 3000);
+
     } catch (error) {
       console.error('Failed to return to current version:', error);
-      // TODO: Show error toast
+      toast.error('Failed to return to current version. Please refresh the page.');
     } finally {
       setVersionSwitching(false);
     }
@@ -678,6 +736,15 @@ function AuthenticatedPrototypePage() {
           </div>
           </div>
         )}
+      </div>
+      
+      {/* Live region for screen reader announcements */}
+      <div 
+        aria-live="polite" 
+        aria-atomic="true"
+        className="sr-only"
+      >
+        {liveMessage}
       </div>
     </div>
   );

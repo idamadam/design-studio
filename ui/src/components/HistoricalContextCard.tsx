@@ -49,11 +49,15 @@ export default function HistoricalContextCard({
   }
 
   return (
-    <div className="w-96 bg-white border-l border-neutral-200 flex flex-col shadow-sm min-h-0">
+    <aside 
+      className="w-96 bg-white border-l border-neutral-200 flex flex-col shadow-sm min-h-0"
+      role="complementary"
+      aria-label="Historical context and version navigation"
+    >
       {/* Header */}
       <div className="p-6 border-b border-neutral-200">
         <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-          <Calendar className="h-5 w-5 mr-2 text-amber-600" />
+          <Calendar className="h-5 w-5 mr-2 text-amber-600" aria-hidden="true" />
           Historical Context
         </h2>
         <p className="text-sm text-neutral-600 mt-2">
@@ -85,6 +89,7 @@ export default function HistoricalContextCard({
           onClick={onReturnToCurrent}
           disabled={isReturning}
           className="w-full bg-blue-600 hover:bg-blue-700 text-white px-4 py-3 h-auto rounded-2xl font-medium"
+          aria-label="Return to the current version of this prototype"
         >
           {isReturning ? (
             <div className="flex items-center justify-center">
@@ -103,11 +108,15 @@ export default function HistoricalContextCard({
         {historyMetadata && (
           <div className="flex-1 min-h-0">
             <h3 className="text-sm font-medium text-neutral-900 mb-3 flex items-center">
-              <FileText className="h-4 w-4 mr-2" />
+              <FileText className="h-4 w-4 mr-2" aria-hidden="true" />
               📖 Recent Versions
             </h3>
             
-            <div className="space-y-2 max-h-60 overflow-y-auto">
+            <div 
+              className="space-y-2 max-h-60 overflow-y-auto"
+              role="list"
+              aria-label="Recent version history"
+            >
               {historyMetadata.versions.slice(0, 5).map((version) => {
                 const isCurrentlyViewing = version.id === viewingVersionData.id;
                 const isCurrent = version.is_current;
@@ -122,6 +131,8 @@ export default function HistoricalContextCard({
                         ? 'bg-blue-50 border border-blue-200 cursor-default' 
                         : 'hover:bg-neutral-50 border border-neutral-200'
                     }`}
+                    role="listitem"
+                    aria-label={`Switch to version ${version.version_number}. ${generateSmartLabel(version.prompt)}. Created ${getRelativeTime(version.created_at)}.${isCurrent ? ' Current version.' : ''}${isCurrentlyViewing ? ' Currently viewing.' : ''}`}
                   >
                     <div className="flex items-center justify-between mb-1">
                       <div className="flex items-center space-x-2">
@@ -163,6 +174,6 @@ export default function HistoricalContextCard({
           </div>
         )}
       </div>
-    </div>
+    </aside>
   );
 }

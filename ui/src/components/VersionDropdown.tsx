@@ -97,19 +97,34 @@ export default function VersionDropdown({ prototypeId, onVersionSelect, refreshT
               ? 'text-amber-700 hover:text-amber-900 hover:bg-amber-50 bg-amber-50' 
               : 'text-neutral-700 hover:text-neutral-900 hover:bg-neutral-100'
           }`}
+          aria-label={
+            isViewingHistorical
+              ? `Version history. Currently viewing version ${displayVersionNumber} of ${historyMetadata.total_count}. Click to select a different version.`
+              : `Version history. Currently viewing version ${displayVersionNumber}. Click to select a different version.`
+          }
+          aria-expanded={false}
+          aria-haspopup="menu"
         >
-          <FileText className="h-4 w-4" />
+          <FileText className="h-4 w-4" aria-hidden="true" />
           <span className="text-sm font-medium">
             {isViewingHistorical 
               ? `v${displayVersionNumber} of ${historyMetadata.total_count}`
               : `v${displayVersionNumber}`
             }
           </span>
-          <ChevronDown className="h-3 w-3" />
+          <ChevronDown className="h-3 w-3" aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-80">
-        <div className="px-3 py-2 text-xs font-medium text-neutral-500 border-b">
+      <DropdownMenuContent 
+        align="start" 
+        className="w-80"
+        role="menu"
+        aria-label="Version history menu"
+      >
+        <div 
+          className="px-3 py-2 text-xs font-medium text-neutral-500 border-b"
+          role="presentation"
+        >
           Version History ({historyMetadata.total_count} total)
         </div>
         {historyMetadata.versions.slice(0, 10).map((version) => {
@@ -124,6 +139,8 @@ export default function VersionDropdown({ prototypeId, onVersionSelect, refreshT
                   ? 'bg-blue-50 hover:bg-blue-100 border-l-2 border-blue-500' 
                   : 'hover:bg-neutral-50'
               }`}
+              role="menuitem"
+              aria-label={`Switch to version ${version.version_number}. ${generateSmartLabel(version.prompt)}. Created ${getRelativeTime(version.created_at)}.${version.is_current ? ' Current version.' : ''}${isViewing ? ' Currently viewing.' : ''}`}
             >
               <div className="flex items-center justify-between w-full mb-1">
                 <div className="flex items-center space-x-2">

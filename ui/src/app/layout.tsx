@@ -9,6 +9,7 @@ import {
   UserButton,
 } from "@clerk/nextjs";
 import AuthenticatedApiProvider from "@/components/AuthenticatedApiProvider";
+import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
 const inter = Inter({
@@ -66,6 +67,7 @@ export default function RootLayout({
           <SignedOut>
             {children}
           </SignedOut>
+          <Toaster />
         </body>
       </html>
     </ClerkProvider>
