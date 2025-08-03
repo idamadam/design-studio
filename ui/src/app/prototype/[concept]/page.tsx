@@ -480,7 +480,7 @@ function AuthenticatedPrototypePage() {
   }
 
   return (
-    <div className="min-h-screen bg-neutral-50 flex flex-col">
+    <div className="h-screen bg-neutral-50 flex flex-col">
       {/* History Mode Header Strip */}
       {isInHistoryMode && viewingVersionData && (
         <div className="bg-amber-100 border-b border-amber-200 px-6 py-3">
@@ -597,7 +597,7 @@ function AuthenticatedPrototypePage() {
       </div>
 
       {/* Main Content - Figma-style layout */}
-      <div className="flex-1 flex bg-neutral-50 min-h-0">
+      <div className="flex-1 flex bg-neutral-50 h-0">
         {/* Prototype Preview */}
         <div className="flex-1 overflow-auto">
           <div className="h-full min-h-[600px] flex items-center justify-center p-8">
@@ -628,7 +628,7 @@ function AuthenticatedPrototypePage() {
           />
         ) : (
           /* Command Panel - Figma-style sidebar */
-          <div className="w-96 bg-white border-l border-neutral-200 flex flex-col shadow-sm min-h-0">
+          <div className="w-96 bg-white border-l border-neutral-200 flex flex-col shadow-sm h-full">
           
           {/* Runtime Error Banner */}
           {runtimeError && (
@@ -685,10 +685,10 @@ function AuthenticatedPrototypePage() {
             </p>
           </div>
 
-          <div className="flex-1 flex flex-col min-h-0">
+          <div className="flex-1 flex flex-col h-0">
             {/* Output Panel - Figma-style conversation card */}
             {(messages.length > 0 || modifying || creating) && (
-              <div className="flex-1 flex flex-col p-6 border-b border-neutral-200 animate-in slide-in-from-top-2 duration-300 min-h-0">
+              <div className="flex-1 flex flex-col p-6 border-b border-neutral-200 animate-in slide-in-from-top-2 duration-300 h-0">
                 <div className="flex items-center justify-between mb-4 flex-shrink-0">
                   <h3 className="font-medium text-neutral-900">Conversation</h3>
                   {!modifying && !creating && messages.length > 0 && (
