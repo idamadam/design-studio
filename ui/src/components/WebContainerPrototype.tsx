@@ -295,6 +295,17 @@ export default function WebContainerPrototype({
             ? safePath 
             : `/projects/${prototypeId}/src/${safePath}`;
           
+          // Ensure directory exists for nested paths
+          const dirPath = fullPath.substring(0, fullPath.lastIndexOf('/'));
+          if (dirPath && dirPath !== `/projects/${prototypeId}/src`) {
+            try {
+              await webcontainer.fs.mkdir(dirPath, { recursive: true });
+            } catch (error) {
+              // Directory might already exist, ignore the error
+              console.log(`[WebContainer] Directory ${dirPath} creation handled:`, error);
+            }
+          }
+          
           console.log(`[WebContainer] Writing file to: ${fullPath}, content length: ${content.length}`);
           await webcontainer.fs.writeFile(fullPath, content);
           console.log(`[WebContainer] Successfully wrote file: ${fullPath}`);

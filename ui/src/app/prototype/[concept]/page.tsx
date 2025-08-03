@@ -191,7 +191,17 @@ function AuthenticatedPrototypePage() {
                   }
                   
                   console.log('Updating WebContainer with new code...');
-                  await writeFile('App.tsx', apiClient.getMainComponent(updatedPrototype));
+                  
+                  // Write all files to WebContainer, not just App.tsx
+                  const allFiles = apiClient.getFiles(updatedPrototype);
+                  console.log('Writing files to WebContainer:', Object.keys(allFiles));
+                  
+                  for (const [filePath, content] of Object.entries(allFiles)) {
+                    if (content && content.trim()) {
+                      await writeFile(filePath, content);
+                    }
+                  }
+                  
                   return;
                 } catch (error) {
                   console.warn(`WebContainer update attempt ${attempt} failed:`, error);
