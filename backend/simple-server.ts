@@ -73,14 +73,14 @@ app.post('/api/prototypes/create', requireAuth, async (req, res) => {
 // Modify existing prototype (PROTECTED)
 app.post('/api/prototypes/:id/modify', requireAuth, async (req, res) => {
   const { id } = req.params;
-  const { command } = req.body;
+  const { prompt } = req.body;
   
-  if (!command || typeof command !== 'string') {
-    return res.status(400).json({ error: 'Invalid command' });
+  if (!prompt || typeof prompt !== 'string') {
+    return res.status(400).json({ error: 'Invalid prompt' });
   }
   
   try {
-    await claude.runModify(id, command, res);
+    await claude.runModify(id, prompt, res);
     return;
   } catch (error) {
     console.error('Failed to modify prototype:', error);

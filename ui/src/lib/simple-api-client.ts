@@ -2,11 +2,24 @@ export interface PrototypeData {
   id: string;
   title: string;
   description?: string;
-  component_code: string;
-  files?: Record<string, string>;
+  current_version_id: string;
+  version_count: number;
+  version_ids: string;
   files_json?: string;
+  files?: Record<string, string>;
   created_at: string;
   updated_at: string;
+  last_modified?: string;
+  last_prompt?: string;
+}
+
+export interface PrototypeFiles {
+  id: string;
+  prototype_id: string;
+  prompt: string;
+  files_json: string;
+  files: Record<string, string>;
+  created_at: string;
 }
 
 export interface StreamEvent {
@@ -102,12 +115,12 @@ export class SimpleApiClient {
     return this.handleSSE(response, onUpdate);
   }
 
-  async modifyPrototype(id: string, command: string, onUpdate: (event: StreamEvent) => void): Promise<void> {
+  async modifyPrototype(id: string, prompt: string, onUpdate: (event: StreamEvent) => void): Promise<void> {
     const headers = await this.getAuthHeaders();
     const response = await fetch(`${this.baseUrl}/api/prototypes/${id}/modify`, {
       method: 'POST',
       headers,
-      body: JSON.stringify({ command })
+      body: JSON.stringify({ prompt })
     });
 
     if (!response.ok) {
@@ -254,6 +267,75 @@ export class SimpleApiClient {
     }
     
     return response.json();
+  }
+
+  async getPrototypeFiles(versionId: string): Promise<PrototypeFiles> {
+    const headers = await this.getAuthHeaders();
+    const response = await fetch(`${this.baseUrl}/api/prototype-files/${versionId}`, {
+      headers
+    });
+    
+    if (!response.ok) {
+      if (response.status === 404) {
+        throw new Error('Prototype files not found');
+      }
+      if (response.status === 401) {
+        throw new Error('Authentication required');
+      }
+      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    }
+    
+    const data = await response.json();
+    return {
+      ...data,
+      files: JSON.parse(data.files_json) // Parse for convenience
+    };
+  }
+
+  // Helper methods for working with new schema
+  getMainComponent(prototype: PrototypeData): string {
+    if (prototype.files) {
+      return prototype.files['App.tsx'] || 
+             prototype.files['src/App.tsx'] || 
+             '';
+    }
+    
+    if (prototype.files_json) {
+      try {
+        const files = JSON.parse(prototype.files_json);
+        return files['App.tsx'] || 
+               files['src/App.tsx'] || 
+               '';
+      } catch {
+        return '';
+      }
+    }
+    
+    return '';
+  }
+
+  getFiles(prototype: PrototypeData): Record<string, string> {
+    if (prototype.files) {
+      return prototype.files;
+    }
+    
+    if (prototype.files_json) {
+      try {
+        return JSON.parse(prototype.files_json);
+      } catch {
+        return {};
+      }
+    }
+    
+    return {};
+  }
+
+  getVersionIds(prototype: PrototypeData): string[] {
+    try {
+      return JSON.parse(prototype.version_ids || '[]');
+    } catch {
+      return [];
+    }
   }
 
   // Health check method for connectivity testing

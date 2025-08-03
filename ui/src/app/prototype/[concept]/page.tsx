@@ -78,6 +78,12 @@ function AuthenticatedPrototypePage() {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [writeFile, setWriteFile] = useState<((filePath: string, content: string) => Promise<void>) | null>(null);
+
+  // Stable callback to prevent WebContainer re-initialization
+  const handleWebContainerReady = useCallback((writeFileFunc: (filePath: string, content: string) => Promise<void>) => {
+    console.log('WebContainer ready, writeFile function received:', typeof writeFileFunc);
+    setWriteFile(() => writeFileFunc);
+  }, []);
   const creationStartedRef = useRef(false);
 
   const loadPrototype = useCallback(async () => {
@@ -185,7 +191,17 @@ function AuthenticatedPrototypePage() {
                   }
                   
                   console.log('Updating WebContainer with new code...');
-                  await writeFile('App.tsx', updatedPrototype.component_code);
+                  
+                  // Write all files to WebContainer, not just App.tsx
+                  const allFiles = apiClient.getFiles(updatedPrototype);
+                  console.log('Writing files to WebContainer:', Object.keys(allFiles));
+                  
+                  for (const [filePath, content] of Object.entries(allFiles)) {
+                    if (content && content.trim()) {
+                      await writeFile(filePath, content);
+                    }
+                  }
+                  
                   return;
                 } catch (error) {
                   console.warn(`WebContainer update attempt ${attempt} failed:`, error);
@@ -365,10 +381,7 @@ function AuthenticatedPrototypePage() {
               <WebContainerWrapper 
                 prototypeId={prototypeId as string}
                 viewport={viewport}
-                onWebContainerReady={(writeFileFunc) => {
-                  console.log('WebContainer ready, writeFile function received:', typeof writeFileFunc);
-                  setWriteFile(() => writeFileFunc);
-                }}
+                onWebContainerReady={handleWebContainerReady}
               />
             )}
           </div>

@@ -87,40 +87,84 @@ export class SimpleClaudeRunner {
         for await (const message of query({
           prompt: `Create a React prototype for: "${idea}"
 
-CONTEXT: You are working in a full development environment that will be mounted in a WebContainer with Vite dev server. The component you create will be automatically displayed in a browser with live reload.
+CONTEXT: You are creating a rich, interactive React prototype that will be displayed in a WebContainer. Focus on building a comprehensive, engaging user experience.
 
-ENVIRONMENT SETUP:
-- Full Node.js environment with npm/Vite
-- All shadcn/ui components pre-installed
-- Tailwind CSS configured
+AVAILABLE RESOURCES:
+- All shadcn/ui components (Button, Card, Input, Select, Badge, Textarea, Dialog, Popover, Tabs, etc.)
+- Tailwind CSS for styling
 - TypeScript support
-- Common packages available: framer-motion, react-hook-form, zod, date-fns, etc.
+- Pre-installed packages: framer-motion, react-hook-form, zod, date-fns, recharts, etc.
 
-REQUIREMENTS:
-- Create the main component in current.tsx
-- Use TypeScript with proper typing
-- Use shadcn/ui components (Button, Card, Input, Select, Badge, Textarea, etc.)
-- Use Tailwind CSS for styling
-- Export as default function component
-- Make it interactive and functional
+COMPONENT USAGE GUIDELINES:
+- For toast notifications: Use "sonner" (import { toast } from "sonner"), NOT the deprecated "toaster" component
+- For form validation: Use react-hook-form with zod
+- For animations: Use framer-motion
+- For date handling: Use date-fns
+- For icons: Use only VALID lucide-react icons (Home, User, Settings, Search, Plus, X, ChevronDown, ChevronRight, Check, Star, Heart, Edit, Trash, Download, Upload, Mail, Phone, Calendar, Clock, etc.)
+- NEVER use non-existent icons like "Surprise" - always use standard lucide icon names
+
+ARCHITECTURE REQUIREMENTS:
+- Create the main component in App.tsx
+- Build reusable subcomponents for complex functionality
+- Use TypeScript with proper typing throughout
+- Implement state management with React hooks
+- Add form validation where appropriate (react-hook-form + zod)
+
+FILE ORGANIZATION:
+- Main component: App.tsx (required)
+- Additional components: components/ComponentName.tsx
+- Utility functions: utils/utilityName.ts  
+- Custom hooks: hooks/useHookName.ts
+- Types/interfaces: types/interfaces.ts
+- Constants: constants/index.ts
+
+IMPORT PATTERNS:
+- From App.tsx: import Component from "./components/ComponentName"
+- Between components: import utils from "../utils/utilityName"
+- Use relative imports, not absolute @/ paths
+
+EXAMPLES:
+✅ Correct: Create "components/UserCard.tsx" for a user card component
+✅ Correct: Create "utils/formatDate.ts" for date utilities  
+❌ Wrong: Create "src/components/UserCard.tsx" (src/ is auto-added)
+❌ Wrong: Create "UserCard.tsx" in root (should be in components/)
+
+DESIGN & INTERACTION REQUIREMENTS:
 - Use modern design patterns (Linear/Figma/Airbnb aesthetic)
-- Neutral color palette with subtle shadows
-- Clean typography and smooth transitions
-- Professional, modern SaaS feel
+- Professional, clean SaaS interface with proper backgrounds and contrast
+- Smooth animations and transitions (framer-motion)
+- Interactive elements with proper hover/focus states
+- Responsive design that works across screen sizes
+- Rich data visualization where relevant (recharts)
 
-IMPORTANT: 
-- The component will run in a live browser environment
-- You can use any pre-installed packages
-- Focus on creating a polished, interactive experience
-- Include realistic mock data and working interactions
-- Consider responsive design
+STYLING REQUIREMENTS:
+- Always use proper background colors: bg-background for main areas, bg-card for components
+- Ensure components have solid backgrounds, not transparent (use bg-white, bg-card, etc.)
+- Use shadcn/ui component variants properly (e.g., Button variant="default" not transparent)
+- Apply proper text colors: text-foreground, text-muted-foreground
+- Wrap main content in containers with bg-background or bg-white
+- Use proper spacing with Tailwind classes (p-4, p-6, etc.)
+- Ensure cards and modals have solid backgrounds with proper shadows
 
-Create the component that demonstrates the core functionality of "${idea}" with a professional, modern interface.`,
+CONTENT & FUNCTIONALITY:
+- Include realistic, comprehensive mock data
+- Build working forms with validation
+- Add interactive features like filtering, sorting, search
+- Create multiple views/modes where applicable
+- Implement loading states and user feedback
+- Add contextual actions and micro-interactions
+
+IMPORTANT CONSTRAINTS:
+- Only edit/create files - do not run servers or bash commands
+- Use only available packages, do not install new ones
+- Focus on component code only, not development infrastructure
+
+Create a comprehensive, feature-rich prototype that demonstrates the full potential of "${idea}" with multiple subcomponents and rich interactions.`,
           abortController,
           options: {
             cwd: tempDir,
             permissionMode: 'acceptEdits',
-            allowedTools: ['Edit', 'Write', 'Read', 'Bash'],
+            allowedTools: ['Edit', 'Write', 'Read'],
             model: "sonnet"
           }
         })) {
@@ -141,13 +185,12 @@ Create the component that demonstrates the core functionality of "${idea}" with 
             // Collect all generated files
             const allFiles = await this.collectAllFiles(tempDir);
             
-            // Get main component code (fallback to current.tsx if available)
-            const currentPath = path.join(tempDir, 'current.tsx');
+            // Get main component code (App.tsx is required)
             let mainCode = '';
-            try {
-              mainCode = await fs.readFile(currentPath, 'utf-8');
-            } catch {
-              // If no current.tsx, use first .tsx file found
+            if (allFiles['App.tsx']) {
+              mainCode = allFiles['App.tsx'];
+            } else {
+              // If no App.tsx found, use first .tsx file
               const tsxFile = Object.keys(allFiles).find(f => f.endsWith('.tsx'));
               mainCode = tsxFile ? allFiles[tsxFile] : '';
             }
@@ -187,7 +230,7 @@ Create the component that demonstrates the core functionality of "${idea}" with 
     throw new Error('Unexpected end of runCreate method');
   }
 
-  async runModify(prototypeId: string, command: string, res: Response): Promise<void> {
+  async runModify(prototypeId: string, prompt: string, res: Response): Promise<void> {
     // Setup SSE
     res.writeHead(200, {
       'Content-Type': 'text/event-stream',
@@ -221,14 +264,18 @@ Create the component that demonstrates the core functionality of "${idea}" with 
           await fs.writeFile(fullPath, content as string);
         }
       } else {
-        // Fallback: write main component as current.tsx
-        const currentPath = path.join(tempDir, 'current.tsx');
-        await fs.writeFile(currentPath, prototype.component_code);
+        // Fallback: write main component as App.tsx using new API
+        const { SimpleDatabase } = await import('./simple-database');
+        const db = new SimpleDatabase();
+        const mainComponent = db.getMainComponent(prototype.files || {});
+        
+        const currentPath = path.join(tempDir, 'App.tsx');
+        await fs.writeFile(currentPath, mainComponent || '// No component code found');
       }
 
       console.log('🔄 Starting Claude SDK for modify:', {
         prototypeId,
-        command,
+        prompt,
         tempDir
       });
 
@@ -246,36 +293,65 @@ Create the component that demonstrates the core functionality of "${idea}" with 
         // Use Claude Code SDK
         const query = await this.getClaudeQuery();
         for await (const message of query({
-          prompt: `MODIFICATION REQUEST: ${command}
+          prompt: `MODIFICATION REQUEST: ${prompt}
 
-CONTEXT: You are modifying a React prototype that runs in a WebContainer with live browser preview. Any changes you make will be instantly visible to the user.
+CONTEXT: You are enhancing a React prototype to be more rich and interactive. Feel free to add new subcomponents and features.
 
-CURRENT ENVIRONMENT:
-- Full Node.js development environment
-- Vite dev server with hot reload
-- All shadcn/ui components available
+AVAILABLE RESOURCES:
+- All shadcn/ui components (Button, Card, Input, Select, Badge, Textarea, Dialog, Popover, Tabs, etc.)
 - Tailwind CSS configured
 - TypeScript support
-- Pre-installed packages: framer-motion, react-hook-form, zod, date-fns, recharts, etc.
+- Existing packages: framer-motion, react-hook-form, zod, date-fns, recharts, etc.
+
+COMPONENT USAGE GUIDELINES:
+- For toast notifications: Use "sonner" (import { toast } from "sonner"), NOT the deprecated "toaster" component
+- For form validation: Use react-hook-form with zod
+- For animations: Use framer-motion
+- For date handling: Use date-fns
+- For icons: Use only VALID lucide-react icons (Home, User, Settings, Search, Plus, X, ChevronDown, ChevronRight, Check, Star, Heart, Edit, Trash, Download, Upload, Mail, Phone, Calendar, Clock, etc.)
+- NEVER use non-existent icons like "Surprise" - always use standard lucide icon names
 
 YOUR TASK:
-${command}
+${prompt}
 
-GUIDELINES:
-- Modify the existing code to fulfill the request
-- Maintain the current design aesthetic
-- Ensure changes work with the existing component structure
-- Use TypeScript properly
-- Test that your changes make sense in the live environment
-- Focus on the specific modification requested
-- Keep the component professional and polished
+ENHANCEMENT GUIDELINES:
+- Add new subcomponents if they improve the user experience
+- Enhance interactivity with animations and state management
+- Improve the visual design and user interface
+- Add comprehensive functionality beyond the basic request
+- Maintain the current design aesthetic while elevating it
+- Use TypeScript properly throughout
+- Consider adding forms, data visualization, or interactive features
+- Only edit files - do not run commands or start servers
 
-The main component file is current.tsx - modify it to implement the requested changes.`,
+STYLING REQUIREMENTS:
+- Always use proper background colors: bg-background for main areas, bg-card for components
+- Ensure components have solid backgrounds, not transparent (use bg-white, bg-card, etc.)
+- Use shadcn/ui component variants properly (e.g., Button variant="default" not transparent)
+- Apply proper text colors: text-foreground, text-muted-foreground
+- Wrap main content in containers with bg-background or bg-white
+- Use proper spacing with Tailwind classes (p-4, p-6, etc.)
+- Ensure cards and modals have solid backgrounds with proper shadows
+
+FILE ORGANIZATION:
+When creating new files, follow this structure:
+- components/NewComponentName.tsx
+- utils/newUtility.ts
+- hooks/useNewHook.ts
+- types/newTypes.ts
+- constants/newConstants.ts
+
+IMPORT PATTERNS:
+- Always use relative imports from the component's location
+- From App.tsx: import Component from "./components/ComponentName"
+- Between components: import utils from "../utils/utilityName"
+
+The main component is App.tsx, but feel free to create supporting components to build a rich, engaging experience.`,
           abortController,
           options: {
             cwd: tempDir,
             permissionMode: 'acceptEdits',
-            allowedTools: ['Edit', 'Write', 'Read', 'Bash'],
+            allowedTools: ['Edit', 'Write', 'Read'],
             model: "sonnet"
           }
         })) {
@@ -293,22 +369,9 @@ The main component file is current.tsx - modify it to implement the requested ch
           if (message.type === 'result') {
             console.log('✅ Claude SDK completed (modify)');
             
-            // Collect all modified files
+            // Collect all modified files and save new version
             const allFiles = await this.collectAllFiles(tempDir);
-            
-            // Get main component code (fallback logic)
-            let mainCode = '';
-            if (allFiles['current.tsx']) {
-              mainCode = allFiles['current.tsx'];
-            } else {
-              // Use first .tsx file found
-              const tsxFile = Object.keys(allFiles).find(f => f.endsWith('.tsx'));
-              mainCode = tsxFile ? allFiles[tsxFile] : prototype.component_code;
-            }
-            
-            // Save history entry and update prototype with all files
-            await this.savePrototypeHistory(prototypeId, command, mainCode);
-            await this.updatePrototype(prototypeId, mainCode, allFiles);
+            await this.addPrototypeVersion(prototypeId, prompt, allFiles);
             
             res.write(`data: ${JSON.stringify({ type: 'complete', id: prototypeId })}\n\n`);
             res.end();
@@ -351,17 +414,9 @@ The main component file is current.tsx - modify it to implement the requested ch
     return await db.getPrototype(id);
   }
 
-  private async savePrototypeHistory(prototypeId: string, command: string, code: string): Promise<void> {
-    // This will be implemented when we create the SimpleDatabase class
+  private async addPrototypeVersion(prototypeId: string, prompt: string, files: Record<string, string>): Promise<string> {
     const { SimpleDatabase } = await import('./simple-database');
     const db = new SimpleDatabase();
-    await db.savePrototypeHistory(prototypeId, command, code);
-  }
-
-  private async updatePrototype(id: string, code: string, files?: Record<string, string>): Promise<void> {
-    // This will be implemented when we create the SimpleDatabase class
-    const { SimpleDatabase } = await import('./simple-database');
-    const db = new SimpleDatabase();
-    await db.updatePrototype(id, code, files);
+    return await db.addPrototypeVersion(prototypeId, prompt, files);
   }
 }
