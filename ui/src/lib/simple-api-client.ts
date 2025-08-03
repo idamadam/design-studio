@@ -13,6 +13,15 @@ export interface PrototypeData {
   last_prompt?: string;
 }
 
+export interface PrototypeFiles {
+  id: string;
+  prototype_id: string;
+  prompt: string;
+  files_json: string;
+  files: Record<string, string>;
+  created_at: string;
+}
+
 export interface StreamEvent {
   type: 'output' | 'error' | 'complete' | 'failed';
   message?: string;
@@ -258,6 +267,29 @@ export class SimpleApiClient {
     }
     
     return response.json();
+  }
+
+  async getPrototypeFiles(versionId: string): Promise<PrototypeFiles> {
+    const headers = await this.getAuthHeaders();
+    const response = await fetch(`${this.baseUrl}/api/prototype-files/${versionId}`, {
+      headers
+    });
+    
+    if (!response.ok) {
+      if (response.status === 404) {
+        throw new Error('Prototype files not found');
+      }
+      if (response.status === 401) {
+        throw new Error('Authentication required');
+      }
+      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    }
+    
+    const data = await response.json();
+    return {
+      ...data,
+      files: JSON.parse(data.files_json) // Parse for convenience
+    };
   }
 
   // Helper methods for working with new schema

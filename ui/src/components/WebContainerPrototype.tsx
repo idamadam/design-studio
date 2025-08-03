@@ -755,7 +755,7 @@ export default {
       directory: {
         'App.tsx': {
           file: {
-            contents: transformPrototypeCode(apiClient.getMainComponent(prototype))
+            contents: apiClient.getMainComponent(prototype) || defaultAppContent
           }
         },
         'main.tsx': {
@@ -862,21 +862,31 @@ export function cn(...inputs: ClassValue[]) {
     }
   };
 
-  // Add multi-file support using new API
+  // Add multi-file support using files_json directly
   const allFiles = apiClient.getFiles(prototype);
-  if (Object.keys(allFiles).length > 1 || !allFiles['App.tsx']) {
-    // Merge additional files if there are more than just App.tsx or if App.tsx is not the main file
-    mergeFiles(files.projects.directory[prototypeId].directory, allFiles);
+  if (Object.keys(allFiles).length > 1) {
+    // Mount additional files directly without transformation
+    Object.entries(allFiles).forEach(([fileName, content]) => {
+      if (fileName !== 'App.tsx' && content) {
+        // Place files in src directory for WebContainer
+        const webContainerPath = fileName.startsWith('src/') ? fileName : `src/${fileName}`;
+        
+        if (webContainerPath.includes('/')) {
+          createNestedPath(files.projects.directory[prototypeId].directory, webContainerPath, content);
+        } else {
+          (files.projects.directory[prototypeId].directory as Record<string, unknown>)[webContainerPath] = {
+            file: { contents: content }
+          };
+        }
+      }
+    });
   }
 
   return files;
 }
 
-function transformPrototypeCode(code: string): string {
-  // Handle empty or undefined code
-  if (!code || code.trim() === '') {
-    console.warn('transformPrototypeCode received empty code, using fallback');
-    return `import React from 'react';
+// Default fallback content for empty prototypes
+const defaultAppContent = `import React from 'react';
 
 export default function App() {
   return (
@@ -886,48 +896,7 @@ export default function App() {
     </div>
   );
 }`;
-  }
-  
-  // Minimal transformation - mostly just import path fixes
-  return code
-    .replace(/"use client";\s*\n/g, '')
-    .replace(/import { ([^}]+) } from "@\/components\/ui\/([^"]+)";/g, 
-      (_, imports, component) => `import { ${imports} } from "./components/ui/${component}";`);
-}
 
-function mergeFiles(baseFiles: Record<string, unknown>, additionalFiles: Record<string, unknown>) {
-  // Convert additional files to proper WebContainer format
-  Object.keys(additionalFiles).forEach(filePath => {
-    const content = additionalFiles[filePath];
-    
-    // Skip invalid content
-    if (!content || (typeof content !== 'string' && typeof content !== 'object')) {
-      console.warn('Skipping invalid file content for:', filePath);
-      return;
-    }
-    
-    // Map database paths to WebContainer src paths
-    const webContainerPath = `src/${filePath}`;
-    
-    // Handle nested paths like "components/EditAIResponseForm.tsx" → "src/components/EditAIResponseForm.tsx"
-    if (webContainerPath.includes('/')) {
-      createNestedPath(baseFiles, webContainerPath, content);
-    } else {
-      // Handle root level files
-      if (typeof content === 'string') {
-        baseFiles[webContainerPath] = {
-          file: {
-            contents: content
-          }
-        };
-      } else if (content && typeof content === 'object' && 'file' in content) {
-        baseFiles[webContainerPath] = content;
-      } else if (content && typeof content === 'object' && 'directory' in content) {
-        baseFiles[webContainerPath] = content;
-      }
-    }
-  });
-}
 
 function createNestedPath(baseFiles: Record<string, unknown>, filePath: string, content: string | object) {
   const pathParts = filePath.split('/');
