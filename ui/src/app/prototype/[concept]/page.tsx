@@ -516,7 +516,7 @@ function AuthenticatedPrototypePage() {
       
       {/* Header - Full-width modern style */}
       <div className="bg-white border-b border-neutral-100 shadow-sm">
-        <div className="w-full px-8 py-8">
+        <div className="w-full px-8 py-4">
           <div className="flex items-center justify-between">
             {/* Left: Navigation, Title, and Version Dropdown */}
             <div className="flex items-center space-x-4 min-w-0 flex-1">
@@ -570,19 +570,19 @@ function AuthenticatedPrototypePage() {
             <div className="flex items-center space-x-4 flex-shrink-0">
               {!isCreating && (
                 <>
-                  <div className="h-5 w-px bg-neutral-300 flex-shrink-0" />
-                  <ViewportControls 
-                    onViewportChange={setViewport}
-                    currentViewport={viewport}
-                  />
-                  
-                  <div className="h-5 w-px bg-neutral-300 flex-shrink-0" />
-                  <div className="text-sm text-neutral-600 font-medium bg-neutral-100 px-4 py-2 rounded-full">
-                    Updated {new Date(prototype!.updated_at).toLocaleDateString('en-US', {
-                      month: 'short',
-                      day: 'numeric',
-                      year: 'numeric'
-                    })}
+                  <div className="flex items-center space-x-3 bg-neutral-50 px-4 py-2 rounded-full">
+                    <ViewportControls 
+                      onViewportChange={setViewport}
+                      currentViewport={viewport}
+                    />
+                    <div className="h-4 w-px bg-neutral-300" />
+                    <div className="text-sm text-neutral-600 font-medium">
+                      Updated {new Date(prototype!.updated_at).toLocaleDateString('en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric'
+                      })}
+                    </div>
                   </div>
                 </>
               )}
@@ -672,37 +672,43 @@ function AuthenticatedPrototypePage() {
             </div>
           )}
           
-          {/* Header */}
-          <div className="p-8 border-b border-neutral-100">
-            <h2 className="text-xl font-bold text-neutral-900">
-              {isCreating ? 'Creating Prototype' : 'Modify Prototype'}
-            </h2>
-            <p className="text-base text-neutral-600 mt-3 leading-relaxed">
+          {/* Dynamic Header */}
+          <div className="p-6 border-b border-neutral-100">
+            <h2 className="text-lg font-bold text-neutral-900">
               {isCreating 
-                ? 'Watch as Claude builds your prototype in real-time' 
-                : 'Tell Claude what changes you\'d like to make'
+                ? 'Creating Prototype' 
+                : (messages.length > 0 || modifying) 
+                  ? (modifying ? 'Processing Request' : 'Conversation') 
+                  : 'Modify Prototype'
+              }
+            </h2>
+            <p className="text-sm text-neutral-600 mt-2 leading-relaxed">
+              {isCreating 
+                ? 'Watch as your prototype builds in real-time' 
+                : (messages.length > 0 || modifying)
+                  ? (modifying ? 'Processing your request...' : 'Review the conversation below')
+                  : 'Describe the changes you\'d like to make'
               }
             </p>
           </div>
 
           <div className="flex-1 flex flex-col h-0">
-            {/* Output Panel - Figma-style conversation card */}
+            {/* Output Panel - Progressive disclosure */}
             {(messages.length > 0 || modifying || creating) && (
-              <div className="flex-1 flex flex-col p-8 border-b border-neutral-100 animate-in slide-in-from-top-2 duration-300 h-0">
-                <div className="flex items-center justify-between mb-6 flex-shrink-0">
-                  <h3 className="font-semibold text-neutral-900 text-lg">Conversation</h3>
+              <div className="flex-1 flex flex-col p-6 border-b border-neutral-100 animate-in slide-in-from-top-2 duration-300 h-0">
+                <div className="flex items-center justify-between mb-4 flex-shrink-0">
                   {!modifying && !creating && messages.length > 0 && (
                     <Button
                       variant="ghost"  
                       size="sm"
                       onClick={handleCloseOutput}
-                      className="text-neutral-500 hover:text-neutral-700 hover:bg-neutral-100 h-10 px-4 rounded-full transition-all duration-200 hover:scale-105"
+                      className="text-neutral-500 hover:text-neutral-700 hover:bg-neutral-100 h-8 px-3 rounded-full transition-all duration-200 hover:scale-105 text-xs"
                     >
                       Clear
                     </Button>
                   )}
                 </div>
-                <div className="flex-1 bg-neutral-50 rounded-3xl p-6 overflow-y-auto overflow-x-hidden min-h-0 border border-neutral-200/50">
+                <div className="flex-1 bg-neutral-50 rounded-2xl p-4 overflow-y-auto overflow-x-hidden min-h-0 border border-neutral-200/50">
                   <div className="space-y-4">
                     {messages.map((message, index) => (
                       <div 
@@ -715,9 +721,9 @@ function AuthenticatedPrototypePage() {
                     ))}
                     {(modifying || creating) && (
                       <div className="flex items-center gap-4 p-6 bg-blue-50 border border-blue-200/50 rounded-3xl animate-in fade-in-0 duration-300 shadow-sm">
-                        <div className="w-3 h-3 bg-blue-500 rounded-full animate-pulse"></div>
+                        <Loader2 className="h-4 w-4 text-blue-600 animate-spin" />
                         <span className="text-blue-800 text-base font-medium">
-                          {creating ? 'Claude is creating your prototype...' : 'Claude is working on your request...'}
+                          {creating ? 'Creating your prototype...' : 'Processing your request...'}
                         </span>
                       </div>
                     )}
@@ -727,13 +733,13 @@ function AuthenticatedPrototypePage() {
               </div>
             )}
 
-            {/* Input Panel - Figma-style input card */}
+            {/* Input Panel - Streamlined input card */}
             {!isCreating && (
               <div className="flex-shrink-0">
-                <div className="p-8">
+                <div className="p-6">
                   {/* Input Card */}
-                  <div className="bg-neutral-50 rounded-3xl p-6 border border-neutral-200/50 shadow-sm">
-                    <form onSubmit={handleModify} className="flex flex-col space-y-6">
+                  <div className="bg-neutral-50 rounded-2xl p-4 border border-neutral-200/50 shadow-sm">
+                    <form onSubmit={handleModify} className="flex flex-col space-y-4">
                       <div className="relative">
                         <textarea
                           ref={textareaRef}
@@ -747,7 +753,7 @@ function AuthenticatedPrototypePage() {
                             }
                           }}
                           placeholder="Describe your changes..."
-                          className="w-full min-h-[80px] max-h-[140px] p-6 text-base border-0 bg-white rounded-3xl focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none leading-relaxed transition-all duration-200 shadow-sm hover:shadow-md"
+                          className="w-full min-h-[80px] max-h-[140px] p-4 text-base border-0 bg-white rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none leading-relaxed transition-all duration-200 shadow-sm hover:shadow-md"
                           disabled={modifying}
                           rows={3}
                         />
@@ -756,7 +762,7 @@ function AuthenticatedPrototypePage() {
                       <Button
                         type="submit"
                         disabled={modifying || !command.trim()}
-                        className="w-full flex items-center justify-center space-x-3 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 disabled:bg-neutral-300 h-14 rounded-full transition-all duration-200 hover:shadow-lg hover:shadow-neutral-900/20 hover:scale-105 text-white font-semibold text-base"
+                        className="w-full flex items-center justify-center space-x-3 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 disabled:bg-neutral-300 h-12 rounded-full transition-all duration-200 hover:shadow-lg hover:shadow-neutral-900/20 hover:scale-105 text-white font-semibold text-sm"
                       >
                         {modifying ? (
                           <Loader2 className="h-5 w-5 animate-spin" />
@@ -768,11 +774,11 @@ function AuthenticatedPrototypePage() {
                     </form>
                   </div>
 
-                  {/* Example prompts - Figma-style */}
-                  {!command.trim() && !modifying && (
-                    <div className="mt-8">
-                      <div className="text-sm font-semibold text-neutral-800 mb-4">Try these examples:</div>
-                      <div className="space-y-3">
+                  {/* Example prompts - Only show when no conversation exists */}
+                  {!command.trim() && !modifying && messages.length === 0 && (
+                    <div className="mt-6">
+                      <div className="text-xs font-semibold text-neutral-800 mb-3">Try these examples:</div>
+                      <div className="space-y-2">
                         {[
                           "Change the button color to green",
                           "Add a loading spinner when clicked",
@@ -782,7 +788,7 @@ function AuthenticatedPrototypePage() {
                             key={index}
                             type="button"
                             onClick={() => setCommand(example)}
-                            className="block w-full text-left p-4 text-sm text-neutral-700 hover:text-blue-700 hover:bg-blue-50 rounded-2xl transition-all duration-200 border border-neutral-200/50 hover:border-blue-200 hover:scale-105 hover:shadow-sm"
+                            className="block w-full text-left p-3 text-xs text-neutral-700 hover:text-blue-700 hover:bg-blue-50 rounded-xl transition-all duration-200 border border-neutral-200/50 hover:border-blue-200 hover:scale-105 hover:shadow-sm"
                           >
                             {example}
                           </button>

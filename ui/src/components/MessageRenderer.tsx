@@ -5,7 +5,7 @@ import { Bot, Terminal, CheckCircle, AlertCircle, ChevronDown, ChevronRight, Cop
 import { Button } from './ui/button';
 import TodoList from './TodoList';
 
-interface ClaudeMessage {
+interface AssistantMessage {
   type: string;
   subtype?: string;
   message?: {
@@ -41,7 +41,7 @@ interface MessageRendererProps {
 export default function MessageRenderer({ rawMessage }: MessageRendererProps) {
   const [showTechnicalDetails, setShowTechnicalDetails] = useState(false);
   // Try to parse as JSON
-  let parsedMessage: ClaudeMessage;
+  let parsedMessage: AssistantMessage;
   try {
     parsedMessage = JSON.parse(rawMessage);
   } catch {
@@ -70,7 +70,7 @@ export default function MessageRenderer({ rawMessage }: MessageRendererProps) {
     return (
       <div className="flex items-center justify-center py-4">
         <div className="text-sm text-neutral-600 bg-blue-50 px-6 py-3 rounded-full border border-blue-200/50 shadow-sm">
-          Claude is ready to help
+          AI assistant is ready
         </div>
       </div>
     );
@@ -129,8 +129,8 @@ export default function MessageRenderer({ rawMessage }: MessageRendererProps) {
               >
                 {showTechnicalDetails ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
                 {otherTools.length === 1 
-                  ? `Claude used ${otherTools[0].name}`
-                  : `Claude used ${otherTools.length} tools`
+                  ? `Used ${otherTools[0].name}`
+                  : `Used ${otherTools.length} tools`
                 }
               </button>
               

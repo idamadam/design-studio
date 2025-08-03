@@ -185,9 +185,8 @@ function AuthenticatedDesignStudio() {
         </div>
       )}
 
-      {/* Smart Layout - Split when prototypes exist, centered when empty */}
-      {!loading && prototypes.length > 0 ? (
-        /* Split Layout for Users with Prototypes */
+      {/* Unified Layout - Always show split layout */}
+      {!loading && (
         <div className="max-w-7xl mx-auto px-8 py-20">
           <div className="grid grid-cols-1 xl:grid-cols-7 gap-12">
             {/* Creation Area - Left Column */}
@@ -234,136 +233,107 @@ function AuthenticatedDesignStudio() {
                   </Button>
                 </div>
               </form>
+
+              {/* Suggested Prompts - Always visible when not typing */}
+              {!idea.trim() && (
+                <div className="mt-12 animate-in fade-in duration-700 delay-500">
+                  <p className="text-lg text-neutral-500 mb-8 text-center">Try something like:</p>
+                  <div className="flex flex-wrap gap-3 justify-center">
+                    {exampleIdeas.slice(0, 3).map((example, index) => (
+                      <button
+                        key={index}
+                        onClick={() => handleExampleClick(example)}
+                        className="px-6 py-3 text-sm text-neutral-600 hover:text-neutral-900 border border-neutral-200 hover:border-neutral-300 rounded-full transition-all duration-300 hover:bg-neutral-50 hover:scale-105"
+                      >
+                        {example.split(' ').slice(0, 4).join(' ')}...
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
-            {/* Recent Prototypes - Right Column */}
+            {/* Recent Prototypes - Right Column - Always shown */}
             <div className="xl:col-span-2 xl:border-l xl:border-neutral-100 xl:pl-16">
               <div className="animate-in fade-in duration-700 delay-300">
                 <div className="mb-10">
                   <h2 className="text-xl font-semibold text-neutral-900 mb-1">Recent</h2>
-                  <p className="text-neutral-500 text-sm">Continue working</p>
+                  <p className="text-neutral-500 text-sm">
+                    {prototypes.length > 0 ? 'Continue working' : 'Your prototypes will appear here'}
+                  </p>
                 </div>
 
-                <div className="space-y-3 max-h-[500px] overflow-y-auto">
-                  {prototypes.slice(0, 8).map((prototype, index) => {
-                    const colors = [
-                      'from-blue-500 to-blue-600',
-                      'from-purple-500 to-purple-600', 
-                      'from-green-500 to-green-600',
-                      'from-orange-500 to-orange-600',
-                      'from-pink-500 to-pink-600',
-                      'from-indigo-500 to-indigo-600',
-                      'from-teal-500 to-teal-600',
-                      'from-red-500 to-red-600'
-                    ];
-                    const colorClass = colors[index % colors.length];
-                    
-                    return (
-                      <div
-                        key={prototype.id}
-                        onClick={() => router.push(`/prototype/${prototype.id}`)}
-                        className="group cursor-pointer"
-                      >
-                        <div className="flex items-center space-x-3 p-3 border border-neutral-200/50 rounded-2xl hover:border-neutral-300 transition-all duration-300 hover:shadow-sm hover:shadow-neutral-200/20 bg-white hover:bg-neutral-50/50">
-                          <div className={`w-10 h-10 bg-gradient-to-br ${colorClass} rounded-xl flex items-center justify-center group-hover:scale-105 transition-transform shadow-sm`}>
-                            <div className="w-5 h-5 bg-white/20 rounded-md"></div>
+                {prototypes.length > 0 ? (
+                  <>
+                    <div className="space-y-3 max-h-[500px] overflow-y-auto">
+                      {prototypes.slice(0, 8).map((prototype, index) => {
+                        const colors = [
+                          'from-blue-500 to-blue-600',
+                          'from-purple-500 to-purple-600', 
+                          'from-green-500 to-green-600',
+                          'from-orange-500 to-orange-600',
+                          'from-pink-500 to-pink-600',
+                          'from-indigo-500 to-indigo-600',
+                          'from-teal-500 to-teal-600',
+                          'from-red-500 to-red-600'
+                        ];
+                        const colorClass = colors[index % colors.length];
+                        
+                        return (
+                          <div
+                            key={prototype.id}
+                            onClick={() => router.push(`/prototype/${prototype.id}`)}
+                            className="group cursor-pointer"
+                          >
+                            <div className="flex items-center space-x-3 p-3 border border-neutral-200/50 rounded-2xl hover:border-neutral-300 transition-all duration-300 hover:shadow-sm hover:shadow-neutral-200/20 bg-white hover:bg-neutral-50/50">
+                              <div className={`w-10 h-10 bg-gradient-to-br ${colorClass} rounded-xl flex items-center justify-center group-hover:scale-105 transition-transform shadow-sm`}>
+                                <div className="w-5 h-5 bg-white/20 rounded-md"></div>
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <h3 className="font-medium text-neutral-900 truncate text-sm group-hover:text-neutral-700 transition-colors">
+                                  {prototype.title}
+                                </h3>
+                                <p className="text-xs text-neutral-400 mt-0.5">
+                                  {new Date(prototype.updated_at).toLocaleDateString('en-US', {
+                                    month: 'short',
+                                    day: 'numeric'
+                                  })}
+                                </p>
+                              </div>
+                              <div className="opacity-0 group-hover:opacity-100 transition-opacity">
+                                <svg className="w-4 h-4 text-neutral-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                                </svg>
+                              </div>
+                            </div>
                           </div>
-                          <div className="flex-1 min-w-0">
-                            <h3 className="font-medium text-neutral-900 truncate text-sm group-hover:text-neutral-700 transition-colors">
-                              {prototype.title}
-                            </h3>
-                            <p className="text-xs text-neutral-400 mt-0.5">
-                              {new Date(prototype.updated_at).toLocaleDateString('en-US', {
-                                month: 'short',
-                                day: 'numeric'
-                              })}
-                            </p>
-                          </div>
-                          <div className="opacity-0 group-hover:opacity-100 transition-opacity">
-                            <svg className="w-4 h-4 text-neutral-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                            </svg>
-                          </div>
-                        </div>
+                        );
+                      })}
+                    </div>
+
+                    {prototypes.length > 8 && (
+                      <div className="mt-6 text-center">
+                        <button className="text-sm text-neutral-500 hover:text-neutral-700 transition-colors">
+                          View all {prototypes.length} prototypes
+                        </button>
                       </div>
-                    );
-                  })}
-                </div>
-
-                {prototypes.length > 8 && (
-                  <div className="mt-6 text-center">
-                    <button className="text-sm text-neutral-500 hover:text-neutral-700 transition-colors">
-                      View all {prototypes.length} prototypes
-                    </button>
+                    )}
+                  </>
+                ) : (
+                  /* Empty State */
+                  <div className="text-center py-12">
+                    <div className="w-16 h-16 mx-auto mb-4 bg-neutral-100 rounded-2xl flex items-center justify-center">
+                      <svg className="w-8 h-8 text-neutral-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                      </svg>
+                    </div>
+                    <p className="text-sm text-neutral-500 mb-2">No prototypes yet</p>
+                    <p className="text-xs text-neutral-400">Create your first one above</p>
                   </div>
                 )}
               </div>
             </div>
           </div>
-        </div>
-      ) : (
-        /* Centered Layout for New Users */
-        <div className="max-w-4xl mx-auto px-8 py-16">
-          <form onSubmit={handleCreate} className="space-y-10 animate-in fade-in duration-700 delay-300">
-            <div className="relative">
-              <textarea
-                ref={textareaRef}
-                value={idea}
-                onChange={handleIdeaChange}
-                placeholder="What would you like to prototype? Be specific about functionality, layout, and interactions..."
-                className={`w-full h-44 px-10 py-8 text-xl leading-relaxed border border-neutral-200 rounded-3xl focus:outline-none focus:border-neutral-900 focus:ring-4 focus:ring-neutral-900/10 resize-none bg-neutral-50/50 transition-all duration-300 hover:bg-white hover:border-neutral-300 placeholder:text-neutral-400 ${
-                  error ? 'border-red-400 focus:border-red-500 focus:ring-red-500/10 bg-red-50/50' : ''
-                }`}
-                maxLength={500}
-              />
-              
-              {/* Character Count - Subtle */}
-              <div className="absolute bottom-6 right-8 text-base text-neutral-400 font-mono">
-                {charCount}/500
-              </div>
-            </div>
-
-            {/* Error Message */}
-            {error && (
-              <div className="flex items-start space-x-4 text-red-800 text-base bg-red-50 border border-red-200 rounded-3xl p-8">
-                <div className="w-6 h-6 rounded-full bg-red-200 flex items-center justify-center flex-shrink-0 mt-1">
-                  <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                    <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
-                  </svg>
-                </div>
-                <span className="leading-relaxed">{error}</span>
-              </div>
-            )}
-
-            <div className="flex justify-center">
-              <Button
-                type="submit"
-                disabled={!idea.trim() || idea.trim().length < 10}
-                className="flex items-center space-x-3 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 disabled:bg-neutral-300 h-16 px-16 text-xl font-semibold rounded-full transition-all duration-300 hover:shadow-lg hover:shadow-neutral-900/20 hover:scale-105 text-white"
-              >
-                <Send className="h-5 w-5" />
-                <span>Create Prototype</span>
-              </Button>
-            </div>
-          </form>
-
-          {/* Minimal inspiration - Only show for new users or empty input */}
-          {(isFirstTime || !idea.trim()) && (
-            <div className="mt-24 text-center">
-              <p className="text-lg text-neutral-500 mb-8">Try something like:</p>
-              <div className="flex flex-wrap gap-3 justify-center max-w-2xl mx-auto">
-                {exampleIdeas.slice(0, 3).map((example, index) => (
-                  <button
-                    key={index}
-                    onClick={() => handleExampleClick(example)}
-                    className="px-6 py-3 text-sm text-neutral-600 hover:text-neutral-900 border border-neutral-200 hover:border-neutral-300 rounded-full transition-all duration-300 hover:bg-neutral-50 hover:scale-105"
-                  >
-                    {example.split(' ').slice(0, 4).join(' ')}...
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
       )}
 
