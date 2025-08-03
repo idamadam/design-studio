@@ -87,34 +87,44 @@ export class SimpleClaudeRunner {
         for await (const message of query({
           prompt: `Create a React prototype for: "${idea}"
 
-CONTEXT: You are creating a React component that will be displayed in a WebContainer. Focus solely on writing component code.
+CONTEXT: You are creating a rich, interactive React prototype that will be displayed in a WebContainer. Focus on building a comprehensive, engaging user experience.
 
 AVAILABLE RESOURCES:
-- shadcn/ui components are available (Button, Card, Input, Select, Badge, Textarea, etc.)
+- All shadcn/ui components (Button, Card, Input, Select, Badge, Textarea, Dialog, Popover, Tabs, etc.)
 - Tailwind CSS for styling
 - TypeScript support
-- Common packages: framer-motion, react-hook-form, zod, date-fns, etc.
+- Pre-installed packages: framer-motion, react-hook-form, zod, date-fns, recharts, etc.
 
-REQUIREMENTS:
+ARCHITECTURE REQUIREMENTS:
 - Create the main component in App.tsx
-- Use TypeScript with proper typing
-- Use existing shadcn/ui components only
-- Use Tailwind CSS for styling
-- Export as default function component
-- Make it interactive and functional
+- Build reusable subcomponents for complex functionality
+- Create additional component files as needed (components/FeatureName.tsx)
+- Use TypeScript with proper typing throughout
+- Implement state management with React hooks
+- Add form validation where appropriate (react-hook-form + zod)
+
+DESIGN & INTERACTION REQUIREMENTS:
 - Use modern design patterns (Linear/Figma/Airbnb aesthetic)
-- Neutral color palette with subtle shadows
-- Clean typography and smooth transitions
-- Professional, modern SaaS feel
+- Professional, clean SaaS interface
+- Smooth animations and transitions (framer-motion)
+- Interactive elements with proper hover/focus states
+- Responsive design that works across screen sizes
+- Rich data visualization where relevant (recharts)
+
+CONTENT & FUNCTIONALITY:
+- Include realistic, comprehensive mock data
+- Build working forms with validation
+- Add interactive features like filtering, sorting, search
+- Create multiple views/modes where applicable
+- Implement loading states and user feedback
+- Add contextual actions and micro-interactions
 
 IMPORTANT CONSTRAINTS:
 - Only edit/create files - do not run servers or bash commands
-- Use only available components, do not install packages
+- Use only available packages, do not install new ones
 - Focus on component code only, not development infrastructure
-- Include realistic mock data and working interactions
-- Consider responsive design
 
-Create the component that demonstrates the core functionality of "${idea}" with a professional, modern interface.`,
+Create a comprehensive, feature-rich prototype that demonstrates the full potential of "${idea}" with multiple subcomponents and rich interactions.`,
           abortController,
           options: {
             cwd: tempDir,
@@ -253,10 +263,10 @@ Create the component that demonstrates the core functionality of "${idea}" with 
         for await (const message of query({
           prompt: `MODIFICATION REQUEST: ${prompt}
 
-CONTEXT: You are modifying a React prototype component. Focus on updating the component code to fulfill the request.
+CONTEXT: You are enhancing a React prototype to be more rich and interactive. Feel free to add new subcomponents and features.
 
 AVAILABLE RESOURCES:
-- shadcn/ui components available (Button, Card, Input, Select, Badge, Textarea, etc.)
+- All shadcn/ui components (Button, Card, Input, Select, Badge, Textarea, Dialog, Popover, Tabs, etc.)
 - Tailwind CSS configured
 - TypeScript support
 - Existing packages: framer-motion, react-hook-form, zod, date-fns, recharts, etc.
@@ -264,17 +274,18 @@ AVAILABLE RESOURCES:
 YOUR TASK:
 ${prompt}
 
-GUIDELINES:
-- Modify the existing code to fulfill the request
-- Maintain the current design aesthetic
-- Ensure changes work with the existing component structure
-- Use TypeScript properly
-- Focus on the specific modification requested
-- Keep the component professional and polished
+ENHANCEMENT GUIDELINES:
+- Add new subcomponents if they improve the user experience
+- Create additional component files as needed
+- Enhance interactivity with animations and state management
+- Improve the visual design and user interface
+- Add comprehensive functionality beyond the basic request
+- Maintain the current design aesthetic while elevating it
+- Use TypeScript properly throughout
+- Consider adding forms, data visualization, or interactive features
 - Only edit files - do not run commands or start servers
-- Use existing components and packages only
 
-The main component file is App.tsx - modify it to implement the requested changes.`,
+The main component is App.tsx, but feel free to create supporting components to build a rich, engaging experience.`,
           abortController,
           options: {
             cwd: tempDir,
