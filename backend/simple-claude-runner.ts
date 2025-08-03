@@ -98,10 +98,28 @@ AVAILABLE RESOURCES:
 ARCHITECTURE REQUIREMENTS:
 - Create the main component in App.tsx
 - Build reusable subcomponents for complex functionality
-- Create additional component files as needed (components/FeatureName.tsx)
 - Use TypeScript with proper typing throughout
 - Implement state management with React hooks
 - Add form validation where appropriate (react-hook-form + zod)
+
+FILE ORGANIZATION:
+- Main component: App.tsx (required)
+- Additional components: components/ComponentName.tsx
+- Utility functions: utils/utilityName.ts  
+- Custom hooks: hooks/useHookName.ts
+- Types/interfaces: types/interfaces.ts
+- Constants: constants/index.ts
+
+IMPORT PATTERNS:
+- From App.tsx: import Component from "./components/ComponentName"
+- Between components: import utils from "../utils/utilityName"
+- Use relative imports, not absolute @/ paths
+
+EXAMPLES:
+✅ Correct: Create "components/UserCard.tsx" for a user card component
+✅ Correct: Create "utils/formatDate.ts" for date utilities  
+❌ Wrong: Create "src/components/UserCard.tsx" (src/ is auto-added)
+❌ Wrong: Create "UserCard.tsx" in root (should be in components/)
 
 DESIGN & INTERACTION REQUIREMENTS:
 - Use modern design patterns (Linear/Figma/Airbnb aesthetic)
@@ -276,7 +294,6 @@ ${prompt}
 
 ENHANCEMENT GUIDELINES:
 - Add new subcomponents if they improve the user experience
-- Create additional component files as needed
 - Enhance interactivity with animations and state management
 - Improve the visual design and user interface
 - Add comprehensive functionality beyond the basic request
@@ -284,6 +301,19 @@ ENHANCEMENT GUIDELINES:
 - Use TypeScript properly throughout
 - Consider adding forms, data visualization, or interactive features
 - Only edit files - do not run commands or start servers
+
+FILE ORGANIZATION:
+When creating new files, follow this structure:
+- components/NewComponentName.tsx
+- utils/newUtility.ts
+- hooks/useNewHook.ts
+- types/newTypes.ts
+- constants/newConstants.ts
+
+IMPORT PATTERNS:
+- Always use relative imports from the component's location
+- From App.tsx: import Component from "./components/ComponentName"
+- Between components: import utils from "../utils/utilityName"
 
 The main component is App.tsx, but feel free to create supporting components to build a rich, engaging experience.`,
           abortController,
