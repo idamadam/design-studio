@@ -268,13 +268,6 @@ export class SimpleDatabase {
     return stmt.all();
   }
 
-  async updatePrototype(id: string, code: string, files?: Record<string, string>): Promise<void> {
-    // Convert single code to files format if no files provided
-    const finalFiles = files || { 'current.tsx': code };
-    
-    // Add new version
-    await this.addPrototypeVersion(id, 'Update', finalFiles);
-  }
 
   async getPrototypeFiles(versionId: string): Promise<any> {
     const stmt = this.db.prepare('SELECT * FROM prototype_files WHERE id = ?');

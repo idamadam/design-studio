@@ -293,22 +293,9 @@ The main component file is current.tsx - modify it to implement the requested ch
           if (message.type === 'result') {
             console.log('✅ Claude SDK completed (modify)');
             
-            // Collect all modified files
+            // Collect all modified files and save new version
             const allFiles = await this.collectAllFiles(tempDir);
-            
-            // Get main component code (fallback logic)
-            let mainCode = '';
-            if (allFiles['current.tsx']) {
-              mainCode = allFiles['current.tsx'];
-            } else {
-              // Use first .tsx file found
-              const tsxFile = Object.keys(allFiles).find(f => f.endsWith('.tsx'));
-              mainCode = tsxFile ? allFiles[tsxFile] : prototype.component_code;
-            }
-            
-            // Save history entry and update prototype with all files
-            await this.savePrototypeHistory(prototypeId, prompt, mainCode);
-            await this.updatePrototype(prototypeId, mainCode, allFiles);
+            await this.addPrototypeVersion(prototypeId, prompt, allFiles);
             
             res.write(`data: ${JSON.stringify({ type: 'complete', id: prototypeId })}\n\n`);
             res.end();
@@ -351,17 +338,9 @@ The main component file is current.tsx - modify it to implement the requested ch
     return await db.getPrototype(id);
   }
 
-  private async savePrototypeHistory(prototypeId: string, prompt: string, code: string): Promise<void> {
-    // This will be implemented when we create the SimpleDatabase class
+  private async addPrototypeVersion(prototypeId: string, prompt: string, files: Record<string, string>): Promise<string> {
     const { SimpleDatabase } = await import('./simple-database');
     const db = new SimpleDatabase();
-    await db.savePrototypeHistory(prototypeId, prompt, code);
-  }
-
-  private async updatePrototype(id: string, code: string, files?: Record<string, string>): Promise<void> {
-    // This will be implemented when we create the SimpleDatabase class
-    const { SimpleDatabase } = await import('./simple-database');
-    const db = new SimpleDatabase();
-    await db.updatePrototype(id, code, files);
+    return await db.addPrototypeVersion(prototypeId, prompt, files);
   }
 }

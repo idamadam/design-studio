@@ -2,11 +2,17 @@ export interface PrototypeData {
   id: string;
   title: string;
   description?: string;
-  component_code: string;
-  files?: Record<string, string>;
+  current_version_id: string;
+  version_count: number;
+  version_ids: string;
   files_json?: string;
+  files?: Record<string, string>;
   created_at: string;
   updated_at: string;
+  // Computed fields for backward compatibility
+  component_code?: string;
+  last_modified?: string;
+  last_prompt?: string;
 }
 
 export interface StreamEvent {
@@ -102,12 +108,12 @@ export class SimpleApiClient {
     return this.handleSSE(response, onUpdate);
   }
 
-  async modifyPrototype(id: string, command: string, onUpdate: (event: StreamEvent) => void): Promise<void> {
+  async modifyPrototype(id: string, prompt: string, onUpdate: (event: StreamEvent) => void): Promise<void> {
     const headers = await this.getAuthHeaders();
     const response = await fetch(`${this.baseUrl}/api/prototypes/${id}/modify`, {
       method: 'POST',
       headers,
-      body: JSON.stringify({ command })
+      body: JSON.stringify({ prompt })
     });
 
     if (!response.ok) {
@@ -254,6 +260,54 @@ export class SimpleApiClient {
     }
     
     return response.json();
+  }
+
+  // Helper methods for working with new schema
+  getMainComponent(prototype: PrototypeData): string {
+    if (prototype.files) {
+      return prototype.files['App.tsx'] || 
+             prototype.files['src/App.tsx'] || 
+             prototype.files['current.tsx'] || 
+             '';
+    }
+    
+    if (prototype.files_json) {
+      try {
+        const files = JSON.parse(prototype.files_json);
+        return files['App.tsx'] || 
+               files['src/App.tsx'] || 
+               files['current.tsx'] || 
+               '';
+      } catch {
+        return '';
+      }
+    }
+    
+    return prototype.component_code || '';
+  }
+
+  getFiles(prototype: PrototypeData): Record<string, string> {
+    if (prototype.files) {
+      return prototype.files;
+    }
+    
+    if (prototype.files_json) {
+      try {
+        return JSON.parse(prototype.files_json);
+      } catch {
+        return {};
+      }
+    }
+    
+    return {};
+  }
+
+  getVersionIds(prototype: PrototypeData): string[] {
+    try {
+      return JSON.parse(prototype.version_ids || '[]');
+    } catch {
+      return [];
+    }
   }
 
   // Health check method for connectivity testing
