@@ -95,6 +95,14 @@ AVAILABLE RESOURCES:
 - TypeScript support
 - Pre-installed packages: framer-motion, react-hook-form, zod, date-fns, recharts, etc.
 
+COMPONENT USAGE GUIDELINES:
+- For toast notifications: Use "sonner" (import { toast } from "sonner"), NOT the deprecated "toaster" component
+- For form validation: Use react-hook-form with zod
+- For animations: Use framer-motion
+- For date handling: Use date-fns
+- For icons: Use only VALID lucide-react icons (Home, User, Settings, Search, Plus, X, ChevronDown, ChevronRight, Check, Star, Heart, Edit, Trash, Download, Upload, Mail, Phone, Calendar, Clock, etc.)
+- NEVER use non-existent icons like "Surprise" - always use standard lucide icon names
+
 ARCHITECTURE REQUIREMENTS:
 - Create the main component in App.tsx
 - Build reusable subcomponents for complex functionality
@@ -123,11 +131,20 @@ EXAMPLES:
 
 DESIGN & INTERACTION REQUIREMENTS:
 - Use modern design patterns (Linear/Figma/Airbnb aesthetic)
-- Professional, clean SaaS interface
+- Professional, clean SaaS interface with proper backgrounds and contrast
 - Smooth animations and transitions (framer-motion)
 - Interactive elements with proper hover/focus states
 - Responsive design that works across screen sizes
 - Rich data visualization where relevant (recharts)
+
+STYLING REQUIREMENTS:
+- Always use proper background colors: bg-background for main areas, bg-card for components
+- Ensure components have solid backgrounds, not transparent (use bg-white, bg-card, etc.)
+- Use shadcn/ui component variants properly (e.g., Button variant="default" not transparent)
+- Apply proper text colors: text-foreground, text-muted-foreground
+- Wrap main content in containers with bg-background or bg-white
+- Use proper spacing with Tailwind classes (p-4, p-6, etc.)
+- Ensure cards and modals have solid backgrounds with proper shadows
 
 CONTENT & FUNCTIONALITY:
 - Include realistic, comprehensive mock data
@@ -289,6 +306,14 @@ AVAILABLE RESOURCES:
 - TypeScript support
 - Existing packages: framer-motion, react-hook-form, zod, date-fns, recharts, etc.
 
+COMPONENT USAGE GUIDELINES:
+- For toast notifications: Use "sonner" (import { toast } from "sonner"), NOT the deprecated "toaster" component
+- For form validation: Use react-hook-form with zod
+- For animations: Use framer-motion
+- For date handling: Use date-fns
+- For icons: Use only VALID lucide-react icons (Home, User, Settings, Search, Plus, X, ChevronDown, ChevronRight, Check, Star, Heart, Edit, Trash, Download, Upload, Mail, Phone, Calendar, Clock, etc.)
+- NEVER use non-existent icons like "Surprise" - always use standard lucide icon names
+
 YOUR TASK:
 ${prompt}
 
@@ -301,6 +326,15 @@ ENHANCEMENT GUIDELINES:
 - Use TypeScript properly throughout
 - Consider adding forms, data visualization, or interactive features
 - Only edit files - do not run commands or start servers
+
+STYLING REQUIREMENTS:
+- Always use proper background colors: bg-background for main areas, bg-card for components
+- Ensure components have solid backgrounds, not transparent (use bg-white, bg-card, etc.)
+- Use shadcn/ui component variants properly (e.g., Button variant="default" not transparent)
+- Apply proper text colors: text-foreground, text-muted-foreground
+- Wrap main content in containers with bg-background or bg-white
+- Use proper spacing with Tailwind classes (p-4, p-6, etc.)
+- Ensure cards and modals have solid backgrounds with proper shadows
 
 FILE ORGANIZATION:
 When creating new files, follow this structure:
