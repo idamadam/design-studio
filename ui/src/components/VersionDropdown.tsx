@@ -8,11 +8,13 @@ import { ChevronDown, FileText } from 'lucide-react';
 
 interface VersionDropdownProps {
   prototypeId: string;
-  onVersionSelect?: (versionId: string) => void;
+  onVersionSelect?: (versionId: string, versionMetadata?: VersionMetadata) => void;
   refreshTrigger?: number; // Increment this to force refresh
+  currentVersionId?: string; // ID of the current version
+  viewingVersionId?: string | null; // ID of the version being viewed (null if viewing current)
 }
 
-export default function VersionDropdown({ prototypeId, onVersionSelect, refreshTrigger }: VersionDropdownProps) {
+export default function VersionDropdown({ prototypeId, onVersionSelect, refreshTrigger, currentVersionId, viewingVersionId }: VersionDropdownProps) {
   const [historyMetadata, setHistoryMetadata] = useState<HistoryMetadata | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -44,10 +46,18 @@ export default function VersionDropdown({ prototypeId, onVersionSelect, refreshT
 
   const currentVersion = historyMetadata.versions.find(v => v.is_current);
   const currentVersionNumber = currentVersion ? currentVersion.version_number : 1;
+  
+  // Determine what version we're currently viewing
+  const viewingVersion = viewingVersionId 
+    ? historyMetadata.versions.find(v => v.id === viewingVersionId)
+    : currentVersion;
+  
+  const displayVersionNumber = viewingVersion ? viewingVersion.version_number : currentVersionNumber;
+  const isViewingHistorical = viewingVersionId && viewingVersionId !== currentVersionId;
 
-  const handleVersionSelect = (versionId: string) => {
+  const handleVersionSelect = (version: VersionMetadata) => {
     if (onVersionSelect) {
-      onVersionSelect(versionId);
+      onVersionSelect(version.id, version);
     }
   };
 
@@ -82,10 +92,19 @@ export default function VersionDropdown({ prototypeId, onVersionSelect, refreshT
         <Button 
           variant="ghost" 
           size="sm" 
-          className="flex items-center space-x-2 text-neutral-700 hover:text-neutral-900 hover:bg-neutral-100 px-3 py-2 rounded-lg transition-all duration-200"
+          className={`flex items-center space-x-2 px-3 py-2 rounded-lg transition-all duration-200 ${
+            isViewingHistorical 
+              ? 'text-amber-700 hover:text-amber-900 hover:bg-amber-50 bg-amber-50' 
+              : 'text-neutral-700 hover:text-neutral-900 hover:bg-neutral-100'
+          }`}
         >
           <FileText className="h-4 w-4" />
-          <span className="text-sm font-medium">v{currentVersionNumber}</span>
+          <span className="text-sm font-medium">
+            {isViewingHistorical 
+              ? `v${displayVersionNumber} of ${historyMetadata.total_count}`
+              : `v${displayVersionNumber}`
+            }
+          </span>
           <ChevronDown className="h-3 w-3" />
         </Button>
       </DropdownMenuTrigger>
@@ -93,32 +112,47 @@ export default function VersionDropdown({ prototypeId, onVersionSelect, refreshT
         <div className="px-3 py-2 text-xs font-medium text-neutral-500 border-b">
           Version History ({historyMetadata.total_count} total)
         </div>
-        {historyMetadata.versions.slice(0, 10).map((version) => (
-          <DropdownMenuItem
-            key={version.id}
-            onClick={() => handleVersionSelect(version.id)}
-            className="flex flex-col items-start p-3 cursor-pointer hover:bg-neutral-50"
-          >
-            <div className="flex items-center justify-between w-full mb-1">
-              <div className="flex items-center space-x-2">
-                <span className="text-sm font-medium text-neutral-900">
-                  v{version.version_number}
-                </span>
-                {version.is_current && (
-                  <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">
-                    Current
+        {historyMetadata.versions.slice(0, 10).map((version) => {
+          const isViewing = viewingVersionId === version.id || (!viewingVersionId && version.is_current);
+          
+          return (
+            <DropdownMenuItem
+              key={version.id}
+              onClick={() => handleVersionSelect(version)}
+              className={`flex flex-col items-start p-3 cursor-pointer transition-colors ${
+                isViewing 
+                  ? 'bg-blue-50 hover:bg-blue-100 border-l-2 border-blue-500' 
+                  : 'hover:bg-neutral-50'
+              }`}
+            >
+              <div className="flex items-center justify-between w-full mb-1">
+                <div className="flex items-center space-x-2">
+                  <span className={`text-sm font-medium ${isViewing ? 'text-blue-900' : 'text-neutral-900'}`}>
+                    v{version.version_number}
                   </span>
-                )}
+                  {version.is_current && (
+                    <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">
+                      Current
+                    </span>
+                  )}
+                  {isViewing && !version.is_current && (
+                    <span className="text-xs bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full">
+                      Viewing
+                    </span>
+                  )}
+                </div>
+                <span className="text-xs text-neutral-500">
+                  {getRelativeTime(version.created_at)}
+                </span>
               </div>
-              <span className="text-xs text-neutral-500">
-                {getRelativeTime(version.created_at)}
-              </span>
-            </div>
-            <p className="text-xs text-neutral-600 leading-relaxed w-full text-left">
-              {generateSmartLabel(version.prompt)}
-            </p>
-          </DropdownMenuItem>
-        ))}
+              <p className={`text-xs leading-relaxed w-full text-left ${
+                isViewing ? 'text-blue-700' : 'text-neutral-600'
+              }`}>
+                {generateSmartLabel(version.prompt)}
+              </p>
+            </DropdownMenuItem>
+          );
+        })}
         {historyMetadata.total_count > 10 && (
           <div className="px-3 py-2 text-xs text-neutral-500 border-t bg-neutral-50">
             Showing {Math.min(historyMetadata.versions.length, 10)} of {historyMetadata.total_count} versions

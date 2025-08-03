@@ -3,14 +3,15 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { SignedIn, SignedOut, SignInButton } from '@clerk/nextjs';
-import { apiClient, PrototypeData, StreamEvent } from '@/lib/simple-api-client';
+import { apiClient, PrototypeData, StreamEvent, VersionMetadata, HistoryMetadata } from '@/lib/simple-api-client';
 import WebContainerWrapper from '@/components/WebContainerWrapper';
 import CreationPlaceholder from '@/components/CreationPlaceholder';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Send, Loader2 } from 'lucide-react';
+import { ArrowLeft, Send, Loader2, AlertTriangle, RotateCcw } from 'lucide-react';
 import MessageRenderer from '@/components/MessageRenderer';
 import ViewportControls, { ViewportSize } from '@/components/ViewportControls';
 import VersionDropdown from '@/components/VersionDropdown';
+import HistoricalContextCard from '@/components/HistoricalContextCard';
 
 // Unauthenticated Access Denied Component
 function UnauthenticatedPrototypePage() {
@@ -80,6 +81,13 @@ function AuthenticatedPrototypePage() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [writeFile, setWriteFile] = useState<((filePath: string, content: string) => Promise<void>) | null>(null);
   const [versionRefreshTrigger, setVersionRefreshTrigger] = useState(0);
+  
+  // History mode state
+  const [isInHistoryMode, setIsInHistoryMode] = useState(false);
+  const [viewingVersionId, setViewingVersionId] = useState<string | null>(null);
+  const [viewingVersionData, setViewingVersionData] = useState<VersionMetadata | null>(null);
+  const [versionSwitching, setVersionSwitching] = useState(false);
+  const [historyMetadataForCard, setHistoryMetadataForCard] = useState<HistoryMetadata | null>(null);
 
   // Stable callback to prevent WebContainer re-initialization
   const handleWebContainerReady = useCallback((writeFileFunc: (filePath: string, content: string) => Promise<void>) => {
@@ -247,6 +255,92 @@ function AuthenticatedPrototypePage() {
     setCommand('');
   };
 
+  const handleVersionSwitch = async (versionId: string, versionMetadata?: VersionMetadata) => {
+    if (!writeFile) {
+      console.error('WebContainer writeFile function not available');
+      return;
+    }
+
+    setVersionSwitching(true);
+    
+    try {
+      // If switching to current version, exit history mode
+      if (prototype && versionId === prototype.current_version_id) {
+        await returnToCurrent();
+        return;
+      }
+
+      // Load the historical version files
+      const versionData = await apiClient.getPrototypeFiles(versionId);
+      const files = JSON.parse(versionData.files_json);
+
+      // Update WebContainer with historical files
+      for (const [filePath, content] of Object.entries(files)) {
+        if (content && typeof content === 'string' && content.trim()) {
+          await writeFile(filePath, content);
+        }
+      }
+
+      // Set history mode state
+      setIsInHistoryMode(true);
+      setViewingVersionId(versionId);
+      setViewingVersionData(versionMetadata || {
+        id: versionId,
+        version_number: 0, // Will be updated when metadata loads
+        prompt: 'Loading...',
+        created_at: new Date().toISOString(),
+        is_current: false
+      });
+
+      // Load history metadata for the context card
+      if (!historyMetadataForCard) {
+        try {
+          const metadata = await apiClient.getPrototypeHistoryMetadata(prototypeId as string);
+          setHistoryMetadataForCard(metadata);
+        } catch (error) {
+          console.error('Failed to load history metadata for context card:', error);
+        }
+      }
+
+    } catch (error) {
+      console.error('Failed to switch to version:', error);
+      // TODO: Show error toast
+    } finally {
+      setVersionSwitching(false);
+    }
+  };
+
+  const returnToCurrent = async () => {
+    if (!writeFile || !prototype) {
+      return;
+    }
+
+    setVersionSwitching(true);
+
+    try {
+      // Load current version files
+      const currentFiles = apiClient.getFiles(prototype);
+      
+      // Update WebContainer with current files
+      for (const [filePath, content] of Object.entries(currentFiles)) {
+        if (content && typeof content === 'string' && content.trim()) {
+          await writeFile(filePath, content);
+        }
+      }
+
+      // Exit history mode
+      setIsInHistoryMode(false);
+      setViewingVersionId(null);
+      setViewingVersionData(null);
+
+    } catch (error) {
+      console.error('Failed to return to current version:', error);
+      // TODO: Show error toast
+    } finally {
+      setVersionSwitching(false);
+    }
+  };
+
 
   if (loading) {
     return (
@@ -313,6 +407,39 @@ function AuthenticatedPrototypePage() {
 
   return (
     <div className="min-h-screen bg-neutral-50 flex flex-col">
+      {/* History Mode Header Strip */}
+      {isInHistoryMode && viewingVersionData && (
+        <div className="bg-amber-100 border-b border-amber-200 px-6 py-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-3">
+              <AlertTriangle className="h-4 w-4 text-amber-600" />
+              <span className="text-sm font-medium text-amber-800">
+                History Mode - Viewing v{viewingVersionData.version_number}
+                {prototype && ` of ${prototype.version_count}`}
+              </span>
+            </div>
+            <Button
+              onClick={returnToCurrent}
+              disabled={versionSwitching}
+              size="sm"
+              className="bg-amber-600 hover:bg-amber-700 text-white px-4 py-1.5 h-auto text-xs font-medium"
+            >
+              {versionSwitching ? (
+                <>
+                  <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                  Switching...
+                </>
+              ) : (
+                <>
+                  <RotateCcw className="h-3 w-3 mr-1" />
+                  Return to Current
+                </>
+              )}
+            </Button>
+          </div>
+        </div>
+      )}
+      
       {/* Header - Full-width modern style */}
       <div className="bg-white border-b border-neutral-200 shadow-sm">
         <div className="w-full px-6 py-4">
@@ -355,9 +482,10 @@ function AuthenticatedPrototypePage() {
                   <VersionDropdown 
                     prototypeId={prototypeId as string}
                     refreshTrigger={versionRefreshTrigger}
-                    onVersionSelect={(versionId) => {
-                      // TODO: Implement version switching in Phase 2
-                      console.log('Version selected:', versionId);
+                    currentVersionId={prototype.current_version_id}
+                    viewingVersionId={viewingVersionId}
+                    onVersionSelect={(versionId, versionMetadata) => {
+                      handleVersionSwitch(versionId, versionMetadata);
                     }}
                   />
                 </>
@@ -411,8 +539,21 @@ function AuthenticatedPrototypePage() {
           </div>
         </div>
 
-        {/* Command Panel - Figma-style sidebar */}
-        <div className="w-96 bg-white border-l border-neutral-200 flex flex-col shadow-sm min-h-0">
+        {/* Command Panel / Historical Context Card */}
+        {isInHistoryMode && viewingVersionData ? (
+          <HistoricalContextCard
+            viewingVersionData={viewingVersionData}
+            historyMetadata={historyMetadataForCard || undefined}
+            totalVersions={prototype?.version_count || 1}
+            onReturnToCurrent={returnToCurrent}
+            onVersionSelect={(versionId, versionMetadata) => {
+              handleVersionSwitch(versionId, versionMetadata);
+            }}
+            isReturning={versionSwitching}
+          />
+        ) : (
+          /* Command Panel - Figma-style sidebar */
+          <div className="w-96 bg-white border-l border-neutral-200 flex flex-col shadow-sm min-h-0">
           {/* Header */}
           <div className="p-6 border-b border-neutral-200">
             <h2 className="text-lg font-semibold text-neutral-900">
@@ -535,7 +676,8 @@ function AuthenticatedPrototypePage() {
               </div>
             )}
           </div>
-        </div>
+          </div>
+        )}
       </div>
     </div>
   );
