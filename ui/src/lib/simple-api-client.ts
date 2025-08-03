@@ -22,6 +22,20 @@ export interface PrototypeFiles {
   created_at: string;
 }
 
+export interface VersionMetadata {
+  id: string;
+  version_number: number;
+  prompt: string;
+  created_at: string;
+  is_current: boolean;
+}
+
+export interface HistoryMetadata {
+  versions: VersionMetadata[];
+  total_count: number;
+  showing_recent: number;
+}
+
 export interface StreamEvent {
   type: 'output' | 'error' | 'complete' | 'failed';
   message?: string;
@@ -260,6 +274,25 @@ export class SimpleApiClient {
     });
     
     if (!response.ok) {
+      if (response.status === 401) {
+        throw new Error('Authentication required');
+      }
+      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    }
+    
+    return response.json();
+  }
+
+  async getPrototypeHistoryMetadata(id: string): Promise<HistoryMetadata> {
+    const headers = await this.getAuthHeaders();
+    const response = await fetch(`${this.baseUrl}/api/prototypes/${id}/history/metadata`, {
+      headers
+    });
+    
+    if (!response.ok) {
+      if (response.status === 404) {
+        throw new Error('Prototype not found');
+      }
       if (response.status === 401) {
         throw new Error('Authentication required');
       }

@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { ArrowLeft, Send, Loader2 } from 'lucide-react';
 import MessageRenderer from '@/components/MessageRenderer';
 import ViewportControls, { ViewportSize } from '@/components/ViewportControls';
+import VersionDropdown from '@/components/VersionDropdown';
 
 // Unauthenticated Access Denied Component
 function UnauthenticatedPrototypePage() {
@@ -78,6 +79,7 @@ function AuthenticatedPrototypePage() {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [writeFile, setWriteFile] = useState<((filePath: string, content: string) => Promise<void>) | null>(null);
+  const [versionRefreshTrigger, setVersionRefreshTrigger] = useState(0);
 
   // Stable callback to prevent WebContainer re-initialization
   const handleWebContainerReady = useCallback((writeFileFunc: (filePath: string, content: string) => Promise<void>) => {
@@ -224,6 +226,9 @@ function AuthenticatedPrototypePage() {
             console.error('Failed to reload prototype:', error);
           }
           
+          // Trigger version dropdown refresh
+          setVersionRefreshTrigger(prev => prev + 1);
+          
           setCommand(''); // Clear command on success
         } else if (event.type === 'failed') {
           setMessages(prev => [...prev, `❌ Failed to modify prototype: ${event.error || 'Unknown error'}`]);
@@ -312,8 +317,9 @@ function AuthenticatedPrototypePage() {
       <div className="bg-white border-b border-neutral-200 shadow-sm">
         <div className="w-full px-6 py-4">
           <div className="flex items-center justify-between">
-            {/* Left: Navigation and Title */}
+            {/* Left: Navigation, Title, and Version Dropdown */}
             <div className="flex items-center space-x-4 min-w-0 flex-1">
+              {/* Back Button */}
               <Button
                 variant="ghost"
                 size="sm"
@@ -326,7 +332,8 @@ function AuthenticatedPrototypePage() {
               
               <div className="h-5 w-px bg-neutral-300 flex-shrink-0" />
               
-              <div className="flex flex-col min-w-0 flex-1">
+              {/* Title */}
+              <div className="flex flex-col min-w-0">
                 <h1 className="text-lg font-semibold text-neutral-900 leading-tight truncate">
                   {isCreating ? 'Creating Prototype...' : prototype?.title}
                 </h1>
@@ -340,17 +347,34 @@ function AuthenticatedPrototypePage() {
                   </p>
                 )}
               </div>
+
+              {/* Version Dropdown - positioned between title and viewport */}
+              {!isCreating && prototype && (
+                <>
+                  <div className="h-5 w-px bg-neutral-300 flex-shrink-0" />
+                  <VersionDropdown 
+                    prototypeId={prototypeId as string}
+                    refreshTrigger={versionRefreshTrigger}
+                    onVersionSelect={(versionId) => {
+                      // TODO: Implement version switching in Phase 2
+                      console.log('Version selected:', versionId);
+                    }}
+                  />
+                </>
+              )}
             </div>
 
             {/* Right: Controls and Metadata */}
             <div className="flex items-center space-x-4 flex-shrink-0">
               {!isCreating && (
                 <>
+                  <div className="h-5 w-px bg-neutral-300 flex-shrink-0" />
                   <ViewportControls 
                     onViewportChange={setViewport}
                     currentViewport={viewport}
                   />
                   
+                  <div className="h-5 w-px bg-neutral-300 flex-shrink-0" />
                   <div className="text-xs text-neutral-500 font-medium bg-neutral-100 px-3 py-1.5 rounded-full">
                     Updated {new Date(prototype!.updated_at).toLocaleDateString('en-US', {
                       month: 'short',
