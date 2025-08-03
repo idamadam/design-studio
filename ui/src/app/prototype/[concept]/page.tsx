@@ -194,6 +194,9 @@ function AuthenticatedPrototypePage() {
           setMessages(prev => [...prev, `ERROR: ${event.message}`]);
         } else if (event.type === 'complete') {
           try {
+            // Clear runtime errors on successful modification
+            setRuntimeError(null);
+            
             // Reload the prototype to get fresh data
             const updatedPrototype = await apiClient.getPrototype(prototypeId as string);
             setPrototype(updatedPrototype);
@@ -280,6 +283,8 @@ function AuthenticatedPrototypePage() {
     }
     lastSwitchTime.current = now;
 
+    // Clear runtime errors when switching versions
+    setRuntimeError(null);
     setVersionSwitching(true);
     
     try {
@@ -377,6 +382,8 @@ function AuthenticatedPrototypePage() {
       return;
     }
 
+    // Clear runtime errors when returning to current version
+    setRuntimeError(null);
     setVersionSwitching(true);
 
     try {

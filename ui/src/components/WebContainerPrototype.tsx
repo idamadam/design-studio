@@ -244,6 +244,8 @@ export default function WebContainerPrototype({
         await new Promise(resolve => setTimeout(resolve, 1000));
         updateLoadingStep('Loading prototype', 'completed');
         
+        // Clear any previous errors on successful initialization
+        setError(null);
         setLoading(false);
       } catch (err) {
         console.error('WebContainer initialization failed:', err);
@@ -277,7 +279,16 @@ export default function WebContainerPrototype({
       }
 
       const errorInfo = event.data.errorInfo;
-      if (!errorInfo) return;
+      
+      // Validate error info structure before processing
+      if (!errorInfo || typeof errorInfo !== 'object') {
+        return;
+      }
+      
+      // Ensure required fields are present and non-empty
+      if (!errorInfo.type || !errorInfo.message || typeof errorInfo.message !== 'string' || errorInfo.message.trim() === '') {
+        return;
+      }
 
       console.error('[WebContainer Runtime Error]', errorInfo);
 
@@ -327,6 +338,12 @@ export default function WebContainerPrototype({
       // Update the existing error state to show in UI
       if (friendlyMessage) {
         setError(friendlyMessage);
+        
+        // Auto-clear runtime errors after 30 seconds to prevent stale error states
+        // This doesn't interfere with immediate operations but cleans up old errors
+        setTimeout(() => {
+          setError(prev => prev === friendlyMessage ? null : prev);
+        }, 30000);
       }
     };
 
