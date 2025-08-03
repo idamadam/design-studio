@@ -208,19 +208,19 @@ export class SimpleDatabase {
   async savePrototype(id: string, title: string, code: string, description?: string, files?: Record<string, string>): Promise<void> {
     // Convert single code to files format if no files provided
     const finalFiles = files || { 'current.tsx': code };
-    
-    // Create initial version
     const versionId = randomUUID();
+    
+    // Step 1: Create prototype metadata first (to satisfy foreign key)
+    this.db.prepare(`
+      INSERT INTO prototypes (id, title, description, current_version_id, created_at, updated_at)
+      VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+    `).run(id, title, description || '', versionId);
+    
+    // Step 2: Create initial version (foreign key now satisfied)
     this.db.prepare(`
       INSERT INTO prototype_files (id, prototype_id, prompt, files_json, created_at)
       VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
     `).run(versionId, id, 'Initial version', JSON.stringify(finalFiles));
-    
-    // Create or update prototype metadata
-    this.db.prepare(`
-      INSERT OR REPLACE INTO prototypes (id, title, description, current_version_id, updated_at)
-      VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
-    `).run(id, title, description || '', versionId);
   }
 
   async addPrototypeVersion(prototypeId: string, prompt: string, files: Record<string, string>): Promise<string> {
