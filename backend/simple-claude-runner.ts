@@ -97,7 +97,7 @@ ENVIRONMENT SETUP:
 - Common packages available: framer-motion, react-hook-form, zod, date-fns, etc.
 
 REQUIREMENTS:
-- Create the main component in current.tsx
+- Create the main component in App.tsx
 - Use TypeScript with proper typing
 - Use shadcn/ui components (Button, Card, Input, Select, Badge, Textarea, etc.)
 - Use Tailwind CSS for styling
@@ -141,13 +141,15 @@ Create the component that demonstrates the core functionality of "${idea}" with 
             // Collect all generated files
             const allFiles = await this.collectAllFiles(tempDir);
             
-            // Get main component code (fallback to current.tsx if available)
-            const currentPath = path.join(tempDir, 'current.tsx');
+            // Get main component code (prioritize App.tsx)
             let mainCode = '';
-            try {
-              mainCode = await fs.readFile(currentPath, 'utf-8');
-            } catch {
-              // If no current.tsx, use first .tsx file found
+            if (allFiles['App.tsx']) {
+              mainCode = allFiles['App.tsx'];
+            } else if (allFiles['current.tsx']) {
+              // Fallback to current.tsx for existing prototypes
+              mainCode = allFiles['current.tsx'];
+            } else {
+              // If no main component found, use first .tsx file
               const tsxFile = Object.keys(allFiles).find(f => f.endsWith('.tsx'));
               mainCode = tsxFile ? allFiles[tsxFile] : '';
             }
@@ -221,8 +223,8 @@ Create the component that demonstrates the core functionality of "${idea}" with 
           await fs.writeFile(fullPath, content as string);
         }
       } else {
-        // Fallback: write main component as current.tsx
-        const currentPath = path.join(tempDir, 'current.tsx');
+        // Fallback: write main component as App.tsx
+        const currentPath = path.join(tempDir, 'App.tsx');
         await fs.writeFile(currentPath, prototype.component_code);
       }
 
@@ -270,7 +272,7 @@ GUIDELINES:
 - Focus on the specific modification requested
 - Keep the component professional and polished
 
-The main component file is current.tsx - modify it to implement the requested changes.`,
+The main component file is App.tsx - modify it to implement the requested changes.`,
           abortController,
           options: {
             cwd: tempDir,

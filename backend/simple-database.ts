@@ -88,6 +88,56 @@ export class SimpleDatabase {
     console.log(`Database backed up to: ${backupPath}`);
   }
 
+  // Public method for creating backups before manual operations
+  public createBackup(): string {
+    const backupPath = `${this.dbPath}.backup-ds34-${Date.now()}`;
+    copyFileSync(this.dbPath, backupPath);
+    console.log(`✅ Database backup created: ${backupPath}`);
+    return backupPath;
+  }
+
+  // Validation methods for file format migration
+  public validateFileFormatMigration(): { currentTsxCount: number, appTsxCount: number, totalFiles: number } {
+    const currentTsxResult = this.db.prepare(`
+      SELECT COUNT(*) as count 
+      FROM prototype_files 
+      WHERE files_json LIKE '%"current.tsx":%'
+    `).get() as { count: number };
+
+    const appTsxResult = this.db.prepare(`
+      SELECT COUNT(*) as count 
+      FROM prototype_files 
+      WHERE files_json LIKE '%"App.tsx":%'
+    `).get() as { count: number };
+
+    const totalResult = this.db.prepare(`
+      SELECT COUNT(*) as count 
+      FROM prototype_files
+    `).get() as { count: number };
+
+    return {
+      currentTsxCount: currentTsxResult.count,
+      appTsxCount: appTsxResult.count,
+      totalFiles: totalResult.count
+    };
+  }
+
+  // Execute the file format migration
+  public migrateFileFormat(): { migrated: number, backupPath: string } {
+    // Create backup first
+    const backupPath = this.createBackup();
+    
+    // Run migration
+    const result = this.db.prepare(`
+      UPDATE prototype_files 
+      SET files_json = REPLACE(files_json, '"current.tsx":', '"App.tsx":')
+      WHERE files_json LIKE '%"current.tsx":%'
+    `).run();
+
+    console.log(`✅ Migrated ${result.changes} files from current.tsx to App.tsx`);
+    return { migrated: result.changes, backupPath };
+  }
+
   private createNewSchema(): void {
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS prototypes (
@@ -151,11 +201,11 @@ export class SimpleDatabase {
           files = JSON.parse(legacy.files_json);
         } catch (error) {
           console.warn(`Failed to parse files_json for ${legacy.id}, using component_code fallback`);
-          files = { 'current.tsx': legacy.component_code };
+          files = { 'App.tsx': legacy.component_code };
         }
       } else {
         // Convert component_code to files format  
-        files = { 'current.tsx': legacy.component_code };
+        files = { 'App.tsx': legacy.component_code };
       }
       
       const versionId = randomUUID();
@@ -253,8 +303,6 @@ export class SimpleDatabase {
     const result = stmt.get(id) as any;
     if (result && result.files_json) {
       result.files = JSON.parse(result.files_json);
-      // Extract main component for backward compatibility
-      result.component_code = this.getMainComponent(result.files);
     }
     return result;
   }
@@ -298,7 +346,7 @@ export class SimpleDatabase {
 
   // Legacy methods for backward compatibility
   async savePrototypeHistory(prototypeId: string, prompt: string, code: string): Promise<void> {
-    await this.addPrototypeVersion(prototypeId, prompt, { 'current.tsx': code });
+    await this.addPrototypeVersion(prototypeId, prompt, { 'App.tsx': code });
   }
 
   close(): void {

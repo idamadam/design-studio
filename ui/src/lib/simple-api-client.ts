@@ -9,8 +9,6 @@ export interface PrototypeData {
   files?: Record<string, string>;
   created_at: string;
   updated_at: string;
-  // Computed fields for backward compatibility
-  component_code?: string;
   last_modified?: string;
   last_prompt?: string;
 }
@@ -283,7 +281,7 @@ export class SimpleApiClient {
       }
     }
     
-    return prototype.component_code || '';
+    return '';
   }
 
   getFiles(prototype: PrototypeData): Record<string, string> {
