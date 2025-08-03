@@ -1173,6 +1173,7 @@ async function createProjectStructure(prototype: PrototypeData, prototypeId: str
             'date-fns': '^3.0.0',
             'react-hook-form': '^7.48.0',
             'zod': '^3.22.0',
+            '@hookform/resolvers': '^3.3.0',
             '@tanstack/react-query': '^5.0.0',
             'axios': '^1.6.0',
             'recharts': '^2.10.0',
@@ -1492,7 +1493,10 @@ async function installDependencies(container: WebContainer, prototypeId: string,
       'class-variance-authority@^0.7.0',
       'clsx@^2.0.0',
       'lucide-react@^0.300.0',
-      'tailwind-merge@^2.0.0'
+      'tailwind-merge@^2.0.0',
+      'react-hook-form@^7.48.0',
+      'zod@^3.22.0',
+      '@hookform/resolvers@^3.3.0'
     ];
     
     onProgress?.(`Installing ${essentialPackages.length} essential packages...`);
