@@ -129,6 +129,36 @@ app.get('/api/prototypes/:id/history', requireAuth, async (req, res) => {
   }
 });
 
+// Get prototype history metadata (PROTECTED) - for version dropdown
+app.get('/api/prototypes/:id/history/metadata', requireAuth, async (req, res) => {
+  try {
+    const metadata = await db.getPrototypeHistoryMetadata(req.params.id);
+    return res.json(metadata);
+  } catch (error) {
+    console.error('Failed to get prototype history metadata:', error);
+    if (error instanceof Error && error.message === 'Prototype not found') {
+      return res.status(404).json({ error: 'Prototype not found' });
+    }
+    return res.status(500).json({ error: 'Failed to get prototype history metadata' });
+  }
+});
+
+// Get specific prototype version files (PROTECTED) - for version switching
+app.get('/api/prototype-files/:versionId', requireAuth, async (req, res) => {
+  try {
+    const versionData = await db.getPrototypeFiles(req.params.versionId);
+    
+    if (!versionData) {
+      return res.status(404).json({ error: 'Prototype files not found' });
+    }
+    
+    return res.json(versionData);
+  } catch (error) {
+    console.error('Failed to get prototype files:', error);
+    return res.status(500).json({ error: 'Failed to get prototype files' });
+  }
+});
+
 const PORT = parseInt(process.env.PORT || '3001', 10);
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`🚀 Simple server running on port ${PORT}`);

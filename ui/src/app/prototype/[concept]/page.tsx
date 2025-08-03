@@ -3,13 +3,16 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { SignedIn, SignedOut, SignInButton } from '@clerk/nextjs';
-import { apiClient, PrototypeData, StreamEvent } from '@/lib/simple-api-client';
+import { apiClient, PrototypeData, StreamEvent, VersionMetadata, HistoryMetadata } from '@/lib/simple-api-client';
 import WebContainerWrapper from '@/components/WebContainerWrapper';
 import CreationPlaceholder from '@/components/CreationPlaceholder';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Send, Loader2 } from 'lucide-react';
+import { ArrowLeft, Send, Loader2, AlertTriangle, RotateCcw } from 'lucide-react';
 import MessageRenderer from '@/components/MessageRenderer';
 import ViewportControls, { ViewportSize } from '@/components/ViewportControls';
+import VersionDropdown from '@/components/VersionDropdown';
+import HistoricalContextCard from '@/components/HistoricalContextCard';
+import { toast } from 'sonner';
 
 // Unauthenticated Access Denied Component
 function UnauthenticatedPrototypePage() {
@@ -78,6 +81,25 @@ function AuthenticatedPrototypePage() {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [writeFile, setWriteFile] = useState<((filePath: string, content: string) => Promise<void>) | null>(null);
+  const [versionRefreshTrigger, setVersionRefreshTrigger] = useState(0);
+  
+  // History mode state
+  const [isInHistoryMode, setIsInHistoryMode] = useState(false);
+  const [viewingVersionId, setViewingVersionId] = useState<string | null>(null);
+  const [viewingVersionData, setViewingVersionData] = useState<VersionMetadata | null>(null);
+  const [versionSwitching, setVersionSwitching] = useState(false);
+  const [historyMetadataForCard, setHistoryMetadataForCard] = useState<HistoryMetadata | null>(null);
+  
+  // Toast notifications using Sonner
+  
+  // Live region for screen reader announcements
+  const [liveMessage, setLiveMessage] = useState('');
+  
+  // Runtime error handling
+  const [runtimeError, setRuntimeError] = useState<{ message: string; suggestedFix?: string } | null>(null);
+  
+  // Debouncing for version switching
+  const lastSwitchTime = useRef(0);
 
   // Stable callback to prevent WebContainer re-initialization
   const handleWebContainerReady = useCallback((writeFileFunc: (filePath: string, content: string) => Promise<void>) => {
@@ -172,6 +194,9 @@ function AuthenticatedPrototypePage() {
           setMessages(prev => [...prev, `ERROR: ${event.message}`]);
         } else if (event.type === 'complete') {
           try {
+            // Clear runtime errors on successful modification
+            setRuntimeError(null);
+            
             // Reload the prototype to get fresh data
             const updatedPrototype = await apiClient.getPrototype(prototypeId as string);
             setPrototype(updatedPrototype);
@@ -224,6 +249,9 @@ function AuthenticatedPrototypePage() {
             console.error('Failed to reload prototype:', error);
           }
           
+          // Trigger version dropdown refresh
+          setVersionRefreshTrigger(prev => prev + 1);
+          
           setCommand(''); // Clear command on success
         } else if (event.type === 'failed') {
           setMessages(prev => [...prev, `❌ Failed to modify prototype: ${event.error || 'Unknown error'}`]);
@@ -240,6 +268,151 @@ function AuthenticatedPrototypePage() {
   const handleCloseOutput = () => {
     setMessages([]);
     setCommand('');
+  };
+
+  const handleVersionSwitch = async (versionId: string, versionMetadata?: VersionMetadata) => {
+    if (!writeFile) {
+      toast.error('Please wait for the prototype to finish loading.');
+      return;
+    }
+
+    // Debounce rapid clicking (500ms minimum between switches)
+    const now = Date.now();
+    if (now - lastSwitchTime.current < 500) {
+      return;
+    }
+    lastSwitchTime.current = now;
+
+    // Clear runtime errors when switching versions
+    setRuntimeError(null);
+    setVersionSwitching(true);
+    
+    try {
+      // If switching to current version, exit history mode
+      if (prototype && versionId === prototype.current_version_id) {
+        await returnToCurrent();
+        return;
+      }
+
+      // Load the historical version files
+      const versionData = await apiClient.getPrototypeFiles(versionId);
+      
+      // Validate and parse files data
+      if (!versionData.files_json) {
+        throw new Error('Version data is incomplete');
+      }
+      
+      let files: Record<string, string>;
+      try {
+        files = JSON.parse(versionData.files_json);
+        if (!files || typeof files !== 'object') {
+          throw new Error('Invalid file data format');
+        }
+      } catch {
+        throw new Error('Version data is corrupted');
+      }
+
+      // Update WebContainer with historical files
+      for (const [filePath, content] of Object.entries(files)) {
+        if (content && typeof content === 'string' && content.trim()) {
+          await writeFile(filePath, content);
+        }
+      }
+
+      // Set history mode state
+      setIsInHistoryMode(true);
+      setViewingVersionId(versionId);
+      setViewingVersionData(versionMetadata || {
+        id: versionId,
+        version_number: 0, // Will be updated when metadata loads
+        prompt: 'Loading...',
+        created_at: new Date().toISOString(),
+        is_current: false
+      });
+
+      // Load history metadata for the context card
+      if (!historyMetadataForCard) {
+        try {
+          const metadata = await apiClient.getPrototypeHistoryMetadata(prototypeId as string);
+          setHistoryMetadataForCard(metadata);
+        } catch (error) {
+          console.error('Failed to load history metadata for context card:', error);
+          // Don't show toast for this as it's not critical and happens in background
+        }
+      }
+
+      // Show success message and announce to screen readers
+      const versionNumber = versionMetadata?.version_number || 'historical';
+      toast.success(`Switched to version ${versionNumber}`);
+      setLiveMessage(`Switched to version ${versionNumber}. Now viewing historical version.`);
+      setTimeout(() => setLiveMessage(''), 3000);
+
+    } catch (error) {
+      console.error('Failed to switch to version:', error);
+      
+      // Show user-friendly error message based on error type
+      if (error instanceof Error) {
+        if (error.message.includes('not found')) {
+          toast.error('This version is no longer available.');
+        } else if (error.message.includes('corrupted')) {
+          toast.error('Version data is corrupted. Please try a different version.');
+        } else if (error.message.includes('incomplete')) {
+          toast.error('Version data is incomplete. Please try a different version.');
+        } else if (error.message.includes('Failed to fetch')) {
+          toast.error('Unable to load version. Please check your connection and try again.');
+        } else {
+          toast.error('Failed to load version. Please try again.');
+        }
+      } else {
+        toast.error('An unexpected error occurred. Please try again.');
+      }
+    } finally {
+      setVersionSwitching(false);
+    }
+  };
+
+  const handleRuntimeError = (message: string, suggestedFix?: string) => {
+    setRuntimeError({ message, suggestedFix });
+    // Auto-clear after 10 seconds if user doesn't interact
+    setTimeout(() => setRuntimeError(null), 10000);
+  };
+
+  const returnToCurrent = async () => {
+    if (!writeFile || !prototype) {
+      return;
+    }
+
+    // Clear runtime errors when returning to current version
+    setRuntimeError(null);
+    setVersionSwitching(true);
+
+    try {
+      // Load current version files
+      const currentFiles = apiClient.getFiles(prototype);
+      
+      // Update WebContainer with current files
+      for (const [filePath, content] of Object.entries(currentFiles)) {
+        if (content && typeof content === 'string' && content.trim()) {
+          await writeFile(filePath, content);
+        }
+      }
+
+      // Exit history mode
+      setIsInHistoryMode(false);
+      setViewingVersionId(null);
+      setViewingVersionData(null);
+
+      // Show success message and announce to screen readers
+      toast.success('Returned to current version');
+      setLiveMessage('Returned to current version. Now viewing the latest version.');
+      setTimeout(() => setLiveMessage(''), 3000);
+
+    } catch (error) {
+      console.error('Failed to return to current version:', error);
+      toast.error('Failed to return to current version. Please refresh the page.');
+    } finally {
+      setVersionSwitching(false);
+    }
   };
 
 
@@ -308,12 +481,46 @@ function AuthenticatedPrototypePage() {
 
   return (
     <div className="min-h-screen bg-neutral-50 flex flex-col">
+      {/* History Mode Header Strip */}
+      {isInHistoryMode && viewingVersionData && (
+        <div className="bg-amber-100 border-b border-amber-200 px-6 py-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-3">
+              <AlertTriangle className="h-4 w-4 text-amber-600" />
+              <span className="text-sm font-medium text-amber-800">
+                History Mode - Viewing v{viewingVersionData.version_number}
+                {prototype && ` of ${prototype.version_count}`}
+              </span>
+            </div>
+            <Button
+              onClick={returnToCurrent}
+              disabled={versionSwitching}
+              size="sm"
+              className="bg-amber-600 hover:bg-amber-700 text-white px-4 py-1.5 h-auto text-xs font-medium"
+            >
+              {versionSwitching ? (
+                <>
+                  <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                  Switching...
+                </>
+              ) : (
+                <>
+                  <RotateCcw className="h-3 w-3 mr-1" />
+                  Return to Current
+                </>
+              )}
+            </Button>
+          </div>
+        </div>
+      )}
+      
       {/* Header - Full-width modern style */}
       <div className="bg-white border-b border-neutral-200 shadow-sm">
         <div className="w-full px-6 py-4">
           <div className="flex items-center justify-between">
-            {/* Left: Navigation and Title */}
+            {/* Left: Navigation, Title, and Version Dropdown */}
             <div className="flex items-center space-x-4 min-w-0 flex-1">
+              {/* Back Button */}
               <Button
                 variant="ghost"
                 size="sm"
@@ -326,7 +533,8 @@ function AuthenticatedPrototypePage() {
               
               <div className="h-5 w-px bg-neutral-300 flex-shrink-0" />
               
-              <div className="flex flex-col min-w-0 flex-1">
+              {/* Title */}
+              <div className="flex flex-col min-w-0">
                 <h1 className="text-lg font-semibold text-neutral-900 leading-tight truncate">
                   {isCreating ? 'Creating Prototype...' : prototype?.title}
                 </h1>
@@ -340,17 +548,35 @@ function AuthenticatedPrototypePage() {
                   </p>
                 )}
               </div>
+
+              {/* Version Dropdown - positioned between title and viewport */}
+              {!isCreating && prototype && (
+                <>
+                  <div className="h-5 w-px bg-neutral-300 flex-shrink-0" />
+                  <VersionDropdown 
+                    prototypeId={prototypeId as string}
+                    refreshTrigger={versionRefreshTrigger}
+                    currentVersionId={prototype.current_version_id}
+                    viewingVersionId={viewingVersionId}
+                    onVersionSelect={(versionId, versionMetadata) => {
+                      handleVersionSwitch(versionId, versionMetadata);
+                    }}
+                  />
+                </>
+              )}
             </div>
 
             {/* Right: Controls and Metadata */}
             <div className="flex items-center space-x-4 flex-shrink-0">
               {!isCreating && (
                 <>
+                  <div className="h-5 w-px bg-neutral-300 flex-shrink-0" />
                   <ViewportControls 
                     onViewportChange={setViewport}
                     currentViewport={viewport}
                   />
                   
+                  <div className="h-5 w-px bg-neutral-300 flex-shrink-0" />
                   <div className="text-xs text-neutral-500 font-medium bg-neutral-100 px-3 py-1.5 rounded-full">
                     Updated {new Date(prototype!.updated_at).toLocaleDateString('en-US', {
                       month: 'short',
@@ -382,13 +608,70 @@ function AuthenticatedPrototypePage() {
                 prototypeId={prototypeId as string}
                 viewport={viewport}
                 onWebContainerReady={handleWebContainerReady}
+                onRuntimeError={handleRuntimeError}
               />
             )}
           </div>
         </div>
 
-        {/* Command Panel - Figma-style sidebar */}
-        <div className="w-96 bg-white border-l border-neutral-200 flex flex-col shadow-sm min-h-0">
+        {/* Command Panel / Historical Context Card */}
+        {isInHistoryMode && viewingVersionData ? (
+          <HistoricalContextCard
+            viewingVersionData={viewingVersionData}
+            historyMetadata={historyMetadataForCard || undefined}
+            totalVersions={prototype?.version_count || 1}
+            onReturnToCurrent={returnToCurrent}
+            onVersionSelect={(versionId, versionMetadata) => {
+              handleVersionSwitch(versionId, versionMetadata);
+            }}
+            isReturning={versionSwitching}
+          />
+        ) : (
+          /* Command Panel - Figma-style sidebar */
+          <div className="w-96 bg-white border-l border-neutral-200 flex flex-col shadow-sm min-h-0">
+          
+          {/* Runtime Error Banner */}
+          {runtimeError && (
+            <div className="bg-orange-50 border-b border-orange-200 p-4 animate-in slide-in-from-top-2 duration-300">
+              <div className="flex items-start space-x-3">
+                <div className="flex-shrink-0">
+                  <div className="w-5 h-5 bg-orange-100 rounded-full flex items-center justify-center">
+                    <svg className="w-3 h-3 text-orange-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.732-.833-2.464 0L4.35 16.5c-.77.833.192 2.5 1.732 2.5z" />
+                    </svg>
+                  </div>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-orange-900">Runtime Error Detected</p>
+                  <p className="text-xs text-orange-700 mt-1">{runtimeError.message}</p>
+                  {runtimeError.suggestedFix && (
+                    <div className="mt-2">
+                      <p className="text-xs font-medium text-orange-800">Suggested Fix:</p>
+                      <p className="text-xs text-orange-700">{runtimeError.suggestedFix}</p>
+                      <button
+                        onClick={() => {
+                          setCommand(runtimeError.suggestedFix!);
+                          setRuntimeError(null);
+                        }}
+                        className="mt-2 text-xs bg-orange-600 text-white px-2 py-1 rounded hover:bg-orange-700 transition-colors"
+                      >
+                        Use This Fix
+                      </button>
+                    </div>
+                  )}
+                </div>
+                <button
+                  onClick={() => setRuntimeError(null)}
+                  className="flex-shrink-0 text-orange-500 hover:text-orange-700"
+                >
+                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          )}
+          
           {/* Header */}
           <div className="p-6 border-b border-neutral-200">
             <h2 className="text-lg font-semibold text-neutral-900">
@@ -511,7 +794,17 @@ function AuthenticatedPrototypePage() {
               </div>
             )}
           </div>
-        </div>
+          </div>
+        )}
+      </div>
+      
+      {/* Live region for screen reader announcements */}
+      <div 
+        aria-live="polite" 
+        aria-atomic="true"
+        className="sr-only"
+      >
+        {liveMessage}
       </div>
     </div>
   );

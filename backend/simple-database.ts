@@ -139,6 +139,47 @@ export class SimpleDatabase {
     return stmt.all(prototypeId);
   }
 
+  async getPrototypeHistoryMetadata(prototypeId: string): Promise<any> {
+    // Get basic prototype info for total count
+    const prototypeStmt = this.db.prepare(`
+      SELECT version_count, current_version_id FROM prototypes WHERE id = ?
+    `);
+    const prototype = prototypeStmt.get(prototypeId) as any;
+    
+    if (!prototype) {
+      throw new Error('Prototype not found');
+    }
+
+    // Get version history with sequential numbering
+    const versionsStmt = this.db.prepare(`
+      SELECT 
+        id,
+        prompt,
+        created_at,
+        ROW_NUMBER() OVER (ORDER BY created_at ASC) as version_number
+      FROM prototype_files 
+      WHERE prototype_id = ? 
+      ORDER BY created_at DESC
+    `);
+    
+    const versions = versionsStmt.all(prototypeId) as any[];
+    
+    // Add is_current flag and format response
+    const formattedVersions = versions.map(version => ({
+      id: version.id,
+      version_number: version.version_number,
+      prompt: version.prompt || 'Initial version',
+      created_at: version.created_at,
+      is_current: version.id === prototype.current_version_id
+    }));
+
+    return {
+      versions: formattedVersions,
+      total_count: prototype.version_count,
+      showing_recent: Math.min(formattedVersions.length, 10) // Show up to 10 recent versions
+    };
+  }
+
   // Helper method to extract main component from files
   getMainComponent(files: Record<string, string>): string {
     return files['App.tsx'] || files['src/App.tsx'] || '';
