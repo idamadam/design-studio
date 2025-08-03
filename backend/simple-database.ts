@@ -141,10 +141,7 @@ export class SimpleDatabase {
 
   // Helper method to extract main component from files
   getMainComponent(files: Record<string, string>): string {
-    return files['App.tsx'] || 
-           files['src/App.tsx'] || 
-           files['current.tsx'] || 
-           '';
+    return files['App.tsx'] || files['src/App.tsx'] || '';
   }
 
   close(): void {
