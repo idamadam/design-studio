@@ -5,7 +5,6 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { SignedIn, SignedOut, SignInButton } from '@clerk/nextjs';
 import { apiClient, PrototypeData, StreamEvent, VersionMetadata, HistoryMetadata } from '@/lib/simple-api-client';
 import WebContainerWrapper from '@/components/WebContainerWrapper';
-import CreationPlaceholder from '@/components/CreationPlaceholder';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Send, Loader2, AlertTriangle, RotateCcw } from 'lucide-react';
 import MessageRenderer from '@/components/MessageRenderer';
@@ -602,7 +601,39 @@ function AuthenticatedPrototypePage() {
         <div className="flex-1 overflow-auto">
           <div className="h-full min-h-[600px] flex items-center justify-center p-8">
             {isCreating ? (
-              <CreationPlaceholder idea={creationIdea} />
+              <div className="h-full min-h-[600px] flex flex-col p-8 overflow-y-auto">
+                <div className="max-w-4xl mx-auto w-full">
+                  <div className="mb-8 text-center">
+                    <h1 className="text-2xl font-semibold text-neutral-900 mb-3">
+                      Creating your prototype
+                    </h1>
+                    <p className="text-neutral-600 text-lg max-w-2xl mx-auto leading-relaxed">
+                      "{creationIdea}"
+                    </p>
+                  </div>
+                  
+                  <div className="space-y-4">
+                    {messages.map((message, index) => (
+                      <div 
+                        key={index} 
+                        className="animate-in fade-in-0 slide-in-from-bottom-1 duration-200"
+                        style={{ animationDelay: `${index * 50}ms` }}
+                      >
+                        <MessageRenderer rawMessage={message} />
+                      </div>
+                    ))}
+                    {creating && (
+                      <div className="flex items-center gap-4 p-6 bg-blue-50/80 backdrop-blur-sm border border-blue-200/30 rounded-2xl animate-in fade-in-0 duration-300 shadow-sm">
+                        <Loader2 className="h-4 w-4 text-blue-600 animate-spin" />
+                        <span className="text-blue-800 text-base font-medium">
+                          Creating your prototype...
+                        </span>
+                      </div>
+                    )}
+                    <div ref={messagesEndRef} />
+                  </div>
+                </div>
+              </div>
             ) : (
               <WebContainerWrapper 
                 prototypeId={prototypeId as string}
@@ -628,7 +659,7 @@ function AuthenticatedPrototypePage() {
           />
         ) : (
           /* Command Panel - Seamless chrome sidebar */
-          <div className="w-96 bg-neutral-50/50 flex flex-col h-full">
+          <div className={`w-96 bg-neutral-50/50 flex flex-col h-full ${isCreating ? 'justify-center items-center text-center p-8' : ''}`}>
           
           {/* Runtime Error Banner */}
           {runtimeError && (
@@ -672,24 +703,40 @@ function AuthenticatedPrototypePage() {
             </div>
           )}
           
-          {/* Dynamic Header - Only show when no messages */}
-          {(messages.length === 0) && (
-            <div className="px-6 pt-6 pb-3">
-              <h2 className="text-lg font-semibold text-neutral-900">
-                {isCreating ? 'Creating Prototype' : 'Modify Prototype'}
-              </h2>
-              {!isCreating && (
+          {/* Creation Sidebar - Simple status */}
+          {isCreating ? (
+            <div className="space-y-4">
+              <div className="w-16 h-16 mx-auto bg-neutral-200/50 rounded-2xl flex items-center justify-center">
+                <Loader2 className="h-6 w-6 text-neutral-600 animate-spin" />
+              </div>
+              <div>
+                <h2 className="text-lg font-semibold text-neutral-900 mb-2">
+                  Building in progress
+                </h2>
+                <p className="text-sm text-neutral-600 leading-relaxed">
+                  Watch the creation process in the main area
+                </p>
+              </div>
+            </div>
+          ) : (
+            /* Dynamic Header - Only show when no messages */
+            messages.length === 0 && (
+              <div className="px-6 pt-6 pb-3">
+                <h2 className="text-lg font-semibold text-neutral-900">
+                  Modify Prototype
+                </h2>
                 <p className="text-sm text-neutral-600 mt-2 leading-relaxed">
                   Describe the changes you'd like to make
                 </p>
-              )}
-            </div>
+              </div>
+            )
           )}
 
-          <div className="flex-1 flex flex-col h-0">
-            {/* Output Panel - Progressive disclosure */}
-            {(messages.length > 0 || modifying || creating) && (
-              <div className="flex-1 flex flex-col px-6 pb-6 animate-in slide-in-from-top-2 duration-300 h-0">
+          {!isCreating && (
+            <div className="flex-1 flex flex-col h-0">
+              {/* Output Panel - Progressive disclosure */}
+              {(messages.length > 0 || modifying) && (
+                <div className="flex-1 flex flex-col px-6 pb-6 animate-in slide-in-from-top-2 duration-300 h-0">
                 <div className="flex items-center justify-between mb-4 flex-shrink-0">
                   {!modifying && !creating && messages.length > 0 && (
                     <Button
@@ -724,11 +771,10 @@ function AuthenticatedPrototypePage() {
                     <div ref={messagesEndRef} />
                   </div>
                 </div>
-              </div>
-            )}
+                </div>
+              )}
 
-            {/* Input Panel - Streamlined input card */}
-            {!isCreating && (
+              {/* Input Panel - Streamlined input card */}
               <div className="flex-shrink-0">
                 <div className="p-6">
                   {/* Input Card */}
@@ -792,8 +838,8 @@ function AuthenticatedPrototypePage() {
                   )}
                 </div>
               </div>
-            )}
-          </div>
+            </div>
+          )}
           </div>
         )}
       </div>
