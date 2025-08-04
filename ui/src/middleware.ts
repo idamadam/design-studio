@@ -17,7 +17,9 @@ export default clerkMiddleware(async (auth, req) => {
 
 export const config = {
   matcher: [
-    '/((?!.*\\..*|_next).*)',
+    // Skip all static files and Next.js internals, but match pages and APIs
+    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|js|css|map)$).*)',
+    // Match API routes
     '/(api|trpc)(.*)',
   ],
 }

@@ -149,11 +149,17 @@ export class SimpleApiClient {
     const decoder = new TextDecoder();
     let buffer = '';
     let prototypeId = '';
+    let messageCount = 0;
 
+    console.log('🌊 [SSE] Starting stream connection');
+    
     try {
       while (true) {
         const { done, value } = await reader.read();
-        if (done) break;
+        if (done) {
+          console.log(`🏁 [SSE] Stream ended. Total messages: ${messageCount}`);
+          break;
+        }
 
         buffer += decoder.decode(value, { stream: true });
         const lines = buffer.split('\n');
@@ -163,6 +169,9 @@ export class SimpleApiClient {
           if (line.startsWith('data: ')) {
             const data = line.slice(6);
             if (data.trim()) {
+              messageCount++;
+              console.log(`📨 [SSE] Message #${messageCount}:`, data.substring(0, 100) + (data.length > 100 ? '...' : ''));
+              
               try {
                 const parsed = JSON.parse(data);
                 
@@ -190,6 +199,9 @@ export class SimpleApiClient {
           }
         }
       }
+    } catch (error) {
+      console.error('❌ [SSE] Stream error:', error);
+      throw error;
     } finally {
       reader.releaseLock();
     }
@@ -394,3 +406,9 @@ export class SimpleApiClient {
 
 // Export singleton instance
 export const apiClient = new SimpleApiClient();
+
+// Make apiClient available in browser console for debugging
+if (typeof window !== 'undefined') {
+  (window as any).apiClient = apiClient;
+  console.log('🔍 Debug: apiClient available in console as window.apiClient');
+}
