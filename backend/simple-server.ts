@@ -1,6 +1,8 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
+import { WebSocketServer } from 'ws';
+import { createServer } from 'http';
 import { SimpleClaudeRunner } from './simple-claude-runner';
 import { SimpleDatabase } from './simple-database';
 import { requireAuth, logAuthAttempts } from './auth-middleware';
@@ -160,12 +162,51 @@ app.get('/api/prototype-files/:versionId', requireAuth, async (req, res) => {
 });
 
 const PORT = parseInt(process.env.PORT || '3001', 10);
-app.listen(PORT, '0.0.0.0', () => {
+
+// Create HTTP server with WebSocket support
+const server = createServer(app);
+const wss = new WebSocketServer({ server });
+
+// WebSocket connection handling
+wss.on('connection', (ws, _req) => {
+  console.log('🔌 WebSocket connection established');
+  
+  // Handle WebSocket messages
+  ws.on('message', async (data) => {
+    try {
+      const message = JSON.parse(data.toString());
+      console.log('📨 WebSocket message:', message.type);
+      
+      if (message.type === 'create_prototype') {
+        await claude.runCreateWS(message.idea, ws);
+      } else if (message.type === 'modify_prototype') {
+        await claude.runModifyWS(message.prototypeId, message.prompt, ws);
+      }
+    } catch (error) {
+      console.error('❌ WebSocket message error:', error);
+      ws.send(JSON.stringify({ type: 'error', message: 'Invalid message format' }));
+    }
+  });
+  
+  ws.on('close', () => {
+    console.log('🔌 WebSocket connection closed');
+  });
+  
+  ws.on('error', (error) => {
+    console.error('❌ WebSocket error:', error);
+  });
+  
+  // Send connection confirmation
+  ws.send(JSON.stringify({ type: 'connected', message: 'WebSocket established' }));
+});
+
+server.listen(PORT, '0.0.0.0', () => {
   console.log(`🚀 Simple server running on port ${PORT}`);
   console.log(`📍 Accessible at:`);
   console.log(`   - Local: http://localhost:${PORT}`);
   console.log(`   - Network: http://0.0.0.0:${PORT}`);
   console.log(`🔍 Health check: /health`);
+  console.log(`🔌 WebSocket: ws://localhost:${PORT}`);
 });
 
 // Graceful shutdown

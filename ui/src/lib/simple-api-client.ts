@@ -115,101 +115,78 @@ export class SimpleApiClient {
   }
 
   async createPrototype(idea: string, onUpdate: (event: StreamEvent) => void): Promise<string> {
-    const headers = await this.getAuthHeaders();
-    const response = await fetch(`${this.baseUrl}/api/prototypes/create`, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ idea })
-    });
-
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-    }
-
-    return this.handleSSE(response, onUpdate);
+    return this.handleWebSocket('create_prototype', { idea }, onUpdate);
   }
 
   async modifyPrototype(id: string, prompt: string, onUpdate: (event: StreamEvent) => void): Promise<void> {
-    const headers = await this.getAuthHeaders();
-    const response = await fetch(`${this.baseUrl}/api/prototypes/${id}/modify`, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ prompt })
-    });
-
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-    }
-
-    await this.handleSSE(response, onUpdate);
+    await this.handleWebSocket('modify_prototype', { prototypeId: id, prompt }, onUpdate);
   }
 
-  private async handleSSE(response: Response, onUpdate: (event: StreamEvent) => void): Promise<string> {
-    const reader = response.body!.getReader();
-    const decoder = new TextDecoder();
-    let buffer = '';
-    let prototypeId = '';
-    let messageCount = 0;
+  private async handleWebSocket(messageType: string, payload: Record<string, unknown>, onUpdate: (event: StreamEvent) => void): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const wsUrl = this.baseUrl.replace('http', 'ws');
+      const ws = new WebSocket(wsUrl);
+      let prototypeId = '';
+      let messageCount = 0;
 
-    console.log('🌊 [SSE] Starting stream connection');
-    
-    try {
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) {
-          console.log(`🏁 [SSE] Stream ended. Total messages: ${messageCount}`);
-          break;
-        }
+      console.log('🔌 [WS] Starting WebSocket connection to:', wsUrl);
 
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
-        buffer = lines.pop() || '';
+      ws.onopen = () => {
+        console.log('🔌 [WS] WebSocket connected');
+        // Send the request message
+        ws.send(JSON.stringify({ type: messageType, ...payload }));
+      };
 
-        for (const line of lines) {
-          if (line.startsWith('data: ')) {
-            const data = line.slice(6);
-            if (data.trim()) {
-              messageCount++;
-              console.log(`📨 [SSE] Message #${messageCount}:`, data.substring(0, 100) + (data.length > 100 ? '...' : ''));
-              
-              try {
-                const parsed = JSON.parse(data);
-                
-                if (parsed.type === 'complete' && parsed.id) {
-                  prototypeId = parsed.id;
-                  onUpdate({ type: 'complete', id: parsed.id });
-                } else if (parsed.type === 'failed') {
-                  onUpdate({ type: 'failed', error: parsed.error || 'Unknown error' });
-                } else if (parsed.type === 'error') {
-                  onUpdate({ type: 'error', message: parsed.message || parsed.error || 'Unknown error' });
-                } else if (parsed.type === 'connected') {
-                  // Connection established - log but don't show to user
-                  console.log('🔗 [SSE] Connection confirmed:', parsed.message);
-                } else if (parsed.type === 'output') {
-                  // Only handle explicitly typed output messages
-                  onUpdate({ type: 'output', message: parsed.message || data });
-                } else {
-                  // For unknown JSON types, treat as output but don't duplicate
-                  onUpdate({ type: 'output', message: data });
-                }
-              } catch {
-                // Handle non-JSON data as raw output only if it's not empty
-                if (data.trim() !== '' && data.trim() !== '[DONE]') {
-                  onUpdate({ type: 'output', message: data });
-                }
-              }
-            }
+      ws.onmessage = (event) => {
+        try {
+          messageCount++;
+          console.log(`📨 [WS] Message #${messageCount}:`, event.data.substring(0, 100) + (event.data.length > 100 ? '...' : ''));
+          
+          const parsed = JSON.parse(event.data);
+          
+          if (parsed.type === 'complete' && parsed.id) {
+            prototypeId = parsed.id;
+            onUpdate({ type: 'complete', id: parsed.id });
+            ws.close();
+            resolve(parsed.id);
+          } else if (parsed.type === 'failed') {
+            onUpdate({ type: 'failed', error: parsed.error || 'Unknown error' });
+            ws.close();
+            reject(new Error(parsed.error || 'Process failed'));
+          } else if (parsed.type === 'error') {
+            onUpdate({ type: 'error', message: parsed.message || parsed.error || 'Unknown error' });
+            ws.close();
+            reject(new Error(parsed.message || parsed.error || 'Unknown error'));
+          } else if (parsed.type === 'connected') {
+            // Connection established - log but don't show to user
+            console.log('🔗 [WS] Connection confirmed:', parsed.message);
+          } else if (parsed.type === 'output') {
+            // Only handle explicitly typed output messages
+            onUpdate({ type: 'output', message: parsed.message || event.data });
+          } else {
+            // For unknown JSON types, treat as output
+            onUpdate({ type: 'output', message: event.data });
+          }
+        } catch (error) {
+          // Handle non-JSON data as raw output only if it's not empty
+          if (event.data.trim() !== '' && event.data.trim() !== '[DONE]') {
+            onUpdate({ type: 'output', message: event.data });
           }
         }
-      }
-    } catch (error) {
-      console.error('❌ [SSE] Stream error:', error);
-      throw error;
-    } finally {
-      reader.releaseLock();
-    }
+      };
 
-    return prototypeId;
+      ws.onerror = (error) => {
+        console.error('❌ [WS] WebSocket error:', error);
+        reject(new Error('WebSocket connection failed'));
+      };
+
+      ws.onclose = (event) => {
+        console.log(`🔌 [WS] WebSocket closed. Code: ${event.code}, Reason: ${event.reason}`);
+        if (!prototypeId && event.code !== 1000) {
+          reject(new Error('WebSocket connection closed unexpectedly'));
+        }
+      };
+    });
   }
 
   async getAllPrototypes(): Promise<PrototypeData[]> {
