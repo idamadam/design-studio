@@ -608,7 +608,7 @@ function AuthenticatedPrototypePage() {
                       Building your prototype
                     </h1>
                     <p className="text-neutral-600 text-lg max-w-2xl mx-auto leading-relaxed">
-                      "{creationIdea}"
+                      &quot;{creationIdea}&quot;
                     </p>
                   </div>
                   

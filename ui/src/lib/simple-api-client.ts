@@ -409,6 +409,6 @@ export const apiClient = new SimpleApiClient();
 
 // Make apiClient available in browser console for debugging
 if (typeof window !== 'undefined') {
-  (window as any).apiClient = apiClient;
+  (window as unknown as Record<string, unknown>).apiClient = apiClient;
   console.log('🔍 Debug: apiClient available in console as window.apiClient');
 }

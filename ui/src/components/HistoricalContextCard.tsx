@@ -3,7 +3,7 @@
 import React from 'react';
 import { Button } from '@/components/ui/button';
 import { VersionMetadata, HistoryMetadata } from '@/lib/simple-api-client';
-import { Calendar, RotateCcw, FileText } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 
 interface HistoricalContextCardProps {
   viewingVersionData: VersionMetadata;

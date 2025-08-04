@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { SignedIn, SignedOut, SignInButton, SignUpButton } from '@clerk/nextjs';
+import { SignedIn, SignedOut, SignInButton } from '@clerk/nextjs';
 import { apiClient, PrototypeData } from '@/lib/simple-api-client';
 import { Button } from '@/components/ui/button';
 import { Send } from 'lucide-react';
@@ -18,7 +18,6 @@ function AuthenticatedDesignStudio() {
   const [healthStatus, setHealthStatus] = useState<string | null>(null);
   const [checkingHealth, setCheckingHealth] = useState(false);
   const [charCount, setCharCount] = useState(0);
-  const [isFirstTime, setIsFirstTime] = useState(false);
   const router = useRouter();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -33,13 +32,6 @@ function AuthenticatedDesignStudio() {
 
   useEffect(() => {
     loadPrototypes();
-    
-    // Check if this is a first-time user
-    const hasVisited = localStorage.getItem('design-studio-visited');
-    if (!hasVisited) {
-      setIsFirstTime(true);
-      localStorage.setItem('design-studio-visited', 'true');
-    }
   }, []);
 
   // Focus textarea on mount
@@ -185,7 +177,7 @@ function AuthenticatedDesignStudio() {
                     Bring your ideas to life
                   </h1>
                   <p className="text-lg text-neutral-600 leading-relaxed font-light mb-8">
-                    Sketch out what you're imagining, and we'll help you build it into something real.
+                    Sketch out what you&apos;re imagining, and we&apos;ll help you build it into something real.
                   </p>
                 </div>
                 
@@ -195,7 +187,7 @@ function AuthenticatedDesignStudio() {
                     ref={textareaRef}
                     value={idea}
                     onChange={handleIdeaChange}
-                    placeholder="What's brewing in your mind? Describe the experience you want to create..."
+                    placeholder="What&apos;s brewing in your mind? Describe the experience you want to create..."
                     className={`w-full h-48 px-10 py-8 text-xl leading-relaxed border border-neutral-200/50 rounded-3xl focus:outline-none focus:border-neutral-900 focus:ring-4 focus:ring-neutral-900/10 resize-none bg-white/80 backdrop-blur-sm transition-all duration-300 hover:bg-white hover:border-neutral-300/70 placeholder:text-neutral-400 shadow-sm hover:shadow-md ${
                       error ? 'border-red-400 focus:border-red-500 focus:ring-red-500/10 bg-red-50/50' : ''
                     }`}
@@ -227,7 +219,7 @@ function AuthenticatedDesignStudio() {
                     className="flex items-center space-x-3 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 disabled:bg-neutral-300 h-16 px-16 text-xl font-semibold rounded-full transition-all duration-300 hover:shadow-lg hover:shadow-neutral-900/20 hover:scale-105 text-white"
                   >
                     <Send className="h-5 w-5" />
-                    <span>Let's build this</span>
+                    <span>Let&apos;s build this</span>
                   </Button>
                 </div>
               </form>
