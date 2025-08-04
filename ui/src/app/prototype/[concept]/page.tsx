@@ -5,7 +5,6 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { SignedIn, SignedOut, SignInButton } from '@clerk/nextjs';
 import { apiClient, PrototypeData, StreamEvent, VersionMetadata, HistoryMetadata } from '@/lib/simple-api-client';
 import WebContainerWrapper from '@/components/WebContainerWrapper';
-import CreationPlaceholder from '@/components/CreationPlaceholder';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Send, Loader2, AlertTriangle, RotateCcw } from 'lucide-react';
 import MessageRenderer from '@/components/MessageRenderer';
@@ -28,25 +27,25 @@ function UnauthenticatedPrototypePage() {
         </div>
         
         <h1 className="text-2xl font-bold text-neutral-900 mb-4">
-          Sign In Required
+          Access Required
         </h1>
         
         <p className="text-neutral-600 mb-8 leading-relaxed">
-          You need to sign in to view and interact with prototypes in Design Studio.
+          Please sign in to view and work with your prototypes.
         </p>
         
         <div className="flex flex-col gap-3">
           <SignInButton>
-            <Button className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-2xl">
-              Sign In to Continue
+            <Button className="bg-neutral-900 hover:bg-neutral-800 text-white px-8 py-4 rounded-full hover:scale-105 transition-all duration-200 shadow-sm hover:shadow-lg hover:shadow-neutral-900/20">
+              Continue to Design Studio
             </Button>
           </SignInButton>
           <Button 
             variant="outline"
             onClick={() => router.push('/')}
-            className="px-6 py-3 rounded-2xl"
+            className="px-8 py-4 rounded-full hover:scale-105 transition-all duration-200"
           >
-            <ArrowLeft className="h-4 w-4 mr-2" />
+            <ArrowLeft className="h-5 w-5 mr-2" />
             Back to Home
           </Button>
         </div>
@@ -418,8 +417,8 @@ function AuthenticatedPrototypePage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-neutral-50 flex items-center justify-center">
-        <div className="animate-spin h-8 w-8 border-2 border-neutral-300 border-t-neutral-900 rounded-full"></div>
+      <div className="min-h-screen bg-white flex items-center justify-center">
+        <div className="animate-spin h-10 w-10 border-3 border-neutral-200 border-t-neutral-900 rounded-full"></div>
       </div>
     );
   }
@@ -429,8 +428,8 @@ function AuthenticatedPrototypePage() {
     const isNotFound = error?.includes('404') || (!error && !prototype && !isCreating);
     
     return (
-      <div className="min-h-screen bg-neutral-50 flex items-center justify-center">
-        <div className="text-center max-w-md mx-auto p-6">
+      <div className="min-h-screen bg-white flex items-center justify-center">
+        <div className="text-center max-w-lg mx-auto p-8">
           <div className="mb-6">
             {isNetworkError ? (
               <div className="w-12 h-12 mx-auto mb-4 bg-yellow-100 rounded-full flex items-center justify-center">
@@ -443,16 +442,16 @@ function AuthenticatedPrototypePage() {
             )}
           </div>
           
-          <h1 className="text-xl font-semibold text-neutral-900 mb-2">
-            {isNetworkError ? 'Connection Problem' : isNotFound ? 'Prototype Not Found' : 'Something went wrong'}
+          <h1 className="text-2xl font-bold text-neutral-900 mb-3">
+            {isNetworkError ? 'Connection Issue' : isNotFound ? 'Prototype Not Found' : 'Unable to Load'}
           </h1>
           
-          <p className="text-neutral-600 mb-6 text-sm leading-relaxed">
+          <p className="text-neutral-600 mb-8 text-base leading-relaxed">
             {isNetworkError 
-              ? 'Unable to connect to the server. Please check your connection and try again.'
+              ? 'Having trouble connecting to the server. Please check your connection and try again.'
               : isNotFound 
-              ? `The prototype "${prototypeId}" doesn't exist or has been removed.`
-              : error || 'An unexpected error occurred while loading the prototype.'
+              ? `The prototype "${prototypeId}" doesn't exist or may have been removed.`
+              : error || 'An error occurred while loading the prototype.'
             }
           </p>
           
@@ -460,7 +459,7 @@ function AuthenticatedPrototypePage() {
             {isNetworkError && (
               <Button 
                 onClick={() => window.location.reload()}
-                className="flex items-center justify-center space-x-2 bg-blue-600 hover:bg-blue-700"
+                className="flex items-center justify-center space-x-2 bg-neutral-900 hover:bg-neutral-800 px-6 py-3 rounded-full hover:scale-105 transition-all duration-200 shadow-sm hover:shadow-lg hover:shadow-neutral-900/20"
               >
                 <span>Try Again</span>
               </Button>
@@ -468,9 +467,9 @@ function AuthenticatedPrototypePage() {
             <Button 
               variant={isNetworkError ? "outline" : "default"}
               onClick={() => router.push('/')}
-              className="flex items-center justify-center space-x-2"
+              className="flex items-center justify-center space-x-2 px-6 py-3 rounded-full hover:scale-105 transition-all duration-200"
             >
-              <ArrowLeft className="h-4 w-4" />
+              <ArrowLeft className="h-5 w-5" />
               <span>Back to Gallery</span>
             </Button>
           </div>
@@ -480,7 +479,7 @@ function AuthenticatedPrototypePage() {
   }
 
   return (
-    <div className="h-screen bg-neutral-50 flex flex-col">
+    <div className="h-screen bg-white flex flex-col">
       {/* History Mode Header Strip */}
       {isInHistoryMode && viewingVersionData && (
         <div className="bg-amber-100 border-b border-amber-200 px-6 py-3">
@@ -496,16 +495,16 @@ function AuthenticatedPrototypePage() {
               onClick={returnToCurrent}
               disabled={versionSwitching}
               size="sm"
-              className="bg-amber-600 hover:bg-amber-700 text-white px-4 py-1.5 h-auto text-xs font-medium"
+              className="bg-amber-600 hover:bg-amber-700 text-white px-5 py-2 h-auto text-sm font-semibold rounded-full hover:scale-105 transition-all duration-200 shadow-sm hover:shadow-md"
             >
               {versionSwitching ? (
                 <>
-                  <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
                   Switching...
                 </>
               ) : (
                 <>
-                  <RotateCcw className="h-3 w-3 mr-1" />
+                  <RotateCcw className="h-4 w-4 mr-2" />
                   Return to Current
                 </>
               )}
@@ -514,9 +513,9 @@ function AuthenticatedPrototypePage() {
         </div>
       )}
       
-      {/* Header - Full-width modern style */}
-      <div className="bg-white border-b border-neutral-200 shadow-sm">
-        <div className="w-full px-6 py-4">
+      {/* Header - Seamless chrome style */}
+      <div className="bg-neutral-50/50">
+        <div className="w-full px-8 py-4">
           <div className="flex items-center justify-between">
             {/* Left: Navigation, Title, and Version Dropdown */}
             <div className="flex items-center space-x-4 min-w-0 flex-1">
@@ -525,69 +524,69 @@ function AuthenticatedPrototypePage() {
                 variant="ghost"
                 size="sm"
                 onClick={() => router.push('/')}
-                className="flex items-center space-x-2 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 px-3 py-2 rounded-lg transition-all duration-200 flex-shrink-0"
+                className="flex items-center space-x-2 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 px-4 py-3 rounded-full transition-all duration-200 flex-shrink-0 hover:scale-105"
               >
-                <ArrowLeft className="h-4 w-4" />
-                <span className="text-sm font-medium">Gallery</span>
+                <ArrowLeft className="h-5 w-5" />
+                <span className="text-base font-medium">Gallery</span>
               </Button>
               
               <div className="h-5 w-px bg-neutral-300 flex-shrink-0" />
               
               {/* Title */}
               <div className="flex flex-col min-w-0">
-                <h1 className="text-lg font-semibold text-neutral-900 leading-tight truncate">
+                <h1 className="text-2xl font-bold text-neutral-900 leading-tight truncate">
                   {isCreating ? 'Creating Prototype...' : prototype?.title}
                 </h1>
                 {isCreating ? (
-                  <p className="text-sm text-neutral-600 mt-0.5 leading-relaxed truncate">
+                  <p className="text-base text-neutral-600 mt-1 leading-relaxed truncate font-light">
                     {creationIdea}
                   </p>
                 ) : prototype?.description && (
-                  <p className="text-sm text-neutral-600 mt-0.5 leading-relaxed truncate">
+                  <p className="text-base text-neutral-600 mt-1 leading-relaxed truncate font-light">
                     {prototype.description}
                   </p>
                 )}
               </div>
 
-              {/* Version Dropdown - positioned between title and viewport */}
-              {!isCreating && prototype && (
-                <>
-                  <div className="h-5 w-px bg-neutral-300 flex-shrink-0" />
-                  <VersionDropdown 
-                    prototypeId={prototypeId as string}
-                    refreshTrigger={versionRefreshTrigger}
-                    currentVersionId={prototype.current_version_id}
-                    viewingVersionId={viewingVersionId}
-                    onVersionSelect={(versionId, versionMetadata) => {
-                      handleVersionSwitch(versionId, versionMetadata);
-                    }}
-                  />
-                </>
-              )}
             </div>
 
-            {/* Right: Controls and Metadata */}
+            {/* Right: Controls and Metadata - Grouped prototype controls */}
             <div className="flex items-center space-x-4 flex-shrink-0">
               {!isCreating && (
                 <>
-                  <div className="h-5 w-px bg-neutral-300 flex-shrink-0" />
-                  <ViewportControls 
-                    onViewportChange={setViewport}
-                    currentViewport={viewport}
-                  />
-                  
-                  <div className="h-5 w-px bg-neutral-300 flex-shrink-0" />
-                  <div className="text-xs text-neutral-500 font-medium bg-neutral-100 px-3 py-1.5 rounded-full">
-                    Updated {new Date(prototype!.updated_at).toLocaleDateString('en-US', {
-                      month: 'short',
-                      day: 'numeric',
-                      year: 'numeric'
-                    })}
+                  <div className="flex items-center space-x-3 bg-white/60 backdrop-blur-sm px-4 py-2 rounded-full border border-neutral-200/30 shadow-sm">
+                    {/* Version Dropdown - grouped with other prototype controls */}
+                    {prototype && (
+                      <>
+                        <VersionDropdown 
+                          prototypeId={prototypeId as string}
+                          refreshTrigger={versionRefreshTrigger}
+                          currentVersionId={prototype.current_version_id}
+                          viewingVersionId={viewingVersionId}
+                          onVersionSelect={(versionId, versionMetadata) => {
+                            handleVersionSwitch(versionId, versionMetadata);
+                          }}
+                        />
+                        <div className="h-4 w-px bg-neutral-300/50" />
+                      </>
+                    )}
+                    <ViewportControls 
+                      onViewportChange={setViewport}
+                      currentViewport={viewport}
+                    />
+                    <div className="h-4 w-px bg-neutral-300/50" />
+                    <div className="text-sm text-neutral-600 font-medium">
+                      Updated {new Date(prototype!.updated_at).toLocaleDateString('en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric'
+                      })}
+                    </div>
                   </div>
                 </>
               )}
               {isCreating && (
-                <div className="text-xs text-neutral-500 font-medium bg-blue-100 px-3 py-1.5 rounded-full">
+                <div className="text-sm text-blue-700 font-medium bg-blue-100/80 backdrop-blur-sm px-4 py-2 rounded-full border border-blue-200/30 shadow-sm">
                   Creating...
                 </div>
               )}
@@ -596,13 +595,45 @@ function AuthenticatedPrototypePage() {
         </div>
       </div>
 
-      {/* Main Content - Figma-style layout */}
-      <div className="flex-1 flex bg-neutral-50 h-0">
-        {/* Prototype Preview */}
+      {/* Main Content - Seamless chrome layout */}
+      <div className="flex-1 flex bg-neutral-50/50 h-0">
+        {/* Prototype Preview - Natural integration */}
         <div className="flex-1 overflow-auto">
           <div className="h-full min-h-[600px] flex items-center justify-center p-8">
             {isCreating ? (
-              <CreationPlaceholder idea={creationIdea} />
+              <div className="h-full min-h-[600px] flex flex-col p-8 overflow-y-auto">
+                <div className="max-w-4xl mx-auto w-full">
+                  <div className="mb-8 text-center">
+                    <h1 className="text-2xl font-semibold text-neutral-900 mb-3">
+                      Building your prototype
+                    </h1>
+                    <p className="text-neutral-600 text-lg max-w-2xl mx-auto leading-relaxed">
+                      "{creationIdea}"
+                    </p>
+                  </div>
+                  
+                  <div className="space-y-4">
+                    {messages.map((message, index) => (
+                      <div 
+                        key={index} 
+                        className="animate-in fade-in-0 slide-in-from-bottom-1 duration-200"
+                        style={{ animationDelay: `${index * 50}ms` }}
+                      >
+                        <MessageRenderer rawMessage={message} />
+                      </div>
+                    ))}
+                    {creating && (
+                      <div className="flex items-center gap-4 p-6 bg-blue-50/80 backdrop-blur-sm border border-blue-200/30 rounded-2xl animate-in fade-in-0 duration-300 shadow-sm">
+                        <Loader2 className="h-4 w-4 text-blue-600 animate-spin" />
+                        <span className="text-blue-800 text-base font-medium">
+                          Building your prototype...
+                        </span>
+                      </div>
+                    )}
+                    <div ref={messagesEndRef} />
+                  </div>
+                </div>
+              </div>
             ) : (
               <WebContainerWrapper 
                 prototypeId={prototypeId as string}
@@ -627,12 +658,12 @@ function AuthenticatedPrototypePage() {
             isReturning={versionSwitching}
           />
         ) : (
-          /* Command Panel - Figma-style sidebar */
-          <div className="w-96 bg-white border-l border-neutral-200 flex flex-col shadow-sm h-full">
+          /* Command Panel - Seamless chrome sidebar */
+          <div className={`w-96 bg-neutral-50/50 flex flex-col h-full ${isCreating ? 'justify-center items-center text-center p-8' : ''}`}>
           
           {/* Runtime Error Banner */}
           {runtimeError && (
-            <div className="bg-orange-50 border-b border-orange-200 p-4 animate-in slide-in-from-top-2 duration-300">
+            <div className="bg-orange-50/90 backdrop-blur-sm border-b border-orange-200/50 p-4 animate-in slide-in-from-top-2 duration-300">
               <div className="flex items-start space-x-3">
                 <div className="flex-shrink-0">
                   <div className="w-5 h-5 bg-orange-100 rounded-full flex items-center justify-center">
@@ -642,11 +673,11 @@ function AuthenticatedPrototypePage() {
                   </div>
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-orange-900">Runtime Error Detected</p>
+                  <p className="text-sm font-medium text-orange-900">Issue Detected</p>
                   <p className="text-xs text-orange-700 mt-1">{runtimeError.message}</p>
                   {runtimeError.suggestedFix && (
                     <div className="mt-2">
-                      <p className="text-xs font-medium text-orange-800">Suggested Fix:</p>
+                      <p className="text-xs font-medium text-orange-800">Suggestion:</p>
                       <p className="text-xs text-orange-700">{runtimeError.suggestedFix}</p>
                       <button
                         onClick={() => {
@@ -672,38 +703,54 @@ function AuthenticatedPrototypePage() {
             </div>
           )}
           
-          {/* Header */}
-          <div className="p-6 border-b border-neutral-200">
-            <h2 className="text-lg font-semibold text-neutral-900">
-              {isCreating ? 'Creating Prototype' : 'Modify Prototype'}
-            </h2>
-            <p className="text-sm text-neutral-600 mt-2">
-              {isCreating 
-                ? 'Watch as Claude builds your prototype in real-time' 
-                : 'Tell Claude what changes you\'d like to make'
-              }
-            </p>
-          </div>
+          {/* Creation Sidebar - Simple status */}
+          {isCreating ? (
+            <div className="space-y-4">
+              <div className="w-16 h-16 mx-auto bg-neutral-200/50 rounded-2xl flex items-center justify-center">
+                <Loader2 className="h-6 w-6 text-neutral-600 animate-spin" />
+              </div>
+              <div>
+                <h2 className="text-lg font-semibold text-neutral-900 mb-2">
+                  Build in progress
+                </h2>
+                <p className="text-sm text-neutral-600 leading-relaxed">
+                  Follow along in the main area
+                </p>
+              </div>
+            </div>
+          ) : (
+            /* Dynamic Header - Only show when no messages */
+            messages.length === 0 && (
+              <div className="px-6 pt-6 pb-3">
+                <h2 className="text-lg font-semibold text-neutral-900">
+                  Refine Your Design
+                </h2>
+                <p className="text-sm text-neutral-600 mt-2 leading-relaxed">
+                  What would you like to adjust?
+                </p>
+              </div>
+            )
+          )}
 
-          <div className="flex-1 flex flex-col h-0">
-            {/* Output Panel - Figma-style conversation card */}
-            {(messages.length > 0 || modifying || creating) && (
-              <div className="flex-1 flex flex-col p-6 border-b border-neutral-200 animate-in slide-in-from-top-2 duration-300 h-0">
+          {!isCreating && (
+            <div className="flex-1 flex flex-col h-0">
+              {/* Output Panel - Progressive disclosure */}
+              {(messages.length > 0 || modifying) && (
+                <div className="flex-1 flex flex-col px-6 pb-6 animate-in slide-in-from-top-2 duration-300 h-0">
                 <div className="flex items-center justify-between mb-4 flex-shrink-0">
-                  <h3 className="font-medium text-neutral-900">Conversation</h3>
                   {!modifying && !creating && messages.length > 0 && (
                     <Button
                       variant="ghost"  
                       size="sm"
                       onClick={handleCloseOutput}
-                      className="text-neutral-500 hover:text-neutral-700 hover:bg-neutral-100 h-8 px-3 rounded-2xl transition-all duration-200"
+                      className="text-neutral-500 hover:text-neutral-700 hover:bg-neutral-100 h-8 px-3 rounded-full transition-all duration-200 hover:scale-105 text-xs"
                     >
                       Clear
                     </Button>
                   )}
                 </div>
-                <div className="flex-1 bg-neutral-50 rounded-2xl p-4 overflow-y-auto overflow-x-hidden min-h-0">
-                  <div className="space-y-3">
+                <div className="flex-1 bg-white/80 backdrop-blur-sm rounded-2xl p-4 overflow-y-auto overflow-x-hidden min-h-0 border border-neutral-200/30 shadow-sm">
+                  <div className="space-y-4">
                     {messages.map((message, index) => (
                       <div 
                         key={index} 
@@ -714,25 +761,24 @@ function AuthenticatedPrototypePage() {
                       </div>
                     ))}
                     {(modifying || creating) && (
-                      <div className="flex items-center gap-3 p-4 bg-blue-50 border border-blue-200 rounded-2xl animate-in fade-in-0 duration-300">
-                        <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>
-                        <span className="text-blue-700 text-sm">
-                          {creating ? 'Claude is creating your prototype...' : 'Claude is working on your request...'}
+                      <div className="flex items-center gap-4 p-6 bg-blue-50/80 backdrop-blur-sm border border-blue-200/30 rounded-2xl animate-in fade-in-0 duration-300 shadow-sm">
+                        <Loader2 className="h-4 w-4 text-blue-600 animate-spin" />
+                        <span className="text-blue-800 text-base font-medium">
+                          {creating ? 'Building your prototype...' : 'Making your adjustments...'}
                         </span>
                       </div>
                     )}
                     <div ref={messagesEndRef} />
                   </div>
                 </div>
-              </div>
-            )}
+                </div>
+              )}
 
-            {/* Input Panel - Figma-style input card */}
-            {!isCreating && (
+              {/* Input Panel - Streamlined input card */}
               <div className="flex-shrink-0">
                 <div className="p-6">
                   {/* Input Card */}
-                  <div className="bg-neutral-50 rounded-2xl p-4 border border-neutral-200">
+                  <div className="bg-white/80 backdrop-blur-sm rounded-2xl p-4 border border-neutral-200/30 shadow-sm">
                     <form onSubmit={handleModify} className="flex flex-col space-y-4">
                       <div className="relative">
                         <textarea
@@ -743,46 +789,46 @@ function AuthenticatedPrototypePage() {
                             // Auto-resize textarea
                             if (textareaRef.current) {
                               textareaRef.current.style.height = 'auto';
-                              textareaRef.current.style.height = Math.min(textareaRef.current.scrollHeight, 120) + 'px';
+                              textareaRef.current.style.height = Math.min(textareaRef.current.scrollHeight, 140) + 'px';
                             }
                           }}
-                          placeholder="Describe your changes..."
-                          className="w-full min-h-[60px] max-h-[120px] p-4 text-sm border-0 bg-white rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none leading-relaxed transition-all duration-200 shadow-sm"
+                          placeholder="What would you like to adjust?"
+                          className="w-full min-h-[80px] max-h-[140px] p-4 text-base border-0 bg-white/90 backdrop-blur-sm rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none leading-relaxed transition-all duration-200 shadow-sm hover:shadow-md focus:bg-white"
                           disabled={modifying}
-                          rows={2}
+                          rows={3}
                         />
                       </div>
                       
                       <Button
                         type="submit"
                         disabled={modifying || !command.trim()}
-                        className="w-full flex items-center justify-center space-x-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 h-12 rounded-2xl transition-all duration-200 hover:shadow-md"
+                        className="w-full flex items-center justify-center space-x-3 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 disabled:bg-neutral-300 h-12 rounded-full transition-all duration-200 hover:shadow-lg hover:shadow-neutral-900/20 hover:scale-105 text-white font-semibold text-sm"
                       >
                         {modifying ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
+                          <Loader2 className="h-5 w-5 animate-spin" />
                         ) : (
-                          <Send className="h-4 w-4" />
+                          <Send className="h-5 w-5" />
                         )}
-                        <span>{modifying ? 'Modifying...' : 'Run Command'}</span>
+                        <span>{modifying ? 'Applying...' : 'Apply Changes'}</span>
                       </Button>
                     </form>
                   </div>
 
-                  {/* Example prompts - Figma-style */}
-                  {!command.trim() && !modifying && (
+                  {/* Example prompts - Only show when no conversation exists */}
+                  {!command.trim() && !modifying && messages.length === 0 && (
                     <div className="mt-6">
-                      <div className="text-xs font-medium text-neutral-700 mb-3">Try these examples:</div>
+                      <div className="text-xs font-medium text-neutral-700 mb-3 px-1">Try these examples:</div>
                       <div className="space-y-2">
                         {[
-                          "Change the button color to green",
-                          "Add a loading spinner when clicked",
-                          "Add an input field above the button"
+                          "Make the primary button more prominent",
+                          "Add subtle hover animations",
+                          "Include a search field in the header"
                         ].map((example, index) => (
                           <button
                             key={index}
                             type="button"
                             onClick={() => setCommand(example)}
-                            className="block w-full text-left p-3 text-xs text-neutral-600 hover:text-blue-600 hover:bg-blue-50 rounded-2xl transition-all duration-200 border border-neutral-200 hover:border-blue-200"
+                            className="block w-full text-left p-3 text-xs text-neutral-700 hover:text-blue-700 hover:bg-blue-50/80 backdrop-blur-sm rounded-xl transition-all duration-200 border border-neutral-200/30 hover:border-blue-200/50 hover:scale-105 hover:shadow-sm"
                           >
                             {example}
                           </button>
@@ -792,8 +838,8 @@ function AuthenticatedPrototypePage() {
                   )}
                 </div>
               </div>
-            )}
-          </div>
+            </div>
+          )}
           </div>
         )}
       </div>

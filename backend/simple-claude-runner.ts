@@ -59,6 +59,8 @@ export class SimpleClaudeRunner {
       'Connection': 'keep-alive',
       'Access-Control-Allow-Origin': '*'
     });
+    
+    console.log('🌊 [SSE] SSE connection established for create');
 
     const id = randomUUID();
     const tempDir = path.join(this.tempRoot, id);
@@ -175,7 +177,7 @@ Create a comprehensive, feature-rich prototype that demonstrates the full potent
           // Convert SDK message to SSE format
           const sseData = JSON.stringify(message);
           
-          console.log('📡 Sending to client (create):', sseData);
+          console.log('📡 [SSE] Sending to client:', sseData.substring(0, 100) + (sseData.length > 100 ? '...' : ''));
           res.write(`data: ${sseData}\n\n`);
           
           // If this is the final result, process it
@@ -238,6 +240,8 @@ Create a comprehensive, feature-rich prototype that demonstrates the full potent
       'Connection': 'keep-alive',
       'Access-Control-Allow-Origin': '*'
     });
+    
+    console.log('🌊 [SSE] SSE connection established for modify');
 
     const id = randomUUID();
     const tempDir = path.join(this.tempRoot, id);
@@ -362,7 +366,7 @@ The main component is App.tsx, but feel free to create supporting components to 
           // Convert SDK message to SSE format
           const sseData = JSON.stringify(message);
           
-          console.log('📡 Sending to client (modify):', sseData);
+          console.log('📡 [SSE] Sending to client:', sseData.substring(0, 100) + (sseData.length > 100 ? '...' : ''));
           res.write(`data: ${sseData}\n\n`);
           
           // If this is the final result, process it

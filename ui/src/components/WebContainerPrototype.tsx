@@ -164,11 +164,11 @@ export default function WebContainerPrototype({
     status: 'pending' | 'active' | 'completed';
     details?: string;
   }[]>([
-    { step: 'Initializing WebContainer', status: 'active' },
-    { step: 'Creating project structure', status: 'pending' },
-    { step: 'Installing dependencies', status: 'pending' },
-    { step: 'Starting development server', status: 'pending' },
-    { step: 'Loading prototype', status: 'pending' }
+    { step: 'Preparing workspace', status: 'active' },
+    { step: 'Setting up project files', status: 'pending' },
+    { step: 'Adding design tools', status: 'pending' },
+    { step: 'Launching prototype', status: 'pending' },
+    { step: 'Ready to use', status: 'pending' }
   ]);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const initializingRef = useRef(false);
@@ -213,36 +213,36 @@ export default function WebContainerPrototype({
       
       try {
         // Get or create WebContainer instance
-        updateLoadingStep('Initializing WebContainer', 'active');
+        updateLoadingStep('Preparing workspace', 'active');
         const container = await getWebContainerInstance();
         setWebcontainer(container);
-        updateLoadingStep('Initializing WebContainer', 'completed');
+        updateLoadingStep('Preparing workspace', 'completed');
 
         // Load prototype data
-        updateLoadingStep('Creating project structure', 'active');
+        updateLoadingStep('Setting up project files', 'active');
         const prototype = await apiClient.getPrototype(prototypeId);
         
         // Mount file system in isolated directory
         await mountPrototypeFiles(container, prototype, prototypeId);
-        updateLoadingStep('Creating project structure', 'completed', 'Files mounted successfully');
+        updateLoadingStep('Setting up project files', 'completed', 'Project structure ready');
         
         // Install dependencies for this prototype
-        updateLoadingStep('Installing dependencies', 'active', 'This may take 2-3 minutes...');
+        updateLoadingStep('Adding design tools', 'active', 'This may take 2-3 minutes...');
         await installDependencies(container, prototypeId, (message: string) => {
-          updateLoadingStep('Installing dependencies', 'active', message);
+          updateLoadingStep('Adding design tools', 'active', message);
         });
-        updateLoadingStep('Installing dependencies', 'completed');
+        updateLoadingStep('Adding design tools', 'completed');
         
         // Start dev server for this prototype
-        updateLoadingStep('Starting development server', 'active');
+        updateLoadingStep('Launching prototype', 'active');
         const serverUrl = await startDevServer(container, prototypeId);
         setUrl(serverUrl);
-        updateLoadingStep('Starting development server', 'completed');
+        updateLoadingStep('Launching prototype', 'completed');
         
-        updateLoadingStep('Loading prototype', 'active');
+        updateLoadingStep('Ready to use', 'active');
         // Give the server a moment to fully initialize
         await new Promise(resolve => setTimeout(resolve, 1000));
-        updateLoadingStep('Loading prototype', 'completed');
+        updateLoadingStep('Ready to use', 'completed');
         
         // Clear any previous errors on successful initialization
         setError(null);
@@ -429,73 +429,76 @@ export default function WebContainerPrototype({
       <div className="flex flex-col items-center justify-center min-h-[600px] px-8">
         <div className="w-full max-w-md space-y-8">
           {/* Main loading indicator */}
-          <div className="flex flex-col items-center space-y-4">
+          <div className="flex flex-col items-center space-y-6">
             <div className="relative">
-              <div className="animate-spin h-12 w-12 border-3 border-neutral-200 border-t-neutral-900 rounded-full" />
-              <div className="absolute inset-0 flex items-center justify-center">
-                <div className="h-6 w-6 bg-neutral-900 rounded-full animate-pulse" />
+              <div className="w-16 h-16 bg-neutral-100/80 backdrop-blur-sm rounded-2xl flex items-center justify-center shadow-sm border border-neutral-200/50">
+                <div className="animate-spin h-8 w-8 border-2 border-neutral-300 border-t-neutral-900 rounded-full" />
               </div>
             </div>
-            <h2 className="text-xl font-semibold text-neutral-900">Setting up your prototype</h2>
-            <p className="text-sm text-neutral-600 text-center">
-              WebContainers run a full Node.js environment in your browser
-            </p>
+            <div className="text-center space-y-2">
+              <h2 className="text-xl font-semibold text-neutral-900">Setting up your prototype</h2>
+              <p className="text-sm text-neutral-600 leading-relaxed">
+                Creating your interactive workspace
+              </p>
+            </div>
           </div>
 
           {/* Progress steps */}
-          <div className="space-y-3">
-            {loadingSteps.map((step, index) => (
-              <div key={index} className="flex items-start space-x-3">
-                {/* Step indicator */}
-                <div className="flex-shrink-0 mt-0.5">
-                  {step.status === 'completed' && (
-                    <div className="h-5 w-5 rounded-full bg-green-500 flex items-center justify-center">
-                      <svg className="h-3 w-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-                      </svg>
-                    </div>
-                  )}
-                  {step.status === 'active' && (
-                    <div className="h-5 w-5 rounded-full border-2 border-neutral-900 flex items-center justify-center">
-                      <div className="h-2 w-2 rounded-full bg-neutral-900 animate-pulse" />
-                    </div>
-                  )}
-                  {step.status === 'pending' && (
-                    <div className="h-5 w-5 rounded-full border-2 border-neutral-300" />
-                  )}
-                </div>
-
-                {/* Step content */}
-                <div className="flex-1 min-w-0">
-                  <p className={`text-sm font-medium ${
-                    step.status === 'completed' ? 'text-green-600' :
-                    step.status === 'active' ? 'text-neutral-900' :
-                    'text-neutral-400'
-                  }`}>
-                    {step.step}
-                  </p>
-                  {step.details && step.status === 'active' && (
-                    <p className="text-xs text-neutral-500 mt-0.5">{step.details}</p>
-                  )}
-                </div>
-
-                {/* Duration indicator for active steps */}
-                {step.status === 'active' && (
-                  <div className="flex-shrink-0">
-                    <div className="flex space-x-1">
-                      <div className="h-1.5 w-1.5 bg-neutral-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-                      <div className="h-1.5 w-1.5 bg-neutral-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-                      <div className="h-1.5 w-1.5 bg-neutral-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
-                    </div>
+          <div className="bg-white/80 backdrop-blur-sm rounded-2xl p-6 border border-neutral-200/30 shadow-sm">
+            <div className="space-y-4">
+              {loadingSteps.map((step, index) => (
+                <div key={index} className="flex items-start space-x-3">
+                  {/* Step indicator */}
+                  <div className="flex-shrink-0 mt-0.5">
+                    {step.status === 'completed' && (
+                      <div className="h-5 w-5 rounded-full bg-green-500 flex items-center justify-center shadow-sm">
+                        <svg className="h-3 w-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                        </svg>
+                      </div>
+                    )}
+                    {step.status === 'active' && (
+                      <div className="h-5 w-5 rounded-full border-2 border-neutral-900 flex items-center justify-center bg-white shadow-sm">
+                        <div className="h-2 w-2 rounded-full bg-neutral-900 animate-pulse" />
+                      </div>
+                    )}
+                    {step.status === 'pending' && (
+                      <div className="h-5 w-5 rounded-full border-2 border-neutral-300 bg-white shadow-sm" />
+                    )}
                   </div>
-                )}
-              </div>
-            ))}
+
+                  {/* Step content */}
+                  <div className="flex-1 min-w-0">
+                    <p className={`text-sm font-medium ${
+                      step.status === 'completed' ? 'text-green-600' :
+                      step.status === 'active' ? 'text-neutral-900' :
+                      'text-neutral-400'
+                    }`}>
+                      {step.step}
+                    </p>
+                    {step.details && step.status === 'active' && (
+                      <p className="text-xs text-neutral-500 mt-0.5">{step.details}</p>
+                    )}
+                  </div>
+
+                  {/* Duration indicator for active steps */}
+                  {step.status === 'active' && (
+                    <div className="flex-shrink-0">
+                      <div className="flex space-x-1">
+                        <div className="h-1.5 w-1.5 bg-neutral-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+                        <div className="h-1.5 w-1.5 bg-neutral-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+                        <div className="h-1.5 w-1.5 bg-neutral-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
           </div>
 
           {/* Additional info */}
-          <div className="text-center text-xs text-neutral-500 space-y-1">
-            <p>First time setup typically takes 2-3 minutes</p>
+          <div className="text-center text-xs text-neutral-500 space-y-1 bg-neutral-50/80 backdrop-blur-sm rounded-2xl p-4 border border-neutral-200/30">
+            <p>First-time setup typically takes 2-3 minutes</p>
             <p>Subsequent loads will be much faster</p>
           </div>
         </div>
@@ -512,8 +515,8 @@ export default function WebContainerPrototype({
         <div className="w-full max-w-2xl space-y-6">
           {/* Error icon */}
           <div className="flex justify-center">
-            <div className={`h-16 w-16 rounded-full flex items-center justify-center ${
-              isRuntimeError ? 'bg-orange-100' : 'bg-red-100'
+            <div className={`h-16 w-16 rounded-2xl flex items-center justify-center backdrop-blur-sm border shadow-sm ${
+              isRuntimeError ? 'bg-orange-100/80 border-orange-200/50' : 'bg-red-100/80 border-red-200/50'
             }`}>
               <svg className={`h-8 w-8 ${isRuntimeError ? 'text-orange-600' : 'text-red-600'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.732-.833-2.464 0L4.35 16.5c-.77.833.192 2.5 1.732 2.5z" />
@@ -524,15 +527,15 @@ export default function WebContainerPrototype({
           {/* Error title and message */}
           <div className="text-center space-y-4">
             <h2 className="text-xl font-semibold text-neutral-900">
-              {isCompatibilityError ? 'WebContainer Not Supported' : isRuntimeError ? 'Prototype Runtime Error' : 'WebContainer Error'}
+              {isCompatibilityError ? 'Environment Not Supported' : isRuntimeError ? 'Code Issue Detected' : 'Unable to Load Prototype'}
             </h2>
             
             <div className="text-sm text-neutral-600 space-y-2">
               <p className="font-medium">{error}</p>
               
               {isRuntimeError && (
-                <div className="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg text-left">
-                  <h3 className="font-semibold text-blue-800 mb-2">Quick Fix Suggestions:</h3>
+                <div className="mt-4 p-4 bg-blue-50/80 backdrop-blur-sm border border-blue-200/50 rounded-2xl text-left shadow-sm">
+                  <h3 className="font-semibold text-blue-800 mb-2">Suggestions:</h3>
                   <ul className="space-y-1 text-blue-700 text-xs">
                     {error.includes("'Help' is not a valid export") && (
                       <li>• Try using &apos;HelpCircle&apos;, &apos;Info&apos;, or &apos;QuestionMark&apos; instead of &apos;Help&apos;</li>
@@ -547,8 +550,8 @@ export default function WebContainerPrototype({
               )}
               
               {isCompatibilityError && (
-                <div className="mt-4 p-4 bg-yellow-50 border border-yellow-200 rounded-lg text-left">
-                  <h3 className="font-semibold text-yellow-800 mb-2">Troubleshooting Steps:</h3>
+                <div className="mt-4 p-4 bg-yellow-50/80 backdrop-blur-sm border border-yellow-200/50 rounded-2xl text-left shadow-sm">
+                  <h3 className="font-semibold text-yellow-800 mb-2">Troubleshooting:</h3>
                   <ul className="space-y-1 text-yellow-700 text-xs">
                     <li>• Check if your network/firewall is blocking required headers</li>
                     <li>• Try accessing via localhost (127.0.0.1) instead of network IP</li>
@@ -578,16 +581,16 @@ export default function WebContainerPrototype({
             {isRuntimeError && (
               <button
                 onClick={() => setError(null)}
-                className="px-4 py-2 bg-blue-600 text-white text-sm rounded-md hover:bg-blue-700 transition-colors"
+                className="px-6 py-3 bg-blue-600 text-white text-sm rounded-full hover:bg-blue-700 transition-all duration-200 hover:scale-105 font-medium shadow-sm hover:shadow-md"
               >
                 Continue Anyway
               </button>
             )}
             <button
               onClick={() => window.location.reload()}
-              className="px-4 py-2 bg-neutral-900 text-white text-sm rounded-md hover:bg-neutral-800 transition-colors"
+              className="px-6 py-3 bg-neutral-900 text-white text-sm rounded-full hover:bg-neutral-800 transition-all duration-200 hover:scale-105 font-medium shadow-sm hover:shadow-md"
             >
-              Refresh Page
+              Try Again
             </button>
           </div>
         </div>
