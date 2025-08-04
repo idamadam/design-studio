@@ -48,8 +48,8 @@ export default function MessageRenderer({ rawMessage }: MessageRendererProps) {
     // Not JSON, render as plain text message
     return (
       <div className="flex items-start gap-4">
-        <div className="w-10 h-10 bg-gradient-to-br from-neutral-500 to-neutral-600 rounded-2xl flex items-center justify-center flex-shrink-0 shadow-sm">
-          <Bot className="h-5 w-5 text-white" />
+        <div className="w-8 h-8 bg-gradient-to-br from-neutral-500 to-neutral-600 rounded-2xl flex items-center justify-center flex-shrink-0 shadow-sm">
+          <Bot className="h-4 w-4 text-white" />
         </div>
         <div className="flex-1 bg-white rounded-2xl p-6 shadow-sm border border-neutral-200/50 hover:shadow-md transition-all duration-200">
           <div className="text-base text-neutral-900 whitespace-pre-wrap leading-relaxed">
@@ -88,8 +88,8 @@ export default function MessageRenderer({ rawMessage }: MessageRendererProps) {
     
     return (
       <div className="flex items-start gap-4">
-        <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-blue-600 rounded-2xl flex items-center justify-center flex-shrink-0 shadow-sm">
-          <Bot className="h-5 w-5 text-white" />
+        <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-blue-600 rounded-2xl flex items-center justify-center flex-shrink-0 shadow-sm">
+          <Bot className="h-4 w-4 text-white" />
         </div>
         <div className="flex-1">
           {textContent && (
@@ -162,8 +162,8 @@ export default function MessageRenderer({ rawMessage }: MessageRendererProps) {
     
     return (
       <div className="flex items-start gap-4">
-        <div className="w-10 h-10 bg-gradient-to-br from-neutral-400 to-neutral-500 rounded-2xl flex items-center justify-center flex-shrink-0 shadow-sm">
-          <Terminal className="h-5 w-5 text-white" />
+        <div className="w-8 h-8 bg-gradient-to-br from-neutral-400 to-neutral-500 rounded-2xl flex items-center justify-center flex-shrink-0 shadow-sm">
+          <Terminal className="h-4 w-4 text-white" />
         </div>
         <div className="flex-1 bg-neutral-50 rounded-2xl p-6 border border-neutral-200/50">
           <div className="text-sm text-neutral-700 font-semibold mb-3">System Response</div>
@@ -187,22 +187,32 @@ export default function MessageRenderer({ rawMessage }: MessageRendererProps) {
     const isSuccess = !parsedMessage.is_error;
     
     return (
-      <div className="flex items-center justify-center py-4">
-        <div className={`text-sm px-6 py-3 rounded-full flex items-center gap-3 shadow-sm border transition-all duration-200 ${
+      <div className="flex items-start gap-4">
+        <div className={`w-8 h-8 rounded-2xl flex items-center justify-center flex-shrink-0 shadow-sm ${
           isSuccess 
-            ? 'text-green-800 bg-green-50 border-green-200/50' 
-            : 'text-red-800 bg-red-50 border-red-200/50'
+            ? 'bg-gradient-to-br from-green-500 to-green-600' 
+            : 'bg-gradient-to-br from-red-500 to-red-600'
         }`}>
           {isSuccess ? (
-            <CheckCircle className="h-4 w-4" />
+            <CheckCircle className="h-4 w-4 text-white" />
           ) : (
-            <AlertCircle className="h-4 w-4" />
+            <AlertCircle className="h-4 w-4 text-white" />
           )}
-          {isSuccess ? '✅ Changes applied successfully!' : '❌ Something went wrong'}
+        </div>
+        <div className={`flex-1 rounded-2xl p-6 shadow-sm border hover:shadow-md transition-all duration-200 ${
+          isSuccess 
+            ? 'bg-green-50 border-green-200/50' 
+            : 'bg-red-50 border-red-200/50'
+        }`}>
+          <div className={`text-base font-medium leading-relaxed ${
+            isSuccess ? 'text-green-900' : 'text-red-900'
+          }`}>
+            {isSuccess ? 'Changes applied successfully!' : 'Something went wrong'}
+          </div>
           {parsedMessage.duration_ms && (
-            <span className="text-neutral-500">
-              • {(parsedMessage.duration_ms / 1000).toFixed(1)}s
-            </span>
+            <div className="text-sm text-neutral-600 mt-2">
+              Completed in {(parsedMessage.duration_ms / 1000).toFixed(1)}s
+            </div>
           )}
         </div>
       </div>
@@ -212,8 +222,8 @@ export default function MessageRenderer({ rawMessage }: MessageRendererProps) {
   // Fallback for unknown message types
   return (
     <div className="flex items-start gap-4">
-      <div className="w-10 h-10 bg-gradient-to-br from-yellow-500 to-yellow-600 rounded-2xl flex items-center justify-center flex-shrink-0 shadow-sm">
-        <AlertCircle className="h-5 w-5 text-white" />
+      <div className="w-8 h-8 bg-gradient-to-br from-yellow-500 to-yellow-600 rounded-2xl flex items-center justify-center flex-shrink-0 shadow-sm">
+        <AlertCircle className="h-4 w-4 text-white" />
       </div>
       <div className="flex-1">
         <div className="bg-yellow-50 border border-yellow-200/50 rounded-2xl p-6">

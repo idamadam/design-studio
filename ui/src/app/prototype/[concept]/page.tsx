@@ -672,32 +672,24 @@ function AuthenticatedPrototypePage() {
             </div>
           )}
           
-          {/* Dynamic Header */}
-          <div className="p-6">
-            <div className="bg-white/40 backdrop-blur-sm rounded-2xl p-4 border border-neutral-200/20">
+          {/* Dynamic Header - Only show when no messages */}
+          {(messages.length === 0) && (
+            <div className="px-6 pt-6 pb-3">
               <h2 className="text-lg font-semibold text-neutral-900">
-                {isCreating 
-                  ? 'Creating Prototype' 
-                  : (messages.length > 0 || modifying) 
-                    ? (modifying ? 'Processing Request' : 'Conversation') 
-                    : 'Modify Prototype'
-                }
+                {isCreating ? 'Creating Prototype' : 'Modify Prototype'}
               </h2>
-              <p className="text-sm text-neutral-600 mt-2 leading-relaxed">
-                {isCreating 
-                  ? 'Watch as your prototype builds in real-time' 
-                  : (messages.length > 0 || modifying)
-                    ? (modifying ? 'Processing your request...' : 'Review the conversation below')
-                    : 'Describe the changes you\'d like to make'
-                }
-              </p>
+              {!isCreating && (
+                <p className="text-sm text-neutral-600 mt-2 leading-relaxed">
+                  Describe the changes you'd like to make
+                </p>
+              )}
             </div>
-          </div>
+          )}
 
           <div className="flex-1 flex flex-col h-0">
             {/* Output Panel - Progressive disclosure */}
             {(messages.length > 0 || modifying || creating) && (
-              <div className="flex-1 flex flex-col p-6 animate-in slide-in-from-top-2 duration-300 h-0">
+              <div className="flex-1 flex flex-col px-6 pb-6 animate-in slide-in-from-top-2 duration-300 h-0">
                 <div className="flex items-center justify-between mb-4 flex-shrink-0">
                   {!modifying && !creating && messages.length > 0 && (
                     <Button

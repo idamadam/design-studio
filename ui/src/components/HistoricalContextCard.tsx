@@ -50,35 +50,34 @@ export default function HistoricalContextCard({
 
   return (
     <aside 
-      className="w-96 bg-white border-l border-neutral-200 flex flex-col shadow-sm min-h-0"
+      className="w-96 bg-neutral-50/50 flex flex-col min-h-0"
       role="complementary"
       aria-label="Historical context and version navigation"
     >
       {/* Header */}
-      <div className="p-6 border-b border-neutral-200">
-        <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-          <Calendar className="h-5 w-5 mr-2 text-amber-600" aria-hidden="true" />
+      <div className="p-6">
+        <h2 className="text-lg font-semibold text-neutral-900">
           Historical Context
         </h2>
-        <p className="text-sm text-neutral-600 mt-2">
+        <p className="text-sm text-neutral-600 mt-2 leading-relaxed">
           You&apos;re viewing a historical version of this prototype
         </p>
       </div>
 
       <div className="flex-1 flex flex-col min-h-0 p-6 space-y-6">
         {/* Version Info Card */}
-        <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4">
+        <div className="bg-white/80 backdrop-blur-sm border border-neutral-200/30 rounded-2xl p-4 shadow-sm">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-sm font-semibold text-amber-900">
-              📅 Version {viewingVersionData.version_number} of {totalVersions}
+            <span className="text-sm font-semibold text-neutral-900">
+              Version {viewingVersionData.version_number} of {totalVersions}
             </span>
           </div>
           
           <div className="space-y-2 text-sm">
-            <div className="text-amber-800">
+            <div className="text-neutral-700">
               <span className="font-medium">Created:</span> {getRelativeTime(viewingVersionData.created_at)}
             </div>
-            <div className="text-amber-800">
+            <div className="text-neutral-700">
               <span className="font-medium">Prompt:</span> &ldquo;{generateSmartLabel(viewingVersionData.prompt)}&rdquo;
             </div>
           </div>
@@ -107,9 +106,8 @@ export default function HistoricalContextCard({
         {/* Recent Versions List */}
         {historyMetadata && (
           <div className="flex-1 min-h-0">
-            <h3 className="text-sm font-medium text-neutral-900 mb-3 flex items-center">
-              <FileText className="h-4 w-4 mr-2" aria-hidden="true" />
-              📖 Recent Versions
+            <h3 className="text-sm font-medium text-neutral-900 mb-3">
+              Recent Versions
             </h3>
             
             <div 
