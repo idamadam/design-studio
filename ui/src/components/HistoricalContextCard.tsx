@@ -57,10 +57,10 @@ export default function HistoricalContextCard({
       {/* Header */}
       <div className="p-6">
         <h2 className="text-lg font-semibold text-neutral-900">
-          Historical Context
+          Version History
         </h2>
         <p className="text-sm text-neutral-600 mt-2 leading-relaxed">
-          You&apos;re viewing a historical version of this prototype
+          You&apos;re viewing a previous version of this prototype
         </p>
       </div>
 
@@ -93,12 +93,12 @@ export default function HistoricalContextCard({
           {isReturning ? (
             <div className="flex items-center justify-center">
               <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin mr-2"></div>
-              Returning to Current...
+              Returning to latest...
             </div>
           ) : (
             <div className="flex items-center justify-center">
               <RotateCcw className="h-4 w-4 mr-2" />
-              Return to Current Version
+              Return to Latest
             </div>
           )}
         </Button>
@@ -165,7 +165,7 @@ export default function HistoricalContextCard({
               
               {historyMetadata.total_count > 5 && (
                 <div className="text-xs text-neutral-500 text-center py-2">
-                  {historyMetadata.total_count - 5} more versions available in dropdown
+                  {historyMetadata.total_count - 5} more versions available
                 </div>
               )}
             </div>

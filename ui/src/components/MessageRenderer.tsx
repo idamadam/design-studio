@@ -70,7 +70,7 @@ export default function MessageRenderer({ rawMessage }: MessageRendererProps) {
     return (
       <div className="flex items-center justify-center py-4">
         <div className="text-sm text-neutral-600 bg-blue-50 px-6 py-3 rounded-full border border-blue-200/50 shadow-sm">
-          AI assistant is ready
+          Ready to assist
         </div>
       </div>
     );
@@ -207,7 +207,7 @@ export default function MessageRenderer({ rawMessage }: MessageRendererProps) {
           <div className={`text-base font-medium leading-relaxed ${
             isSuccess ? 'text-green-900' : 'text-red-900'
           }`}>
-            {isSuccess ? 'Changes applied successfully!' : 'Something went wrong'}
+            {isSuccess ? 'Changes applied' : 'Unable to complete request'}
           </div>
           {parsedMessage.duration_ms && (
             <div className="text-sm text-neutral-600 mt-2">
@@ -229,7 +229,7 @@ export default function MessageRenderer({ rawMessage }: MessageRendererProps) {
         <div className="bg-yellow-50 border border-yellow-200/50 rounded-2xl p-6">
           <div className="flex items-center justify-between mb-3">
             <span className="text-base font-semibold text-yellow-900">
-              Unknown message type: {parsedMessage.type}
+              Unexpected message format
             </span>
             <Button
               variant="ghost"

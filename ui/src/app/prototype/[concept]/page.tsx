@@ -27,17 +27,17 @@ function UnauthenticatedPrototypePage() {
         </div>
         
         <h1 className="text-2xl font-bold text-neutral-900 mb-4">
-          Sign In Required
+          Access Required
         </h1>
         
         <p className="text-neutral-600 mb-8 leading-relaxed">
-          You need to sign in to view and interact with prototypes in Design Studio.
+          Please sign in to view and work with your prototypes.
         </p>
         
         <div className="flex flex-col gap-3">
           <SignInButton>
             <Button className="bg-neutral-900 hover:bg-neutral-800 text-white px-8 py-4 rounded-full hover:scale-105 transition-all duration-200 shadow-sm hover:shadow-lg hover:shadow-neutral-900/20">
-              Sign In to Continue
+              Continue to Design Studio
             </Button>
           </SignInButton>
           <Button 
@@ -443,15 +443,15 @@ function AuthenticatedPrototypePage() {
           </div>
           
           <h1 className="text-2xl font-bold text-neutral-900 mb-3">
-            {isNetworkError ? 'Connection Problem' : isNotFound ? 'Prototype Not Found' : 'Something went wrong'}
+            {isNetworkError ? 'Connection Issue' : isNotFound ? 'Prototype Not Found' : 'Unable to Load'}
           </h1>
           
           <p className="text-neutral-600 mb-8 text-base leading-relaxed">
             {isNetworkError 
-              ? 'Unable to connect to the server. Please check your connection and try again.'
+              ? 'Having trouble connecting to the server. Please check your connection and try again.'
               : isNotFound 
-              ? `The prototype "${prototypeId}" doesn't exist or has been removed.`
-              : error || 'An unexpected error occurred while loading the prototype.'
+              ? `The prototype "${prototypeId}" doesn't exist or may have been removed.`
+              : error || 'An error occurred while loading the prototype.'
             }
           </p>
           
@@ -605,7 +605,7 @@ function AuthenticatedPrototypePage() {
                 <div className="max-w-4xl mx-auto w-full">
                   <div className="mb-8 text-center">
                     <h1 className="text-2xl font-semibold text-neutral-900 mb-3">
-                      Creating your prototype
+                      Building your prototype
                     </h1>
                     <p className="text-neutral-600 text-lg max-w-2xl mx-auto leading-relaxed">
                       "{creationIdea}"
@@ -626,7 +626,7 @@ function AuthenticatedPrototypePage() {
                       <div className="flex items-center gap-4 p-6 bg-blue-50/80 backdrop-blur-sm border border-blue-200/30 rounded-2xl animate-in fade-in-0 duration-300 shadow-sm">
                         <Loader2 className="h-4 w-4 text-blue-600 animate-spin" />
                         <span className="text-blue-800 text-base font-medium">
-                          Creating your prototype...
+                          Building your prototype...
                         </span>
                       </div>
                     )}
@@ -673,11 +673,11 @@ function AuthenticatedPrototypePage() {
                   </div>
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-orange-900">Runtime Error Detected</p>
+                  <p className="text-sm font-medium text-orange-900">Issue Detected</p>
                   <p className="text-xs text-orange-700 mt-1">{runtimeError.message}</p>
                   {runtimeError.suggestedFix && (
                     <div className="mt-2">
-                      <p className="text-xs font-medium text-orange-800">Suggested Fix:</p>
+                      <p className="text-xs font-medium text-orange-800">Suggestion:</p>
                       <p className="text-xs text-orange-700">{runtimeError.suggestedFix}</p>
                       <button
                         onClick={() => {
@@ -711,10 +711,10 @@ function AuthenticatedPrototypePage() {
               </div>
               <div>
                 <h2 className="text-lg font-semibold text-neutral-900 mb-2">
-                  Building in progress
+                  Build in progress
                 </h2>
                 <p className="text-sm text-neutral-600 leading-relaxed">
-                  Watch the creation process in the main area
+                  Follow along in the main area
                 </p>
               </div>
             </div>
@@ -723,10 +723,10 @@ function AuthenticatedPrototypePage() {
             messages.length === 0 && (
               <div className="px-6 pt-6 pb-3">
                 <h2 className="text-lg font-semibold text-neutral-900">
-                  Modify Prototype
+                  Refine Your Design
                 </h2>
                 <p className="text-sm text-neutral-600 mt-2 leading-relaxed">
-                  Describe the changes you'd like to make
+                  What would you like to adjust?
                 </p>
               </div>
             )
@@ -764,7 +764,7 @@ function AuthenticatedPrototypePage() {
                       <div className="flex items-center gap-4 p-6 bg-blue-50/80 backdrop-blur-sm border border-blue-200/30 rounded-2xl animate-in fade-in-0 duration-300 shadow-sm">
                         <Loader2 className="h-4 w-4 text-blue-600 animate-spin" />
                         <span className="text-blue-800 text-base font-medium">
-                          {creating ? 'Creating your prototype...' : 'Processing your request...'}
+                          {creating ? 'Building your prototype...' : 'Making your adjustments...'}
                         </span>
                       </div>
                     )}
@@ -792,7 +792,7 @@ function AuthenticatedPrototypePage() {
                               textareaRef.current.style.height = Math.min(textareaRef.current.scrollHeight, 140) + 'px';
                             }
                           }}
-                          placeholder="Describe your changes..."
+                          placeholder="What would you like to adjust?"
                           className="w-full min-h-[80px] max-h-[140px] p-4 text-base border-0 bg-white/90 backdrop-blur-sm rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none leading-relaxed transition-all duration-200 shadow-sm hover:shadow-md focus:bg-white"
                           disabled={modifying}
                           rows={3}
@@ -809,7 +809,7 @@ function AuthenticatedPrototypePage() {
                         ) : (
                           <Send className="h-5 w-5" />
                         )}
-                        <span>{modifying ? 'Modifying...' : 'Run Command'}</span>
+                        <span>{modifying ? 'Applying...' : 'Apply Changes'}</span>
                       </Button>
                     </form>
                   </div>
@@ -820,9 +820,9 @@ function AuthenticatedPrototypePage() {
                       <div className="text-xs font-medium text-neutral-700 mb-3 px-1">Try these examples:</div>
                       <div className="space-y-2">
                         {[
-                          "Change the button color to green",
-                          "Add a loading spinner when clicked",
-                          "Add an input field above the button"
+                          "Make the primary button more prominent",
+                          "Add subtle hover animations",
+                          "Include a search field in the header"
                         ].map((example, index) => (
                           <button
                             key={index}

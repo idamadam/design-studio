@@ -98,12 +98,12 @@ function AuthenticatedDesignStudio() {
 
     // Validate idea length and content
     if (idea.trim().length < 10) {
-      setError('Please provide a more detailed description (at least 10 characters)');
+      setError('Help us understand your vision with a bit more detail');
       return;
     }
 
     if (idea.trim().length > 500) {
-      setError('Please keep your description under 500 characters');
+      setError('Love the enthusiasm! Try to keep it under 500 characters');
       return;
     }
 
@@ -129,20 +129,7 @@ function AuthenticatedDesignStudio() {
 
 
   return (
-    <div className="min-h-screen bg-white">
-      {/* Simplified Hero Section - Linear-inspired */}
-      <div className="border-b border-neutral-100">
-        <div className="max-w-4xl mx-auto px-8 py-20">
-          <div className="text-center max-w-3xl mx-auto animate-in fade-in duration-1000">
-            <h1 className="text-6xl font-bold text-neutral-900 tracking-tight mb-8 leading-none">
-              Create prototypes with AI
-            </h1>
-            <p className="text-2xl text-neutral-600 leading-relaxed font-light">
-              Describe your idea and get a complete, interactive prototype in minutes.
-            </p>
-          </div>
-        </div>
-      </div>
+    <div className="min-h-screen bg-neutral-50/50">
 
       {/* API Status - Minimal and Professional */}
       {apiError && (
@@ -190,15 +177,26 @@ function AuthenticatedDesignStudio() {
         <div className="max-w-7xl mx-auto px-8 py-20">
           <div className="grid grid-cols-1 xl:grid-cols-7 gap-12">
             {/* Creation Area - Left Column */}
-            <div className="xl:col-span-5">
-              <form onSubmit={handleCreate} className="space-y-8 animate-in fade-in duration-700">
+            <div className="xl:col-span-5 flex flex-col justify-center">
+              <div className="space-y-8 animate-in fade-in duration-1000">
+                {/* Heading and Description */}
+                <div className="text-left">
+                  <h1 className="text-4xl font-bold text-neutral-900 tracking-tight mb-4 leading-tight">
+                    Bring your ideas to life
+                  </h1>
+                  <p className="text-lg text-neutral-600 leading-relaxed font-light mb-8">
+                    Sketch out what you're imagining, and we'll help you build it into something real.
+                  </p>
+                </div>
+                
+                <form onSubmit={handleCreate} className="space-y-8">
                 <div className="relative">
                   <textarea
                     ref={textareaRef}
                     value={idea}
                     onChange={handleIdeaChange}
-                    placeholder="What would you like to prototype? Be specific about functionality, layout, and interactions..."
-                    className={`w-full h-48 px-10 py-8 text-xl leading-relaxed border border-neutral-200 rounded-3xl focus:outline-none focus:border-neutral-900 focus:ring-4 focus:ring-neutral-900/10 resize-none bg-neutral-50/50 transition-all duration-300 hover:bg-white hover:border-neutral-300 placeholder:text-neutral-400 ${
+                    placeholder="What's brewing in your mind? Describe the experience you want to create..."
+                    className={`w-full h-48 px-10 py-8 text-xl leading-relaxed border border-neutral-200/50 rounded-3xl focus:outline-none focus:border-neutral-900 focus:ring-4 focus:ring-neutral-900/10 resize-none bg-white/80 backdrop-blur-sm transition-all duration-300 hover:bg-white hover:border-neutral-300/70 placeholder:text-neutral-400 shadow-sm hover:shadow-md ${
                       error ? 'border-red-400 focus:border-red-500 focus:ring-red-500/10 bg-red-50/50' : ''
                     }`}
                     maxLength={500}
@@ -212,7 +210,7 @@ function AuthenticatedDesignStudio() {
 
                 {/* Error Message */}
                 {error && (
-                  <div className="flex items-start space-x-3 text-red-800 text-sm bg-red-50 border border-red-200 rounded-2xl p-6">
+                  <div className="flex items-start space-x-3 text-red-800 text-sm bg-red-50/80 backdrop-blur-sm border border-red-200/50 rounded-2xl p-6 shadow-sm">
                     <div className="w-5 h-5 rounded-full bg-red-200 flex items-center justify-center flex-shrink-0 mt-0.5">
                       <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
                         <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 0 00-1-1z" clipRule="evenodd" />
@@ -222,23 +220,23 @@ function AuthenticatedDesignStudio() {
                   </div>
                 )}
 
-                <div className="flex justify-center">
+                <div className="flex justify-start">
                   <Button
                     type="submit"
                     disabled={!idea.trim() || idea.trim().length < 10}
                     className="flex items-center space-x-3 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 disabled:bg-neutral-300 h-16 px-16 text-xl font-semibold rounded-full transition-all duration-300 hover:shadow-lg hover:shadow-neutral-900/20 hover:scale-105 text-white"
                   >
                     <Send className="h-5 w-5" />
-                    <span>Create Prototype</span>
+                    <span>Let's build this</span>
                   </Button>
                 </div>
               </form>
 
               {/* Suggested Prompts - Always visible when not typing */}
               {!idea.trim() && (
-                <div className="mt-12 animate-in fade-in duration-700 delay-500">
-                  <p className="text-lg text-neutral-500 mb-8 text-center">Try something like:</p>
-                  <div className="flex flex-wrap gap-3 justify-center">
+                <div className="animate-in fade-in duration-700 delay-500">
+                  <p className="text-lg text-neutral-500 mb-8">Need a spark? Here are some ideas:</p>
+                  <div className="flex flex-wrap gap-3">
                     {exampleIdeas.slice(0, 3).map((example, index) => (
                       <button
                         key={index}
@@ -251,15 +249,16 @@ function AuthenticatedDesignStudio() {
                   </div>
                 </div>
               )}
+              </div>
             </div>
 
             {/* Recent Prototypes - Right Column - Always shown */}
             <div className="xl:col-span-2 xl:border-l xl:border-neutral-100 xl:pl-16">
               <div className="animate-in fade-in duration-700 delay-300">
                 <div className="mb-10">
-                  <h2 className="text-xl font-semibold text-neutral-900 mb-1">Recent</h2>
+                  <h2 className="text-xl font-semibold text-neutral-900 mb-1">Your Studio</h2>
                   <p className="text-neutral-500 text-sm">
-                    {prototypes.length > 0 ? 'Continue working' : 'Your prototypes will appear here'}
+                    {prototypes.length > 0 ? 'Pick up where you left off' : 'Your creations will live here'}
                   </p>
                 </div>
 
@@ -285,7 +284,7 @@ function AuthenticatedDesignStudio() {
                             onClick={() => router.push(`/prototype/${prototype.id}`)}
                             className="group cursor-pointer"
                           >
-                            <div className="flex items-center space-x-3 p-3 border border-neutral-200/50 rounded-2xl hover:border-neutral-300 transition-all duration-300 hover:shadow-sm hover:shadow-neutral-200/20 bg-white hover:bg-neutral-50/50">
+                            <div className="flex items-center space-x-3 p-3 border border-neutral-200/50 rounded-2xl hover:border-neutral-300/70 transition-all duration-300 hover:shadow-md bg-white/80 backdrop-blur-sm hover:bg-white hover:shadow-neutral-200/20">
                               <div className={`w-10 h-10 bg-gradient-to-br ${colorClass} rounded-xl flex items-center justify-center group-hover:scale-105 transition-transform shadow-sm`}>
                                 <div className="w-5 h-5 bg-white/20 rounded-md"></div>
                               </div>
@@ -322,13 +321,13 @@ function AuthenticatedDesignStudio() {
                 ) : (
                   /* Empty State */
                   <div className="text-center py-12">
-                    <div className="w-16 h-16 mx-auto mb-4 bg-neutral-100 rounded-2xl flex items-center justify-center">
+                    <div className="w-16 h-16 mx-auto mb-4 bg-neutral-100/80 backdrop-blur-sm rounded-2xl flex items-center justify-center shadow-sm">
                       <svg className="w-8 h-8 text-neutral-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
                       </svg>
                     </div>
-                    <p className="text-sm text-neutral-500 mb-2">No prototypes yet</p>
-                    <p className="text-xs text-neutral-400">Create your first one above</p>
+                    <p className="text-sm text-neutral-500 mb-2">Your canvas awaits</p>
+                    <p className="text-xs text-neutral-400">Start creating something amazing</p>
                   </div>
                 )}
               </div>
