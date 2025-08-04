@@ -52,15 +52,20 @@ export class SimpleClaudeRunner {
   }
 
   async runCreate(idea: string, res: Response): Promise<string> {
-    // Setup SSE
+    // Setup SSE with anti-buffering headers
     res.writeHead(200, {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache',
       'Connection': 'keep-alive',
-      'Access-Control-Allow-Origin': '*'
+      'Access-Control-Allow-Origin': '*',
+      'X-Accel-Buffering': 'no', // Disable nginx buffering
+      'Transfer-Encoding': 'chunked'
     });
     
     console.log('🌊 [SSE] SSE connection established for create');
+
+    // Send immediate heartbeat to establish stream and bypass proxy buffering
+    res.write(`data: ${JSON.stringify({ type: 'connected', message: 'Stream established' })}\n\n`);
 
     const id = randomUUID();
     const tempDir = path.join(this.tempRoot, id);
@@ -233,15 +238,20 @@ Create a comprehensive, feature-rich prototype that demonstrates the full potent
   }
 
   async runModify(prototypeId: string, prompt: string, res: Response): Promise<void> {
-    // Setup SSE
+    // Setup SSE with anti-buffering headers
     res.writeHead(200, {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache',
       'Connection': 'keep-alive',
-      'Access-Control-Allow-Origin': '*'
+      'Access-Control-Allow-Origin': '*',
+      'X-Accel-Buffering': 'no', // Disable nginx buffering
+      'Transfer-Encoding': 'chunked'
     });
     
     console.log('🌊 [SSE] SSE connection established for modify');
+
+    // Send immediate heartbeat to establish stream and bypass proxy buffering
+    res.write(`data: ${JSON.stringify({ type: 'connected', message: 'Stream established' })}\n\n`);
 
     const id = randomUUID();
     const tempDir = path.join(this.tempRoot, id);

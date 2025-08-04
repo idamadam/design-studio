@@ -37,7 +37,7 @@ export interface HistoryMetadata {
 }
 
 export interface StreamEvent {
-  type: 'output' | 'error' | 'complete' | 'failed';
+  type: 'output' | 'error' | 'complete' | 'failed' | 'connected';
   message?: string;
   id?: string;
   error?: string;
@@ -182,6 +182,9 @@ export class SimpleApiClient {
                   onUpdate({ type: 'failed', error: parsed.error || 'Unknown error' });
                 } else if (parsed.type === 'error') {
                   onUpdate({ type: 'error', message: parsed.message || parsed.error || 'Unknown error' });
+                } else if (parsed.type === 'connected') {
+                  // Connection established - log but don't show to user
+                  console.log('🔗 [SSE] Connection confirmed:', parsed.message);
                 } else if (parsed.type === 'output') {
                   // Only handle explicitly typed output messages
                   onUpdate({ type: 'output', message: parsed.message || data });
