@@ -52,46 +52,8 @@ app.get('/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
-// Create new prototype (PROTECTED)
-app.post('/api/prototypes/create', requireAuth, async (req, res) => {
-  const { idea } = req.body;
-  
-  if (!idea || typeof idea !== 'string') {
-    return res.status(400).json({ error: 'Invalid idea' });
-  }
-  
-  try {
-    await claude.runCreate(idea, res);
-    return;
-  } catch (error) {
-    console.error('Failed to create prototype:', error);
-    if (!res.headersSent) {
-      return res.status(500).json({ error: 'Failed to create prototype' });
-    }
-    return;
-  }
-});
-
-// Modify existing prototype (PROTECTED)
-app.post('/api/prototypes/:id/modify', requireAuth, async (req, res) => {
-  const { id } = req.params;
-  const { prompt } = req.body;
-  
-  if (!prompt || typeof prompt !== 'string') {
-    return res.status(400).json({ error: 'Invalid prompt' });
-  }
-  
-  try {
-    await claude.runModify(id, prompt, res);
-    return;
-  } catch (error) {
-    console.error('Failed to modify prototype:', error);
-    if (!res.headersSent) {
-      return res.status(500).json({ error: 'Failed to modify prototype' });
-    }
-    return;
-  }
-});
+// NOTE: Prototype creation and modification now handled via WebSocket
+// See WebSocket connection handling below for streaming operations
 
 // List all prototypes (PROTECTED)
 app.get('/api/prototypes', requireAuth, async (_req, res) => {
