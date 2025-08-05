@@ -363,6 +363,27 @@ export class SimpleApiClient {
     }
   }
 
+  // Get compiled modules for modern renderer
+  async getCompiledModules(prototypeId: string): Promise<Record<string, string>> {
+    const headers = await this.getAuthHeaders();
+    const response = await fetch(`${this.baseUrl}/api/prototypes/${prototypeId}/compiled`, {
+      headers
+    });
+    
+    if (!response.ok) {
+      if (response.status === 404) {
+        throw new Error('Prototype not found');
+      }
+      if (response.status === 401) {
+        throw new Error('Authentication required');
+      }
+      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    }
+    
+    const data = await response.json();
+    return data.modules;
+  }
+
   // Health check method for connectivity testing
   async checkHealth(): Promise<{ status: string; timestamp: string }> {
     console.log(`🏥 Health check to: ${this.baseUrl}/health`);
