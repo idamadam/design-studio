@@ -2,6 +2,10 @@ import { WebSocket } from 'ws';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { randomUUID } from 'crypto';
+import { build } from 'esbuild';
+import postcss from 'postcss';
+import tailwindcss from 'tailwindcss';
+import autoprefixer from 'autoprefixer';
 
 export class SimpleClaudeRunner {
   private tempRoot = '/tmp/design-studio';
@@ -51,14 +55,212 @@ export class SimpleClaudeRunner {
     return files;
   }
 
+  /**
+   * Pre-compile prototype files to JavaScript bundle and CSS
+   * This runs immediately after Claude finishes and before saving to database
+   */
+  private async preCompilePrototype(files: Record<string, string>): Promise<{js: string, css: string}> {
+    console.log('📦 [PreCompile] Starting pre-compilation for prototype files...');
+    
+    try {
+      // Step 1: Bundle JavaScript with esbuild
+      const bundledJS = await this.bundleJavaScript(files);
+      
+      // Step 2: Compile CSS with Tailwind
+      const compiledCSS = await this.compileTailwindCSS(files);
+      
+      console.log('✅ [PreCompile] Pre-compilation completed successfully');
+      return { js: bundledJS, css: compiledCSS };
+      
+    } catch (error) {
+      console.error('❌ [PreCompile] Pre-compilation failed:', error);
+      throw new Error(`Pre-compilation failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    }
+  }
+
+  /**
+   * Bundle all prototype files into a single JavaScript module using esbuild
+   */
+  private async bundleJavaScript(files: Record<string, string>): Promise<string> {
+    console.log('🔧 [Bundle] Bundling JavaScript files...');
+    
+    // Create temporary directory for bundling
+    const tempBundleDir = path.join(this.tempRoot, 'bundle-' + randomUUID());
+    await fs.mkdir(tempBundleDir, { recursive: true });
+    
+    try {
+      // Write all prototype files to temp directory
+      for (const [fileName, sourceCode] of Object.entries(files)) {
+        const fullPath = path.join(tempBundleDir, fileName);
+        await fs.mkdir(path.dirname(fullPath), { recursive: true });
+        
+        await fs.writeFile(fullPath, sourceCode);
+      }
+      
+      // Find entry point (App.tsx or first .tsx file)
+      const entryPoint = files['App.tsx'] ? 'App.tsx' : 
+                        files['src/App.tsx'] ? 'src/App.tsx' :
+                        Object.keys(files).find(f => f.endsWith('.tsx')) || Object.keys(files)[0];
+      
+      if (!entryPoint) {
+        throw new Error('No entry point found in prototype files');
+      }
+      
+      console.log(`🎯 [Bundle] Using entry point: ${entryPoint}`);
+      
+      // Bundle with esbuild
+      const result = await build({
+        entryPoints: [path.join(tempBundleDir, entryPoint)],
+        bundle: true,
+        format: 'esm',
+        target: 'es2020',
+        jsx: 'automatic', // Use React 17+ automatic JSX transform (handles imports better)
+        jsxImportSource: 'react', // Explicitly set React as the JSX import source
+        
+        // Path resolution for components AND React consolidation
+        alias: {
+          '@/components/ui': path.join(process.cwd(), 'components/ui'),
+          '@/lib': path.join(process.cwd(), 'lib'),
+          // Ensure all React imports resolve to the same external instance
+          'react': 'react',
+          'react-dom': 'react-dom',
+        },
+        
+        // Keep all external dependencies external (will be loaded from CDN)
+        external: [
+          'react', 
+          'react-dom',
+          'react/jsx-runtime', // Needed for automatic JSX transform
+          'framer-motion',
+          'lucide-react',
+          'sonner',
+          // Radix UI components (explicit list instead of wildcard)
+          '@radix-ui/react-slot',
+          '@radix-ui/react-avatar',
+          '@radix-ui/react-checkbox',
+          '@radix-ui/react-dialog',
+          '@radix-ui/react-dropdown-menu',
+          '@radix-ui/react-popover',
+          '@radix-ui/react-tabs',
+          '@radix-ui/react-select',
+          '@radix-ui/react-label',
+          '@radix-ui/react-switch',
+          '@radix-ui/react-tooltip',
+          '@radix-ui/react-accordion',
+          '@radix-ui/react-alert-dialog',
+          '@radix-ui/react-aspect-ratio',
+          '@radix-ui/react-collapsible',
+          '@radix-ui/react-menubar',
+          '@radix-ui/react-navigation-menu',
+          '@radix-ui/react-progress',
+          '@radix-ui/react-radio-group',
+          '@radix-ui/react-scroll-area',
+          '@radix-ui/react-separator',
+          '@radix-ui/react-slider',
+          '@radix-ui/react-toggle',
+          '@radix-ui/react-toggle-group',
+          // Other dependencies
+          'class-variance-authority',
+          'clsx',
+          'tailwind-merge',
+          'date-fns',
+          'react-day-picker',
+          'react-hook-form',
+          'zod',
+          '@hookform/resolvers',
+          '@hookform/resolvers/zod',
+          '@tanstack/react-query',
+          'axios',
+          'recharts',
+          'react-hot-toast',
+          'cmdk',
+          'vaul',
+          '@faker-js/faker'
+        ],
+        
+        write: false,
+        metafile: true,
+      });
+      
+      if (!result.outputFiles || result.outputFiles.length === 0) {
+        throw new Error('esbuild produced no output files');
+      }
+      
+      const bundledCode = result.outputFiles[0].text;
+      console.log(`✅ [Bundle] Bundling completed: ${bundledCode.length} chars`);
+      
+      return bundledCode;
+      
+    } finally {
+      // Cleanup temp directory
+      await fs.rm(tempBundleDir, { recursive: true, force: true });
+    }
+  }
+
+  /**
+   * Compile Tailwind CSS from all source files
+   */
+  private async compileTailwindCSS(files: Record<string, string>): Promise<string> {
+    console.log('🎨 [CSS] Compiling Tailwind CSS...');
+    
+    try {
+      // Combine all source code for Tailwind content scanning
+      const allSourceCode = Object.values(files).join('\n');
+      
+      // Also include shadcn components for complete scanning
+      const shadcnComponentsDir = path.join(process.cwd(), 'components/ui');
+      const shadcnComponents: string[] = [];
+      
+      try {
+        const componentFiles = await fs.readdir(shadcnComponentsDir);
+        for (const file of componentFiles) {
+          if (file.endsWith('.tsx')) {
+            const componentPath = path.join(shadcnComponentsDir, file);
+            const componentCode = await fs.readFile(componentPath, 'utf-8');
+            shadcnComponents.push(componentCode);
+          }
+        }
+      } catch (error) {
+        console.warn('⚠️ [CSS] Could not read shadcn components:', error);
+      }
+      
+      const completeSourceCode = [allSourceCode, ...shadcnComponents].join('\n');
+      
+      // Create dynamic Tailwind config
+      const tailwindConfig = {
+        content: [
+          { raw: completeSourceCode, extension: 'tsx' }
+        ],
+        theme: {
+          extend: {},
+        },
+        plugins: [],
+      };
+      
+      // Process CSS with PostCSS + Tailwind
+      const css = '@tailwind base;\n@tailwind components;\n@tailwind utilities;';
+      
+      const result = await postcss([
+        tailwindcss(tailwindConfig),
+        autoprefixer,
+      ]).process(css, { from: undefined });
+      
+      console.log(`✅ [CSS] CSS compilation completed: ${result.css.length} chars`);
+      return result.css;
+      
+    } catch (error) {
+      console.error('❌ [CSS] CSS compilation failed:', error);
+      throw error;
+    }
+  }
+
   // NOTE: SSE methods removed - prototype creation/modification now handled via WebSocket
   // See runCreateWS() and runModifyWS() methods below
 
-  private async savePrototype(id: string, title: string, code: string, description?: string, files?: Record<string, string>): Promise<void> {
-    // This will be implemented when we create the SimpleDatabase class
+  private async savePrototype(id: string, title: string, code: string, description?: string, files?: Record<string, string>, compiled?: {js: string, css: string}): Promise<void> {
     const { SimpleDatabase } = await import('./simple-database');
     const db = new SimpleDatabase();
-    await db.savePrototype(id, title, code, description, files);
+    await db.savePrototype(id, title, code, description, files, compiled);
   }
 
   private async getPrototype(id: string): Promise<any> {
@@ -68,10 +270,10 @@ export class SimpleClaudeRunner {
     return await db.getPrototype(id);
   }
 
-  private async addPrototypeVersion(prototypeId: string, prompt: string, files: Record<string, string>): Promise<string> {
+  private async addPrototypeVersion(prototypeId: string, prompt: string, files: Record<string, string>, compiled?: {js: string, css: string}): Promise<string> {
     const { SimpleDatabase } = await import('./simple-database');
     const db = new SimpleDatabase();
-    return await db.addPrototypeVersion(prototypeId, prompt, files);
+    return await db.addPrototypeVersion(prototypeId, prompt, files, compiled);
   }
 
   // WebSocket versions for NetSkope bypass
@@ -104,7 +306,20 @@ export class SimpleClaudeRunner {
         for await (const message of query({
           prompt: `Create a React prototype for: "${idea}"
 
-CONTEXT: You are creating a rich, interactive React prototype that will be displayed in a WebContainer. Focus on building a comprehensive, engaging user experience.
+ROLE: You are an expert UX designer from a world-class product company (think Linear, Figma, Stripe, or Airbnb) who also happens to be an exceptional prototype developer. You have deep expertise in:
+- User experience design and product thinking
+- Understanding user needs and designing elegant solutions
+- Creating intuitive, delightful interfaces that users love
+- Modern design systems and interaction patterns
+- Writing clean, interactive prototype code that brings designs to life
+
+APPROACH: Think like a designer first, then implement like an expert developer. Consider the user journey, information architecture, and interaction design before diving into code. Your prototypes should demonstrate thoughtful UX decisions and showcase best-in-class interaction patterns.
+
+PRAGMATIC FOCUS: While maintaining design excellence, be strategic about scope. Focus on getting the core user needs right rather than adding every possible feature. Build something that works well and feels great to use, but don't over-engineer. Prioritize the 20% of features that deliver 80% of the value.
+
+When using tools like TodoWrite, structure your todos like a designer would - focusing on user experience outcomes, design phases, and iterative improvements rather than just technical tasks.
+
+CONTEXT: You are creating a rich, interactive React prototype that will be displayed in a WebContainer. Focus on building a comprehensive, engaging user experience that demonstrates excellent design thinking.
 
 AVAILABLE RESOURCES:
 - All shadcn/ui components (Button, Card, Input, Select, Badge, Textarea, Dialog, Popover, Tabs, etc.)
@@ -211,8 +426,12 @@ Create a comprehensive, feature-rich prototype that demonstrates the full potent
               mainCode = tsxFile ? allFiles[tsxFile] : '';
             }
             
-            // Save to database with all files
-            await this.savePrototype(id, idea, mainCode, undefined, allFiles);
+            // Pre-compile JavaScript and CSS before saving
+            console.log('🔄 [WS] Starting pre-compilation...');
+            const compiled = await this.preCompilePrototype(allFiles);
+            
+            // Save to database with all files and compiled assets
+            await this.savePrototype(id, idea, mainCode, undefined, allFiles, compiled);
             
             ws.send(JSON.stringify({ type: 'complete', id }));
             
@@ -294,7 +513,20 @@ Create a comprehensive, feature-rich prototype that demonstrates the full potent
         for await (const message of query({
           prompt: `MODIFICATION REQUEST: ${prompt}
 
-CONTEXT: You are enhancing a React prototype to be more rich and interactive. Feel free to add new subcomponents and features.
+ROLE: You are an expert UX designer from a world-class product company (think Linear, Figma, Stripe, or Airbnb) who also happens to be an exceptional prototype developer. You have deep expertise in:
+- User experience design and product thinking
+- Understanding user needs and designing elegant solutions
+- Creating intuitive, delightful interfaces that users love
+- Modern design systems and interaction patterns
+- Writing clean, interactive prototype code that brings designs to life
+
+APPROACH: Think like a designer first, then implement like an expert developer. Consider the user journey, information architecture, and interaction design before making changes. Your modifications should demonstrate thoughtful UX decisions and showcase best-in-class interaction patterns.
+
+PRAGMATIC FOCUS: While maintaining design excellence, be strategic about scope. Focus on addressing the core request effectively rather than adding every possible enhancement. Make smart improvements that have the biggest impact on user experience without over-complicating the prototype.
+
+When using tools like TodoWrite, structure your todos like a designer would - focusing on user experience outcomes, design phases, and iterative improvements rather than just technical tasks.
+
+CONTEXT: You are enhancing a React prototype to be more rich and interactive. Feel free to add new subcomponents and features that improve the overall user experience.
 
 AVAILABLE RESOURCES:
 - All shadcn/ui components (Button, Card, Input, Select, Badge, Textarea, Dialog, Popover, Tabs, etc.)
@@ -367,7 +599,12 @@ The main component is App.tsx, but feel free to create supporting components to 
             console.log('✅ Claude SDK completed (modify WS)');
             
             const allFiles = await this.collectAllFiles(tempDir);
-            await this.addPrototypeVersion(prototypeId, prompt, allFiles);
+            
+            // Pre-compile JavaScript and CSS before saving new version
+            console.log('🔄 [WS] Starting pre-compilation for modified prototype...');
+            const compiled = await this.preCompilePrototype(allFiles);
+            
+            await this.addPrototypeVersion(prototypeId, prompt, allFiles, compiled);
             
             ws.send(JSON.stringify({ type: 'complete', id: prototypeId }));
             

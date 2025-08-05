@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { SignedIn, SignedOut, SignInButton } from '@clerk/nextjs';
 import { apiClient, PrototypeData, StreamEvent, VersionMetadata, HistoryMetadata } from '@/lib/simple-api-client';
-import WebContainerWrapper from '@/components/WebContainerWrapper';
+import PrototypeIframe from '@/components/PrototypeIframe';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Send, Loader2, AlertTriangle, RotateCcw } from 'lucide-react';
 import MessageRenderer from '@/components/MessageRenderer';
@@ -79,7 +79,7 @@ function AuthenticatedPrototypePage() {
   });
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const [writeFile, setWriteFile] = useState<((filePath: string, content: string) => Promise<void>) | null>(null);
+  const [reloadPrototype, setReloadPrototype] = useState<(() => Promise<void>) | null>(null);
   const [versionRefreshTrigger, setVersionRefreshTrigger] = useState(0);
   
   // History mode state
@@ -100,10 +100,10 @@ function AuthenticatedPrototypePage() {
   // Debouncing for version switching
   const lastSwitchTime = useRef(0);
 
-  // Stable callback to prevent WebContainer re-initialization
-  const handleWebContainerReady = useCallback((writeFileFunc: (filePath: string, content: string) => Promise<void>) => {
-    console.log('WebContainer ready, writeFile function received:', typeof writeFileFunc);
-    setWriteFile(() => writeFileFunc);
+  // Callback when prototype iframe is ready
+  const handlePrototypeReady = useCallback((reloadFunc: () => Promise<void>) => {
+    console.log('PrototypeIframe ready, reload function received:', typeof reloadFunc);
+    setReloadPrototype(() => reloadFunc);
   }, []);
   const creationStartedRef = useRef(false);
 
@@ -196,52 +196,21 @@ function AuthenticatedPrototypePage() {
             // Clear runtime errors on successful modification
             setRuntimeError(null);
             
+            // Small delay to ensure database transaction is committed
+            await new Promise(resolve => setTimeout(resolve, 500));
+            
             // Reload the prototype to get fresh data
             const updatedPrototype = await apiClient.getPrototype(prototypeId as string);
             setPrototype(updatedPrototype);
             
-            // Update WebContainer with new code
-            const updateWebContainer = async (retries = 3) => {
-              for (let attempt = 1; attempt <= retries; attempt++) {
-                try {
-                  if (!writeFile || typeof writeFile !== 'function') {
-                    if (attempt === retries) {
-                      throw new Error('WebContainer writeFile function not available');
-                    }
-                    // Wait a bit for WebContainer to be ready
-                    console.log(`WebContainer not ready, attempt ${attempt}/${retries}, waiting...`);
-                    await new Promise(resolve => setTimeout(resolve, 1000));
-                    continue;
-                  }
-                  
-                  console.log('Updating WebContainer with new code...');
-                  
-                  // Write all files to WebContainer, not just App.tsx
-                  const allFiles = apiClient.getFiles(updatedPrototype);
-                  console.log('Writing files to WebContainer:', Object.keys(allFiles));
-                  
-                  for (const [filePath, content] of Object.entries(allFiles)) {
-                    if (content && content.trim()) {
-                      await writeFile(filePath, content);
-                    }
-                  }
-                  
-                  return;
-                } catch (error) {
-                  console.warn(`WebContainer update attempt ${attempt} failed:`, error);
-                  if (attempt === retries) {
-                    throw error;
-                  }
-                  // Wait before retry
-                  await new Promise(resolve => setTimeout(resolve, 1000));
-                }
+            // Reload the prototype iframe
+            if (reloadPrototype) {
+              try {
+                await reloadPrototype();
+                console.log('Prototype iframe reloaded successfully');
+              } catch (error) {
+                console.error('Failed to reload prototype iframe:', error);
               }
-            };
-            
-            try {
-              await updateWebContainer();
-            } catch (error) {
-              console.error('Failed to update WebContainer after retries:', error);
             }
             
           } catch (error) {
@@ -270,10 +239,6 @@ function AuthenticatedPrototypePage() {
   };
 
   const handleVersionSwitch = async (versionId: string, versionMetadata?: VersionMetadata) => {
-    if (!writeFile) {
-      toast.error('Please wait for the prototype to finish loading.');
-      return;
-    }
 
     // Debounce rapid clicking (500ms minimum between switches)
     const now = Date.now();
@@ -293,32 +258,14 @@ function AuthenticatedPrototypePage() {
         return;
       }
 
-      // Load the historical version files
-      const versionData = await apiClient.getPrototypeFiles(versionId);
-      
-      // Validate and parse files data
-      if (!versionData.files_json) {
-        throw new Error('Version data is incomplete');
-      }
-      
-      let files: Record<string, string>;
+      // Validate that version exists (optional check)
       try {
-        files = JSON.parse(versionData.files_json);
-        if (!files || typeof files !== 'object') {
-          throw new Error('Invalid file data format');
-        }
+        await apiClient.getPrototypeFiles(versionId);
       } catch {
-        throw new Error('Version data is corrupted');
+        throw new Error('Version data is not available');
       }
 
-      // Update WebContainer with historical files
-      for (const [filePath, content] of Object.entries(files)) {
-        if (content && typeof content === 'string' && content.trim()) {
-          await writeFile(filePath, content);
-        }
-      }
-
-      // Set history mode state
+      // Set history mode state - PrototypeIframe will handle the data loading
       setIsInHistoryMode(true);
       setViewingVersionId(versionId);
       setViewingVersionData(versionMetadata || {
@@ -351,12 +298,8 @@ function AuthenticatedPrototypePage() {
       
       // Show user-friendly error message based on error type
       if (error instanceof Error) {
-        if (error.message.includes('not found')) {
+        if (error.message.includes('not found') || error.message.includes('not available')) {
           toast.error('This version is no longer available.');
-        } else if (error.message.includes('corrupted')) {
-          toast.error('Version data is corrupted. Please try a different version.');
-        } else if (error.message.includes('incomplete')) {
-          toast.error('Version data is incomplete. Please try a different version.');
         } else if (error.message.includes('Failed to fetch')) {
           toast.error('Unable to load version. Please check your connection and try again.');
         } else {
@@ -377,7 +320,7 @@ function AuthenticatedPrototypePage() {
   };
 
   const returnToCurrent = async () => {
-    if (!writeFile || !prototype) {
+    if (!prototype) {
       return;
     }
 
@@ -386,17 +329,7 @@ function AuthenticatedPrototypePage() {
     setVersionSwitching(true);
 
     try {
-      // Load current version files
-      const currentFiles = apiClient.getFiles(prototype);
-      
-      // Update WebContainer with current files
-      for (const [filePath, content] of Object.entries(currentFiles)) {
-        if (content && typeof content === 'string' && content.trim()) {
-          await writeFile(filePath, content);
-        }
-      }
-
-      // Exit history mode
+      // Exit history mode - PrototypeIframe will handle loading current version
       setIsInHistoryMode(false);
       setViewingVersionId(null);
       setViewingVersionData(null);
@@ -482,7 +415,7 @@ function AuthenticatedPrototypePage() {
     <div className="h-screen bg-white flex flex-col">
       {/* History Mode Header Strip */}
       {isInHistoryMode && viewingVersionData && (
-        <div className="bg-amber-100 border-b border-amber-200 px-6 py-3">
+        <div className="bg-amber-50 border-b border-amber-200 px-6 py-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-3">
               <AlertTriangle className="h-4 w-4 text-amber-600" />
@@ -495,7 +428,7 @@ function AuthenticatedPrototypePage() {
               onClick={returnToCurrent}
               disabled={versionSwitching}
               size="sm"
-              className="bg-amber-600 hover:bg-amber-700 text-white px-5 py-2 h-auto text-sm font-semibold rounded-full hover:scale-105 transition-all duration-200 shadow-sm hover:shadow-md"
+              className="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 h-8 text-sm font-medium rounded-lg transition-colors"
             >
               {versionSwitching ? (
                 <>
@@ -524,10 +457,10 @@ function AuthenticatedPrototypePage() {
                 variant="ghost"
                 size="sm"
                 onClick={() => router.push('/')}
-                className="flex items-center space-x-2 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 px-4 py-3 rounded-full transition-all duration-200 flex-shrink-0 hover:scale-105"
+                className="flex items-center space-x-2 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 px-4 py-2 rounded-lg transition-colors flex-shrink-0"
               >
-                <ArrowLeft className="h-5 w-5" />
-                <span className="text-base font-medium">Gallery</span>
+                <ArrowLeft className="h-4 w-4" />
+                <span className="text-sm font-medium">Gallery</span>
               </Button>
               
               <div className="h-5 w-px bg-neutral-300 flex-shrink-0" />
@@ -550,11 +483,11 @@ function AuthenticatedPrototypePage() {
 
             </div>
 
-            {/* Right: Controls and Metadata - Grouped prototype controls */}
+            {/* Right: Controls and Metadata - Clean grouped controls */}
             <div className="flex items-center space-x-4 flex-shrink-0">
               {!isCreating && (
                 <>
-                  <div className="flex items-center space-x-3 bg-white/60 backdrop-blur-sm px-4 py-2 rounded-full border border-neutral-200/30 shadow-sm">
+                  <div className="flex items-center space-x-3 bg-white border border-neutral-200 px-4 py-2 rounded-lg">
                     {/* Version Dropdown - grouped with other prototype controls */}
                     {prototype && (
                       <>
@@ -567,14 +500,14 @@ function AuthenticatedPrototypePage() {
                             handleVersionSwitch(versionId, versionMetadata);
                           }}
                         />
-                        <div className="h-4 w-px bg-neutral-300/50" />
+                        <div className="h-4 w-px bg-neutral-300" />
                       </>
                     )}
                     <ViewportControls 
                       onViewportChange={setViewport}
                       currentViewport={viewport}
                     />
-                    <div className="h-4 w-px bg-neutral-300/50" />
+                    <div className="h-4 w-px bg-neutral-300" />
                     <div className="text-sm text-neutral-600 font-medium">
                       Updated {new Date(prototype!.updated_at).toLocaleDateString('en-US', {
                         month: 'short',
@@ -586,7 +519,7 @@ function AuthenticatedPrototypePage() {
                 </>
               )}
               {isCreating && (
-                <div className="text-sm text-blue-700 font-medium bg-blue-100/80 backdrop-blur-sm px-4 py-2 rounded-full border border-blue-200/30 shadow-sm">
+                <div className="text-sm text-neutral-700 font-medium bg-neutral-100 border border-neutral-200 px-4 py-2 rounded-lg">
                   Creating...
                 </div>
               )}
@@ -601,44 +534,31 @@ function AuthenticatedPrototypePage() {
         <div className="flex-1 overflow-auto">
           <div className="h-full min-h-[600px] flex items-center justify-center p-8">
             {isCreating ? (
-              <div className="h-full min-h-[600px] flex flex-col p-8 overflow-y-auto">
-                <div className="max-w-4xl mx-auto w-full">
-                  <div className="mb-8 text-center">
-                    <h1 className="text-2xl font-semibold text-neutral-900 mb-3">
-                      Building your prototype
-                    </h1>
-                    <p className="text-neutral-600 text-lg max-w-2xl mx-auto leading-relaxed">
-                      &quot;{creationIdea}&quot;
+              /* Prototype Placeholder during creation - minimal, integrated design */
+              <div className="w-full h-full flex items-center justify-center border border-neutral-200 rounded-lg bg-neutral-50">
+                <div className="text-center max-w-md space-y-4">
+                  <div className="w-10 h-10 mx-auto mb-4 border border-neutral-300 rounded-full flex items-center justify-center">
+                    <Loader2 className="h-5 w-5 text-neutral-600 animate-spin" />
+                  </div>
+                  <div className="space-y-2">
+                    <h3 className="text-lg font-medium text-neutral-900">
+                      Building Prototype
+                    </h3>
+                    <p className="text-sm text-neutral-600 leading-relaxed">
+                      {creationIdea}
                     </p>
                   </div>
-                  
-                  <div className="space-y-4">
-                    {messages.map((message, index) => (
-                      <div 
-                        key={index} 
-                        className="animate-in fade-in-0 slide-in-from-bottom-1 duration-200"
-                        style={{ animationDelay: `${index * 50}ms` }}
-                      >
-                        <MessageRenderer rawMessage={message} />
-                      </div>
-                    ))}
-                    {creating && (
-                      <div className="flex items-center gap-4 p-6 bg-blue-50/80 backdrop-blur-sm border border-blue-200/30 rounded-2xl animate-in fade-in-0 duration-300 shadow-sm">
-                        <Loader2 className="h-4 w-4 text-blue-600 animate-spin" />
-                        <span className="text-blue-800 text-base font-medium">
-                          Building your prototype...
-                        </span>
-                      </div>
-                    )}
-                    <div ref={messagesEndRef} />
+                  <div className="text-xs text-neutral-500">
+                    Progress updates in chat →
                   </div>
                 </div>
               </div>
             ) : (
-              <WebContainerWrapper 
+              <PrototypeIframe 
                 prototypeId={prototypeId as string}
+                viewingVersionId={viewingVersionId}
                 viewport={viewport}
-                onWebContainerReady={handleWebContainerReady}
+                onReady={handlePrototypeReady}
                 onRuntimeError={handleRuntimeError}
               />
             )}
@@ -659,14 +579,14 @@ function AuthenticatedPrototypePage() {
           />
         ) : (
           /* Command Panel - Seamless chrome sidebar */
-          <div className={`w-96 bg-neutral-50/50 flex flex-col h-full ${isCreating ? 'justify-center items-center text-center p-8' : ''}`}>
+          <div className="w-96 bg-neutral-50/50 flex flex-col h-full">
           
           {/* Runtime Error Banner */}
           {runtimeError && (
-            <div className="bg-orange-50/90 backdrop-blur-sm border-b border-orange-200/50 p-4 animate-in slide-in-from-top-2 duration-300">
+            <div className="bg-orange-50 border-b border-orange-200 p-4">
               <div className="flex items-start space-x-3">
                 <div className="flex-shrink-0">
-                  <div className="w-5 h-5 bg-orange-100 rounded-full flex items-center justify-center">
+                  <div className="w-5 h-5 border border-orange-300 rounded-full flex items-center justify-center">
                     <svg className="w-3 h-3 text-orange-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.732-.833-2.464 0L4.35 16.5c-.77.833.192 2.5 1.732 2.5z" />
                     </svg>
@@ -703,82 +623,72 @@ function AuthenticatedPrototypePage() {
             </div>
           )}
           
-          {/* Creation Sidebar - Simple status */}
-          {isCreating ? (
-            <div className="space-y-4">
-              <div className="w-16 h-16 mx-auto bg-neutral-200/50 rounded-2xl flex items-center justify-center">
-                <Loader2 className="h-6 w-6 text-neutral-600 animate-spin" />
-              </div>
-              <div>
-                <h2 className="text-lg font-semibold text-neutral-900 mb-2">
-                  Build in progress
-                </h2>
-                <p className="text-sm text-neutral-600 leading-relaxed">
-                  Follow along in the main area
-                </p>
-              </div>
+          {/* Dynamic Header - Show different headers based on state */}
+          {(messages.length === 0 && !modifying && !creating) && (
+            <div className="px-6 pt-6 pb-3">
+              <h2 className="text-lg font-semibold text-neutral-900">
+                Refine Your Design
+              </h2>
+              <p className="text-sm text-neutral-600 mt-2 leading-relaxed">
+                What would you like to adjust?
+              </p>
             </div>
-          ) : (
-            /* Dynamic Header - Only show when no messages */
-            messages.length === 0 && (
-              <div className="px-6 pt-6 pb-3">
-                <h2 className="text-lg font-semibold text-neutral-900">
-                  Refine Your Design
-                </h2>
-                <p className="text-sm text-neutral-600 mt-2 leading-relaxed">
-                  What would you like to adjust?
-                </p>
-              </div>
-            )
+          )}
+          
+          {(creating || isCreating) && (
+            <div className="px-6 pt-6 pb-3">
+              <h2 className="text-lg font-semibold text-neutral-900">
+                Build Progress
+              </h2>
+              <p className="text-sm text-neutral-600 mt-2 leading-relaxed">
+                Creating your prototype...
+              </p>
+            </div>
           )}
 
-          {!isCreating && (
-            <div className="flex-1 flex flex-col h-0">
-              {/* Output Panel - Progressive disclosure */}
-              {(messages.length > 0 || modifying) && (
-                <div className="flex-1 flex flex-col px-6 pb-6 animate-in slide-in-from-top-2 duration-300 h-0">
-                <div className="flex items-center justify-between mb-4 flex-shrink-0">
-                  {!modifying && !creating && messages.length > 0 && (
-                    <Button
-                      variant="ghost"  
-                      size="sm"
-                      onClick={handleCloseOutput}
-                      className="text-neutral-500 hover:text-neutral-700 hover:bg-neutral-100 h-8 px-3 rounded-full transition-all duration-200 hover:scale-105 text-xs"
-                    >
-                      Clear
-                    </Button>
+          <div className="flex-1 flex flex-col h-0">
+            {/* Output Panel - Always available for both creation and modification */}
+            {(messages.length > 0 || modifying || creating || isCreating) && (
+              <div className="flex-1 flex flex-col px-6 pb-6 h-0">
+              <div className="flex items-center justify-between mb-4 flex-shrink-0">
+                {!modifying && !creating && messages.length > 0 && !isCreating && (
+                  <Button
+                    variant="ghost"  
+                    size="sm"
+                    onClick={handleCloseOutput}
+                    className="text-neutral-500 hover:text-neutral-700 hover:bg-neutral-100 h-8 px-3 rounded text-xs"
+                  >
+                    Clear
+                  </Button>
+                )}
+              </div>
+              <div className="flex-1 bg-white border border-neutral-200 rounded-lg p-4 overflow-y-auto overflow-x-hidden min-h-0">
+                <div className="space-y-4">
+                  {messages.map((message, index) => (
+                    <div key={index}>
+                      <MessageRenderer rawMessage={message} />
+                    </div>
+                  ))}
+                  {(modifying || creating) && (
+                    <div className="flex items-center gap-3 p-4 bg-neutral-50 border border-neutral-200 rounded-lg">
+                      <Loader2 className="h-4 w-4 text-neutral-600 animate-spin" />
+                      <span className="text-neutral-700 text-sm font-medium">
+                        {creating ? 'Building your prototype...' : 'Making your adjustments...'}
+                      </span>
+                    </div>
                   )}
+                  <div ref={messagesEndRef} />
                 </div>
-                <div className="flex-1 bg-white/80 backdrop-blur-sm rounded-2xl p-4 overflow-y-auto overflow-x-hidden min-h-0 border border-neutral-200/30 shadow-sm">
-                  <div className="space-y-4">
-                    {messages.map((message, index) => (
-                      <div 
-                        key={index} 
-                        className="animate-in fade-in-0 slide-in-from-bottom-1 duration-200"
-                        style={{ animationDelay: `${index * 50}ms` }}
-                      >
-                        <MessageRenderer rawMessage={message} />
-                      </div>
-                    ))}
-                    {(modifying || creating) && (
-                      <div className="flex items-center gap-4 p-6 bg-blue-50/80 backdrop-blur-sm border border-blue-200/30 rounded-2xl animate-in fade-in-0 duration-300 shadow-sm">
-                        <Loader2 className="h-4 w-4 text-blue-600 animate-spin" />
-                        <span className="text-blue-800 text-base font-medium">
-                          {creating ? 'Building your prototype...' : 'Making your adjustments...'}
-                        </span>
-                      </div>
-                    )}
-                    <div ref={messagesEndRef} />
-                  </div>
-                </div>
-                </div>
-              )}
+              </div>
+              </div>
+            )}
 
-              {/* Input Panel - Streamlined input card */}
+            {/* Input Panel - Only show when not creating */}
+            {!isCreating && (
               <div className="flex-shrink-0">
                 <div className="p-6">
                   {/* Input Card */}
-                  <div className="bg-white/80 backdrop-blur-sm rounded-2xl p-4 border border-neutral-200/30 shadow-sm">
+                  <div className="bg-white border border-neutral-200 rounded-lg p-4">
                     <form onSubmit={handleModify} className="flex flex-col space-y-4">
                       <div className="relative">
                         <textarea
@@ -793,7 +703,7 @@ function AuthenticatedPrototypePage() {
                             }
                           }}
                           placeholder="What would you like to adjust?"
-                          className="w-full min-h-[80px] max-h-[140px] p-4 text-base border-0 bg-white/90 backdrop-blur-sm rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none leading-relaxed transition-all duration-200 shadow-sm hover:shadow-md focus:bg-white"
+                          className="w-full min-h-[80px] max-h-[140px] p-3 text-sm border border-neutral-200 bg-white rounded-lg focus:outline-none focus:border-neutral-900 resize-none leading-relaxed transition-colors"
                           disabled={modifying}
                           rows={3}
                         />
@@ -802,12 +712,12 @@ function AuthenticatedPrototypePage() {
                       <Button
                         type="submit"
                         disabled={modifying || !command.trim()}
-                        className="w-full flex items-center justify-center space-x-3 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 disabled:bg-neutral-300 h-12 rounded-full transition-all duration-200 hover:shadow-lg hover:shadow-neutral-900/20 hover:scale-105 text-white font-semibold text-sm"
+                        className="w-full flex items-center justify-center space-x-2 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 disabled:bg-neutral-300 h-10 rounded-lg transition-colors text-white font-medium text-sm"
                       >
                         {modifying ? (
-                          <Loader2 className="h-5 w-5 animate-spin" />
+                          <Loader2 className="h-4 w-4 animate-spin" />
                         ) : (
-                          <Send className="h-5 w-5" />
+                          <Send className="h-4 w-4" />
                         )}
                         <span>{modifying ? 'Applying...' : 'Apply Changes'}</span>
                       </Button>
@@ -816,8 +726,8 @@ function AuthenticatedPrototypePage() {
 
                   {/* Example prompts - Only show when no conversation exists */}
                   {!command.trim() && !modifying && messages.length === 0 && (
-                    <div className="mt-6">
-                      <div className="text-xs font-medium text-neutral-700 mb-3 px-1">Try these examples:</div>
+                    <div className="mt-4">
+                      <div className="text-xs font-medium text-neutral-700 mb-3">Try these examples:</div>
                       <div className="space-y-2">
                         {[
                           "Make the primary button more prominent",
@@ -828,7 +738,7 @@ function AuthenticatedPrototypePage() {
                             key={index}
                             type="button"
                             onClick={() => setCommand(example)}
-                            className="block w-full text-left p-3 text-xs text-neutral-700 hover:text-blue-700 hover:bg-blue-50/80 backdrop-blur-sm rounded-xl transition-all duration-200 border border-neutral-200/30 hover:border-blue-200/50 hover:scale-105 hover:shadow-sm"
+                            className="block w-full text-left p-3 text-xs text-neutral-600 hover:text-neutral-900 hover:bg-neutral-50 rounded-lg transition-colors border border-neutral-200 hover:border-neutral-300"
                           >
                             {example}
                           </button>
@@ -838,8 +748,8 @@ function AuthenticatedPrototypePage() {
                   )}
                 </div>
               </div>
-            </div>
-          )}
+            )}
+          </div>
           </div>
         )}
       </div>

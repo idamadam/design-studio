@@ -27,11 +27,11 @@ export default function TodoList({ todos, className = '' }: TodoListProps) {
   const getStatusIcon = (status: Todo['status']) => {
     switch (status) {
       case 'completed':
-        return <CheckCircle className="h-3.5 w-3.5 text-green-600" />;
+        return <CheckCircle className="h-4 w-4 text-green-600" />;
       case 'in_progress':
-        return <Loader2 className="h-3.5 w-3.5 text-blue-600 animate-spin" />;
+        return <Loader2 className="h-4 w-4 text-blue-600 animate-spin" />;
       case 'pending':
-        return null; // No icon for pending - cleaner appearance
+        return <div className="w-4 h-4 border-2 border-neutral-300 rounded-full" />; // Clean pending indicator
     }
   };
 
@@ -51,40 +51,38 @@ export default function TodoList({ todos, className = '' }: TodoListProps) {
   const orderedTodos = todos;
 
   return (
-    <div className={`bg-white rounded-2xl border border-neutral-200/50 shadow-sm hover:shadow-md transition-all duration-200 max-w-full overflow-hidden ${className}`}>
+    <div className={`bg-white border border-neutral-200 rounded-xl max-w-full overflow-hidden ${className}`}>
       {/* Header with progress */}
       <button
         onClick={() => setIsExpanded(!isExpanded)}
-        className="w-full p-2 flex items-center justify-between hover:bg-neutral-50/50 transition-all duration-200 rounded-t-2xl min-w-0"
+        className="w-full p-4 flex items-center justify-between hover:bg-neutral-50 transition-colors min-w-0"
       >
-        <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
+        <div className="flex items-center gap-3 min-w-0 flex-1 overflow-hidden">
           {isExpanded ? (
-            <ChevronDown className="h-3.5 w-3.5 text-neutral-600 flex-shrink-0" />
+            <ChevronDown className="h-4 w-4 text-neutral-500 flex-shrink-0" />
           ) : (
-            <ChevronRight className="h-3.5 w-3.5 text-neutral-600 flex-shrink-0" />
+            <ChevronRight className="h-4 w-4 text-neutral-500 flex-shrink-0" />
           )}
-          <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
-            <div className="w-5 h-5 bg-neutral-200 rounded-lg flex items-center justify-center flex-shrink-0">
-              <ListTodo className="h-2.5 w-2.5 text-neutral-600" />
-            </div>
-            <span className="text-xs font-semibold text-neutral-900 truncate">
+          <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
+            <ListTodo className="h-4 w-4 text-blue-600 flex-shrink-0" />
+            <span className="text-sm font-medium text-neutral-900 truncate">
               Tasks
             </span>
           </div>
         </div>
         
-        <div className="flex items-center gap-1.5 flex-shrink-0 ml-1">
-          <span className="text-xs text-neutral-700 font-semibold bg-neutral-100 px-1.5 py-0.5 rounded-full">
+        <div className="flex items-center gap-2 flex-shrink-0">
+          <span className="text-sm text-neutral-600 font-medium">
             {completedCount}/{totalCount}
           </span>
         </div>
       </button>
 
       {/* Progress bar */}
-      <div className="px-2 pb-2">
-        <div className="w-full bg-neutral-200 rounded-full h-1.5 shadow-inner overflow-hidden">
+      <div className="px-4 pb-3">
+        <div className="w-full bg-neutral-100 rounded-full h-2 overflow-hidden">
           <div 
-            className="bg-gradient-to-r from-blue-500 to-green-500 h-1.5 rounded-full transition-all duration-500 ease-out shadow-sm"
+            className="bg-blue-600 h-2 rounded-full transition-all duration-300"
             style={{ width: `${progressPercentage}%` }}
           />
         </div>
@@ -92,22 +90,19 @@ export default function TodoList({ todos, className = '' }: TodoListProps) {
 
       {/* Task list */}
       {isExpanded && (
-        <div>
-          <div className="px-2 pb-2 space-y-1">
-            {orderedTodos.map((todo, index) => (
+        <div className="border-t border-neutral-100">
+          <div className="px-4 py-3 space-y-2">
+            {orderedTodos.map((todo) => (
               <div
                 key={todo.id}
-                className="flex items-center gap-2.5 p-2.5 rounded-xl hover:bg-neutral-50/50 transition-all duration-200 animate-in fade-in-0 duration-200"
-                style={{ animationDelay: `${index * 50}ms` }}
+                className="flex items-center gap-3 py-2"
               >
-                {getStatusIcon(todo.status) && (
-                  <div className="flex-shrink-0">
-                    {getStatusIcon(todo.status)}
-                  </div>
-                )}
+                <div className="flex-shrink-0">
+                  {getStatusIcon(todo.status)}
+                </div>
                 
                 <div className="flex-1 min-w-0">
-                  <p className={`text-xs leading-relaxed break-words overflow-hidden ${getTaskStyling(todo.status)}`}>
+                  <p className={`text-sm leading-relaxed break-words overflow-hidden ${getTaskStyling(todo.status)}`}>
                     {todo.content}
                   </p>
                 </div>
@@ -115,7 +110,7 @@ export default function TodoList({ todos, className = '' }: TodoListProps) {
             ))}
             
             {todos.length === 0 && (
-              <div className="text-center py-3 text-xs text-neutral-500 font-medium">
+              <div className="text-center py-4 text-sm text-neutral-500">
                 No tasks available
               </div>
             )}

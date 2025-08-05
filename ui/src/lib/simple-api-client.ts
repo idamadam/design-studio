@@ -7,6 +7,7 @@ export interface PrototypeData {
   version_ids: string;
   files_json?: string;
   files?: Record<string, string>;
+  compiled_css?: string;
   created_at: string;
   updated_at: string;
   last_modified?: string;
@@ -361,6 +362,51 @@ export class SimpleApiClient {
     } catch {
       return [];
     }
+  }
+
+  // Get compiled modules for modern renderer
+  async getCompiledModules(prototypeId: string): Promise<Record<string, string>> {
+    const headers = await this.getAuthHeaders();
+    const response = await fetch(`${this.baseUrl}/api/prototypes/${prototypeId}/compiled`, {
+      headers
+    });
+    
+    if (!response.ok) {
+      if (response.status === 404) {
+        throw new Error('Prototype not found');
+      }
+      if (response.status === 401) {
+        throw new Error('Authentication required');
+      }
+      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    }
+    
+    const data = await response.json();
+    return data.modules;
+  }
+
+  // Get compiled modules for a specific version (for historical viewing)
+  async getCompiledModulesForVersion(versionId: string): Promise<{ modules: Record<string, string>; css: string }> {
+    const headers = await this.getAuthHeaders();
+    const response = await fetch(`${this.baseUrl}/api/versions/${versionId}/compiled`, {
+      headers
+    });
+    
+    if (!response.ok) {
+      if (response.status === 404) {
+        throw new Error('Version not found');
+      }
+      if (response.status === 401) {
+        throw new Error('Authentication required');
+      }
+      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    }
+    
+    const data = await response.json();
+    return {
+      modules: data.modules,
+      css: data.css
+    };
   }
 
   // Health check method for connectivity testing

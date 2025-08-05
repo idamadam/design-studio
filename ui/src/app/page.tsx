@@ -166,11 +166,11 @@ function AuthenticatedDesignStudio() {
 
       {/* Unified Layout - Always show split layout */}
       {!loading && (
-        <div className="max-w-7xl mx-auto px-8 py-20">
-          <div className="grid grid-cols-1 xl:grid-cols-7 gap-12">
-            {/* Creation Area - Left Column */}
-            <div className="xl:col-span-5 flex flex-col justify-center">
-              <div className="space-y-8 animate-in fade-in duration-1000">
+        <div className="max-w-7xl mx-auto px-8 py-32">
+          <div className="max-w-4xl mx-auto">
+            {/* Creation Area - Full Width */}
+            <div className="flex flex-col justify-center">
+              <div className="space-y-8">
                 {/* Heading and Description */}
                 <div className="text-left">
                   <h1 className="text-4xl font-bold text-neutral-900 tracking-tight mb-4 leading-tight">
@@ -212,43 +212,35 @@ function AuthenticatedDesignStudio() {
                   </div>
                 )}
 
-                <div className="flex justify-start">
-                  <Button
-                    type="submit"
-                    disabled={!idea.trim() || idea.trim().length < 10}
-                    className="flex items-center space-x-3 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 disabled:bg-neutral-300 h-16 px-16 text-xl font-semibold rounded-full transition-all duration-300 hover:shadow-lg hover:shadow-neutral-900/20 hover:scale-105 text-white"
-                  >
-                    <Send className="h-5 w-5" />
-                    <span>Let&apos;s build this</span>
-                  </Button>
-                </div>
-              </form>
-
-              {/* Suggested Prompts - Always visible when not typing */}
-              {!idea.trim() && (
-                <div className="animate-in fade-in duration-700 delay-500">
-                  <p className="text-lg text-neutral-500 mb-8">Need a spark? Here are some ideas:</p>
-                  <div className="flex flex-wrap gap-3">
-                    {exampleIdeas.slice(0, 3).map((example, index) => (
+                <div className="flex items-center">
+                  {/* Suggested Prompts - Show on left when not typing */}
+                  <div className="flex flex-wrap gap-4 flex-1">
+                    {!idea.trim() && exampleIdeas.slice(0, 3).map((example, index) => (
                       <button
                         key={index}
                         onClick={() => handleExampleClick(example)}
-                        className="px-6 py-3 text-sm text-neutral-600 hover:text-neutral-900 border border-neutral-200 hover:border-neutral-300 rounded-full transition-all duration-300 hover:bg-neutral-50 hover:scale-105"
+                        className="px-6 py-4 text-base text-neutral-600 hover:text-neutral-900 border border-neutral-200 hover:border-neutral-300 rounded-full transition-all duration-300 hover:bg-neutral-50 hover:scale-105"
                       >
                         {example.split(' ').slice(0, 4).join(' ')}...
                       </button>
                     ))}
                   </div>
+                  
+                  <Button
+                    type="submit"
+                    disabled={!idea.trim() || idea.trim().length < 10}
+                    className="flex items-center space-x-3 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 disabled:bg-neutral-300 h-16 !px-12 text-xl font-semibold rounded-full transition-all duration-300 hover:shadow-lg hover:shadow-neutral-900/20 hover:scale-105 text-white"
+                  >
+                    <Send className="h-5 w-5" />
+                    <span>Build</span>
+                  </Button>
                 </div>
-              )}
-              </div>
-            </div>
+              </form>
 
-            {/* Recent Prototypes - Right Column - Always shown */}
-            <div className="xl:col-span-2 xl:border-l xl:border-neutral-100 xl:pl-16">
-              <div className="animate-in fade-in duration-700 delay-300">
-                <div className="mb-10">
-                  <h2 className="text-xl font-semibold text-neutral-900 mb-1">Your Studio</h2>
+              {/* Your Studio - Below input */}
+              <div className="mt-16">
+                <div className="mb-8">
+                  <h2 className="text-xl font-semibold text-neutral-900 mb-1">Your prototypes</h2>
                   <p className="text-neutral-500 text-sm">
                     {prototypes.length > 0 ? 'Pick up where you left off' : 'Your creations will live here'}
                   </p>
@@ -256,8 +248,8 @@ function AuthenticatedDesignStudio() {
 
                 {prototypes.length > 0 ? (
                   <>
-                    <div className="space-y-3 max-h-[500px] overflow-y-auto">
-                      {prototypes.slice(0, 8).map((prototype, index) => {
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 max-h-[400px] overflow-y-auto">
+                      {prototypes.slice(0, 12).map((prototype, index) => {
                         const colors = [
                           'from-blue-500 to-blue-600',
                           'from-purple-500 to-purple-600', 
@@ -276,9 +268,9 @@ function AuthenticatedDesignStudio() {
                             onClick={() => router.push(`/prototype/${prototype.id}`)}
                             className="group cursor-pointer"
                           >
-                            <div className="flex items-center space-x-3 p-3 border border-neutral-200/50 rounded-2xl hover:border-neutral-300/70 transition-all duration-300 hover:shadow-md bg-white/80 backdrop-blur-sm hover:bg-white hover:shadow-neutral-200/20">
-                              <div className={`w-10 h-10 bg-gradient-to-br ${colorClass} rounded-xl flex items-center justify-center group-hover:scale-105 transition-transform shadow-sm`}>
-                                <div className="w-5 h-5 bg-white/20 rounded-md"></div>
+                            <div className="flex items-center space-x-3 p-4 border border-neutral-200/50 rounded-2xl hover:border-neutral-300/70 transition-all duration-300 hover:shadow-md bg-white/80 backdrop-blur-sm hover:bg-white hover:shadow-neutral-200/20">
+                              <div className={`w-12 h-12 bg-gradient-to-br ${colorClass} rounded-xl flex items-center justify-center group-hover:scale-105 transition-transform shadow-sm`}>
+                                <div className="w-6 h-6 bg-white/20 rounded-md"></div>
                               </div>
                               <div className="flex-1 min-w-0">
                                 <h3 className="font-medium text-neutral-900 truncate text-sm group-hover:text-neutral-700 transition-colors">
@@ -302,7 +294,7 @@ function AuthenticatedDesignStudio() {
                       })}
                     </div>
 
-                    {prototypes.length > 8 && (
+                    {prototypes.length > 12 && (
                       <div className="mt-6 text-center">
                         <button className="text-sm text-neutral-500 hover:text-neutral-700 transition-colors">
                           View all {prototypes.length} prototypes
@@ -322,6 +314,7 @@ function AuthenticatedDesignStudio() {
                     <p className="text-xs text-neutral-400">Start creating something amazing</p>
                   </div>
                 )}
+              </div>
               </div>
             </div>
           </div>
