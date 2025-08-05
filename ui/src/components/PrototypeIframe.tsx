@@ -226,22 +226,8 @@ export default function PrototypeIframe({
     return () => window.removeEventListener('message', handleMessage);
   }, [onRuntimeError]);
 
-  // Loading state
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[600px]">
-        <div className="text-center space-y-4">
-          <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-purple-600 rounded-xl flex items-center justify-center mx-auto">
-            <div className="animate-spin h-6 w-6 border-2 border-white/30 border-t-white rounded-full" />
-          </div>
-          <div>
-            <h3 className="text-lg font-semibold text-neutral-900">Loading prototype</h3>
-            <p className="text-sm text-neutral-600">Setting up modules...</p>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  // Skip loading state since it's too fast and causes flashing
+  // The iframe loads quickly enough that we don't need a loading indicator
 
   // Error state
   if (error) {
@@ -310,7 +296,7 @@ export default function PrototypeIframe({
   return (
     <div className="w-full h-full min-h-[600px] relative flex justify-center">
       <div 
-        className="relative border border-neutral-200 bg-white rounded-lg shadow-sm overflow-hidden"
+        className="relative border border-neutral-200 bg-neutral-50 rounded-lg shadow-sm overflow-hidden"
         style={{
           width: isResponsive ? '100%' : `${viewportDimensions.width}px`,
           height: isResponsive ? '100%' : `${viewportDimensions.height}px`,

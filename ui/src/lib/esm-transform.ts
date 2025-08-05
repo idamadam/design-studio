@@ -471,7 +471,7 @@ export function generateIframeHTML(moduleSystem: ModuleSystem, compiledCSS?: str
         margin: 0;
         padding: 0;
         font-family: system-ui, -apple-system, sans-serif;
-        background: white;
+        background: #fafafa;
         color: #333;
       }
       
@@ -551,9 +551,6 @@ export function generateIframeHTML(moduleSystem: ModuleSystem, compiledCSS?: str
         return;
       }
       
-      // Add loading message
-      rootElement.innerHTML = '<div style="padding: 20px; background: #f0f0f0; border: 2px solid #ccc;">🔄 Loading React...</div>';
-      
       try {
         // Import React and ReactDOM from CDN
         console.log('[Design Studio] Importing React from CDN...');
@@ -569,8 +566,6 @@ export function generateIframeHTML(moduleSystem: ModuleSystem, compiledCSS?: str
         const bundledModuleUrl = '${moduleSystem.mainModuleUrl}';
         console.log('[Design Studio] Importing bundled component from:', bundledModuleUrl);
         
-        rootElement.innerHTML = '<div style="padding: 20px; background: #e0f2fe; border: 2px solid #0284c7;">📦 Loading bundled component...</div>';
-        
         const module = await import(bundledModuleUrl);
         console.log('[Design Studio] Bundled component module imported:', module);
         
@@ -583,9 +578,7 @@ export function generateIframeHTML(moduleSystem: ModuleSystem, compiledCSS?: str
         
         console.log('[Design Studio] Bundled component found:', App.name || 'Anonymous');
         
-        // Render the component
-        rootElement.innerHTML = '<div style="padding: 20px; background: #dcfce7; border: 2px solid #16a34a;">⚡ Rendering bundled component...</div>';
-        
+        // Render the component directly
         const root = createRoot(rootElement);
         root.render(React.createElement(App));
         
