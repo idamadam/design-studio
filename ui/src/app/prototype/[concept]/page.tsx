@@ -196,6 +196,9 @@ function AuthenticatedPrototypePage() {
             // Clear runtime errors on successful modification
             setRuntimeError(null);
             
+            // Small delay to ensure database transaction is committed
+            await new Promise(resolve => setTimeout(resolve, 500));
+            
             // Reload the prototype to get fresh data
             const updatedPrototype = await apiClient.getPrototype(prototypeId as string);
             setPrototype(updatedPrototype);
