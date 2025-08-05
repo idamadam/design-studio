@@ -240,7 +240,7 @@ function AuthenticatedDesignStudio() {
               {/* Your Studio - Below input */}
               <div className="mt-16">
                 <div className="mb-8">
-                  <h2 className="text-xl font-semibold text-neutral-900 mb-1">Your Studio</h2>
+                  <h2 className="text-xl font-semibold text-neutral-900 mb-1">Your prototypes</h2>
                   <p className="text-neutral-500 text-sm">
                     {prototypes.length > 0 ? 'Pick up where you left off' : 'Your creations will live here'}
                   </p>
