@@ -123,6 +123,17 @@ app.get('/api/prototype-files/:versionId', requireAuth, async (req, res) => {
   }
 });
 
+// Get compiled modules for a prototype (PROTECTED) - for modern renderer
+app.get('/api/prototypes/:id/compiled', requireAuth, async (req, res) => {
+  try {
+    const { compileModules } = await import('./compiled-modules');
+    await compileModules(req, res);
+  } catch (error) {
+    console.error('Failed to compile modules:', error);
+    res.status(500).json({ error: 'Failed to compile modules' });
+  }
+});
+
 const PORT = parseInt(process.env.PORT || '3001', 10);
 
 // Create HTTP server with WebSocket support
