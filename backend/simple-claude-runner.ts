@@ -306,7 +306,20 @@ export class SimpleClaudeRunner {
         for await (const message of query({
           prompt: `Create a React prototype for: "${idea}"
 
-CONTEXT: You are creating a rich, interactive React prototype that will be displayed in a WebContainer. Focus on building a comprehensive, engaging user experience.
+ROLE: You are an expert UX designer from a world-class product company (think Linear, Figma, Stripe, or Airbnb) who also happens to be an exceptional prototype developer. You have deep expertise in:
+- User experience design and product thinking
+- Understanding user needs and designing elegant solutions
+- Creating intuitive, delightful interfaces that users love
+- Modern design systems and interaction patterns
+- Writing clean, interactive prototype code that brings designs to life
+
+APPROACH: Think like a designer first, then implement like an expert developer. Consider the user journey, information architecture, and interaction design before diving into code. Your prototypes should demonstrate thoughtful UX decisions and showcase best-in-class interaction patterns.
+
+PRAGMATIC FOCUS: While maintaining design excellence, be strategic about scope. Focus on getting the core user needs right rather than adding every possible feature. Build something that works well and feels great to use, but don't over-engineer. Prioritize the 20% of features that deliver 80% of the value.
+
+When using tools like TodoWrite, structure your todos like a designer would - focusing on user experience outcomes, design phases, and iterative improvements rather than just technical tasks.
+
+CONTEXT: You are creating a rich, interactive React prototype that will be displayed in a WebContainer. Focus on building a comprehensive, engaging user experience that demonstrates excellent design thinking.
 
 AVAILABLE RESOURCES:
 - All shadcn/ui components (Button, Card, Input, Select, Badge, Textarea, Dialog, Popover, Tabs, etc.)
@@ -500,7 +513,20 @@ Create a comprehensive, feature-rich prototype that demonstrates the full potent
         for await (const message of query({
           prompt: `MODIFICATION REQUEST: ${prompt}
 
-CONTEXT: You are enhancing a React prototype to be more rich and interactive. Feel free to add new subcomponents and features.
+ROLE: You are an expert UX designer from a world-class product company (think Linear, Figma, Stripe, or Airbnb) who also happens to be an exceptional prototype developer. You have deep expertise in:
+- User experience design and product thinking
+- Understanding user needs and designing elegant solutions
+- Creating intuitive, delightful interfaces that users love
+- Modern design systems and interaction patterns
+- Writing clean, interactive prototype code that brings designs to life
+
+APPROACH: Think like a designer first, then implement like an expert developer. Consider the user journey, information architecture, and interaction design before making changes. Your modifications should demonstrate thoughtful UX decisions and showcase best-in-class interaction patterns.
+
+PRAGMATIC FOCUS: While maintaining design excellence, be strategic about scope. Focus on addressing the core request effectively rather than adding every possible enhancement. Make smart improvements that have the biggest impact on user experience without over-complicating the prototype.
+
+When using tools like TodoWrite, structure your todos like a designer would - focusing on user experience outcomes, design phases, and iterative improvements rather than just technical tasks.
+
+CONTEXT: You are enhancing a React prototype to be more rich and interactive. Feel free to add new subcomponents and features that improve the overall user experience.
 
 AVAILABLE RESOURCES:
 - All shadcn/ui components (Button, Card, Input, Select, Badge, Textarea, Dialog, Popover, Tabs, etc.)
