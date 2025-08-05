@@ -48,7 +48,7 @@ export default function MessageRenderer({ rawMessage }: MessageRendererProps) {
     // Not JSON, render as plain text message
     return (
       <div className="mb-4 animate-in fade-in-0 duration-300">
-        <div className="max-w-3xl bg-neutral-50 rounded-2xl px-4 py-3 shadow-sm border border-neutral-100">
+        <div className="max-w-3xl bg-neutral-50 rounded-2xl px-4 py-3 border border-neutral-100">
           <div className="text-sm text-neutral-700 whitespace-pre-wrap leading-relaxed">
             {rawMessage}
           </div>
@@ -66,7 +66,7 @@ export default function MessageRenderer({ rawMessage }: MessageRendererProps) {
   if (parsedMessage.type === 'system' && parsedMessage.subtype === 'init') {
     return (
       <div className="text-center py-3 mb-4 animate-in fade-in-0 duration-300">
-        <div className="text-xs text-neutral-500 bg-neutral-50 px-4 py-2 rounded-full border border-neutral-200 inline-block shadow-sm">
+        <div className="text-xs text-neutral-500 bg-neutral-50 px-4 py-2 rounded-full border border-neutral-200 inline-block">
           Ready to assist
         </div>
       </div>
@@ -87,7 +87,7 @@ export default function MessageRenderer({ rawMessage }: MessageRendererProps) {
       <div className="mb-4 animate-in fade-in-0 duration-300">
         <div className="space-y-3">
           {textContent && (
-            <div className="max-w-4xl bg-white rounded-2xl px-5 py-4 shadow-sm border border-neutral-100">
+            <div className="max-w-4xl bg-white rounded-2xl px-5 py-4 border border-neutral-100">
               <div className="text-sm text-neutral-800 leading-relaxed whitespace-pre-wrap">
                 {textContent}
               </div>
@@ -158,7 +158,7 @@ export default function MessageRenderer({ rawMessage }: MessageRendererProps) {
     
     return (
       <div className="mb-4 animate-in fade-in-0 duration-300">
-        <div className="max-w-3xl bg-neutral-50 rounded-2xl px-4 py-3 shadow-sm border border-neutral-200">
+        <div className="max-w-3xl bg-neutral-50 rounded-2xl px-4 py-3 border border-neutral-200">
           <div className="text-xs text-neutral-600 font-medium mb-3">System Response</div>
           {parsedMessage.message.content.map((item, index) => {
             if (item.type === 'tool_result') {
@@ -181,7 +181,7 @@ export default function MessageRenderer({ rawMessage }: MessageRendererProps) {
     
     return (
       <div className="mb-4 animate-in fade-in-0 duration-300">
-        <div className={`max-w-2xl rounded-2xl px-4 py-3 shadow-sm border ${
+        <div className={`max-w-2xl rounded-2xl px-4 py-3 border ${
           isSuccess 
             ? 'bg-green-50 border-green-200' 
             : 'bg-red-50 border-red-200'
@@ -214,7 +214,7 @@ export default function MessageRenderer({ rawMessage }: MessageRendererProps) {
   // Fallback for unknown message types
   return (
     <div className="mb-4 animate-in fade-in-0 duration-300">
-      <div className="max-w-3xl bg-yellow-50 border border-yellow-200 rounded-2xl px-4 py-3 shadow-sm">
+      <div className="max-w-3xl bg-yellow-50 border border-yellow-200 rounded-2xl px-4 py-3">
         <div className="flex items-center justify-between mb-3">
           <span className="text-sm font-medium text-yellow-800 flex items-center gap-2">
             <AlertCircle className="h-4 w-4" />
