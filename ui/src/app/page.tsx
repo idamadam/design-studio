@@ -170,7 +170,7 @@ function AuthenticatedDesignStudio() {
           <div className="grid grid-cols-1 xl:grid-cols-7 gap-12">
             {/* Creation Area - Left Column */}
             <div className="xl:col-span-5 flex flex-col justify-center">
-              <div className="space-y-8 animate-in fade-in duration-1000">
+              <div className="space-y-8">
                 {/* Heading and Description */}
                 <div className="text-left">
                   <h1 className="text-4xl font-bold text-neutral-900 tracking-tight mb-4 leading-tight">
@@ -212,41 +212,36 @@ function AuthenticatedDesignStudio() {
                   </div>
                 )}
 
-                <div className="flex justify-start">
-                  <Button
-                    type="submit"
-                    disabled={!idea.trim() || idea.trim().length < 10}
-                    className="flex items-center space-x-3 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 disabled:bg-neutral-300 h-16 px-16 text-xl font-semibold rounded-full transition-all duration-300 hover:shadow-lg hover:shadow-neutral-900/20 hover:scale-105 text-white"
-                  >
-                    <Send className="h-5 w-5" />
-                    <span>Let&apos;s build this</span>
-                  </Button>
-                </div>
-              </form>
-
-              {/* Suggested Prompts - Always visible when not typing */}
-              {!idea.trim() && (
-                <div className="animate-in fade-in duration-700 delay-500">
-                  <p className="text-lg text-neutral-500 mb-8">Need a spark? Here are some ideas:</p>
-                  <div className="flex flex-wrap gap-3">
-                    {exampleIdeas.slice(0, 3).map((example, index) => (
+                <div className="flex items-center">
+                  {/* Suggested Prompts - Show on left when not typing */}
+                  <div className="flex flex-wrap gap-4 flex-1">
+                    {!idea.trim() && exampleIdeas.slice(0, 3).map((example, index) => (
                       <button
                         key={index}
                         onClick={() => handleExampleClick(example)}
-                        className="px-6 py-3 text-sm text-neutral-600 hover:text-neutral-900 border border-neutral-200 hover:border-neutral-300 rounded-full transition-all duration-300 hover:bg-neutral-50 hover:scale-105"
+                        className="px-6 py-4 text-base text-neutral-600 hover:text-neutral-900 border border-neutral-200 hover:border-neutral-300 rounded-full transition-all duration-300 hover:bg-neutral-50 hover:scale-105"
                       >
                         {example.split(' ').slice(0, 4).join(' ')}...
                       </button>
                     ))}
                   </div>
+                  
+                  <Button
+                    type="submit"
+                    disabled={!idea.trim() || idea.trim().length < 10}
+                    className="flex items-center space-x-3 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 disabled:bg-neutral-300 h-16 !px-12 text-xl font-semibold rounded-full transition-all duration-300 hover:shadow-lg hover:shadow-neutral-900/20 hover:scale-105 text-white"
+                  >
+                    <Send className="h-5 w-5" />
+                    <span>Build</span>
+                  </Button>
                 </div>
-              )}
+              </form>
               </div>
             </div>
 
             {/* Recent Prototypes - Right Column - Always shown */}
             <div className="xl:col-span-2 xl:border-l xl:border-neutral-100 xl:pl-16">
-              <div className="animate-in fade-in duration-700 delay-300">
+              <div>
                 <div className="mb-10">
                   <h2 className="text-xl font-semibold text-neutral-900 mb-1">Your Studio</h2>
                   <p className="text-neutral-500 text-sm">
