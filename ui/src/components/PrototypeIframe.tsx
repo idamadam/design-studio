@@ -2,75 +2,121 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { ViewportSize, viewportSizes } from '@/components/ViewportControls';
-import { createModuleSystem, generateIframeHTML, cleanupModuleSystem, ModuleSystem } from '@/lib/esm-transform';
+import { createModuleSystem, generateIframeHTML, cleanupModuleSystem, ModuleSystem, ESM_DEPENDENCIES } from '@/lib/esm-transform';
 import { apiClient } from '@/lib/simple-api-client';
 
-interface ModernPrototypeRendererProps {
+interface PrototypeIframeProps {
   prototypeId: string;
+  viewingVersionId?: string | null;
   viewport?: ViewportSize;
-  onWebContainerReady?: (writeFile: (filePath: string, content: string) => Promise<void>) => void;
+  onReady?: (reload: () => Promise<void>) => void;
   onRuntimeError?: (errorMessage: string, suggestedFix?: string) => void;
 }
 
-
-export default function ModernPrototypeRenderer({ 
+export default function PrototypeIframe({ 
   prototypeId, 
+  viewingVersionId,
   viewport,
-  onWebContainerReady,
+  onReady,
   onRuntimeError
-}: ModernPrototypeRendererProps) {
+}: PrototypeIframeProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const moduleSystemRef = useRef<ModuleSystem | null>(null);
-  const writeFileExposedRef = useRef(false);
-  const initializingRef = useRef(false);
 
-
-  // Initialize data first, then render iframe
+  // Initialize data first (like the original working version)
   useEffect(() => {
-    
+    let isCancelled = false;
+
     async function initializeData() {
-      if (initializingRef.current) return;
-      initializingRef.current = true;
-      
       try {
-        const prototype = await apiClient.getPrototype(prototypeId);
-        const files = apiClient.getFiles(prototype);
-        
-        if (!files || Object.keys(files).length === 0) {
-          throw new Error('No component files found in prototype');
+        setLoading(true);
+        setError(null);
+
+        if (viewingVersionId) {
+          // Historical version: Use pre-compiled assets from database
+          console.log(`[PrototypeIframe] Loading historical version ${viewingVersionId}`);
+          
+          try {
+            const versionData = await apiClient.getCompiledModulesForVersion(viewingVersionId);
+            
+            if (isCancelled) return;
+
+            // Create a module system compatible with generateIframeHTML
+            // The pre-compiled JavaScript is already bundled, so we just need to create a blob URL
+            const bundledJS = versionData.modules['App.js']; // Pre-compiled bundle
+            if (!bundledJS) {
+              throw new Error('No compiled JavaScript found for this version');
+            }
+
+            const blob = new Blob([bundledJS], { type: 'application/javascript' });
+            const mainModuleUrl = URL.createObjectURL(blob);
+
+            const moduleSystem = {
+              moduleUrls: new Map([['App.js', mainModuleUrl]]),
+              importMap: ESM_DEPENDENCIES, // Need external dependencies for pre-compiled bundles
+              mainModuleUrl,
+              preCompiled: true,
+              css: versionData.css
+            };
+
+            moduleSystemRef.current = moduleSystem;
+            setLoading(false);
+            
+            console.log(`[PrototypeIframe] Historical version ${viewingVersionId} loaded with pre-compiled assets`);
+            
+          } catch (versionError) {
+            console.error(`[PrototypeIframe] Failed to load version ${viewingVersionId}:`, versionError);
+            throw new Error(`Historical version not available: ${versionError instanceof Error ? versionError.message : 'Unknown error'}`);
+          }
+          
+        } else {
+          // Current version: Use current module system
+          console.log(`[PrototypeIframe] Loading current version of prototype ${prototypeId}`);
+          
+          const prototype = await apiClient.getPrototype(prototypeId);
+          const files = apiClient.getFiles(prototype);
+          
+          if (!files || Object.keys(files).length === 0) {
+            throw new Error('No component files found in prototype');
+          }
+
+          const moduleSystem = await createModuleSystem(prototypeId);
+          
+          if (isCancelled) return;
+
+          moduleSystemRef.current = moduleSystem;
+          setLoading(false);
+          
+          console.log(`[PrototypeIframe] Current version of prototype ${prototypeId} loaded`);
         }
-        
-        const moduleSystem = await createModuleSystem(prototypeId);
-        moduleSystemRef.current = moduleSystem;
-        
-        // Now we're ready to show the iframe
-        setLoading(false);
-        
+
       } catch (err) {
-        console.error('[ModernRenderer] Data initialization failed:', err);
+        if (isCancelled) return;
+        
+        console.error('[PrototypeIframe] Data initialization failed:', err);
         const errorMessage = err instanceof Error ? err.message : 'Unknown error';
         setError(errorMessage);
         setLoading(false);
-      } finally {
-        initializingRef.current = false;
       }
     }
 
     initializeData();
-    
-    // Cleanup on unmount
+
+    // Cleanup
     return () => {
+      isCancelled = true;
       if (moduleSystemRef.current) {
+        // Cleanup module system (handles both current and historical)
         cleanupModuleSystem(moduleSystemRef.current);
         moduleSystemRef.current = null;
       }
     };
-  }, [prototypeId]);
+  }, [prototypeId, viewingVersionId]);
 
-  // Initialize iframe after component mounts and data is ready
+  // Initialize iframe after data is ready (separate useEffect like the original)
   useEffect(() => {
     if (loading || error || !moduleSystemRef.current || !iframeRef.current) return;
     
@@ -78,11 +124,19 @@ export default function ModernPrototypeRenderer({
       const moduleSystem = moduleSystemRef.current!;
       
       try {
-        // Get compiled CSS from the prototype
-        const prototype = await apiClient.getPrototype(prototypeId);
-        const compiledCSS = prototype.compiled_css;
+        // Get CSS - either from pre-compiled assets or current prototype
+        let compiledCSS = '';
         
-        // Generate HTML for iframe with compiled CSS
+        if (moduleSystem.preCompiled && moduleSystem.css) {
+          compiledCSS = moduleSystem.css;
+          console.log(`[PrototypeIframe] Using pre-compiled CSS (${compiledCSS.length} chars)`);
+        } else {
+          const prototype = await apiClient.getPrototype(prototypeId);
+          compiledCSS = prototype.compiled_css || '';
+          console.log(`[PrototypeIframe] Using current prototype CSS (${compiledCSS.length} chars)`);
+        }
+        
+        // Generate HTML for iframe - same for both current and historical versions
         const html = generateIframeHTML(moduleSystem, compiledCSS);
         
         // Use blob URL instead of srcdoc to avoid CORS issues with external CSS
@@ -90,17 +144,28 @@ export default function ModernPrototypeRenderer({
         const blobUrl = URL.createObjectURL(blob);
         iframeRef.current!.src = blobUrl;
         
+        // Expose reload function after iframe is set up
+        if (onReady) {
+          const reload = async () => {
+            // Reload by re-triggering the data initialization
+            window.location.reload();
+          };
+          onReady(reload);
+        }
+        
+        console.log(`[PrototypeIframe] Iframe initialized successfully for ${viewingVersionId ? 'historical' : 'current'} version`);
+        
       } catch (err) {
-        console.error('[ModernRenderer] Iframe initialization failed:', err);
+        console.error('[PrototypeIframe] Iframe initialization failed:', err);
         const errorMessage = err instanceof Error ? err.message : 'Unknown error';
         setError(errorMessage);
       }
     }
 
     initializeIframe();
-  }, [loading, error, moduleSystemRef.current]);
+  }, [loading, error, prototypeId, viewingVersionId, onReady]);
 
-  // Handle cross-origin error messages
+  // Handle runtime error messages from iframe
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
       if (event.data?.source !== 'design-studio-modern-renderer') {
@@ -112,7 +177,7 @@ export default function ModernPrototypeRenderer({
         return;
       }
 
-      console.error('[ModernRenderer] Runtime Error:', errorInfo);
+      console.error('[PrototypeIframe] Runtime Error:', errorInfo);
 
       // Create user-friendly error message
       let friendlyMessage = '';
@@ -161,57 +226,6 @@ export default function ModernPrototypeRenderer({
     return () => window.removeEventListener('message', handleMessage);
   }, [onRuntimeError]);
 
-  // Expose writeFile capability
-  useEffect(() => {
-    if (!loading && moduleSystemRef.current && onWebContainerReady && !writeFileExposedRef.current) {
-      const writeFile = async (filePath: string | null | undefined, content: string | null | undefined) => {
-        const safePath = filePath || 'App.tsx';
-        
-        if (!content?.trim()) {
-          return;
-        }
-
-        try {
-          // Cleanup old system
-          if (moduleSystemRef.current) {
-            cleanupModuleSystem(moduleSystemRef.current);
-          }
-          
-          // Recreate module system from the updated prototype
-          const newModuleSystem = await createModuleSystem(prototypeId);
-          moduleSystemRef.current = newModuleSystem;
-          
-          // Update iframe with new content
-          const updatedPrototype = await apiClient.getPrototype(prototypeId);
-          const html = generateIframeHTML(newModuleSystem, updatedPrototype.compiled_css);
-          
-          if (iframeRef.current) {
-            const blob = new Blob([html], { type: 'text/html' });
-            const blobUrl = URL.createObjectURL(blob);
-            iframeRef.current.src = blobUrl;
-          }
-          
-        } catch (error) {
-          console.error('[ModernRenderer] Failed to reload iframe:', error);
-          throw new Error(`Failed to update: ${error instanceof Error ? error.message : 'Unknown error'}`);
-        }
-      };
-      
-      writeFileExposedRef.current = true;
-      
-      const timer = setTimeout(() => {
-        onWebContainerReady(writeFile);
-      }, 100);
-      
-      return () => clearTimeout(timer);
-    }
-  }, [loading, onWebContainerReady, prototypeId]);
-
-  // Reset writeFile exposure flag when prototypeId changes
-  useEffect(() => {
-    writeFileExposedRef.current = false;
-  }, [prototypeId]);
-
   // Loading state
   if (loading) {
     return (
@@ -222,7 +236,7 @@ export default function ModernPrototypeRenderer({
           </div>
           <div>
             <h3 className="text-lg font-semibold text-neutral-900">Loading prototype</h3>
-            <p className="text-sm text-neutral-600">Setting up ESM modules...</p>
+            <p className="text-sm text-neutral-600">Setting up modules...</p>
           </div>
         </div>
       </div>
@@ -256,9 +270,9 @@ export default function ModernPrototypeRenderer({
               
               {isRuntimeError && (
                 <div className="mt-4 p-4 bg-blue-50/80 backdrop-blur-sm border border-blue-200/50 rounded-2xl text-left shadow-sm">
-                  <h3 className="font-semibold text-blue-800 mb-2">Modern Renderer Benefits:</h3>
+                  <h3 className="font-semibold text-blue-800 mb-2">ESM Renderer Benefits:</h3>
                   <ul className="space-y-1 text-blue-700 text-xs">
-                    <li>• ⚡ Instant loading (2-3 seconds vs 2-3 minutes)</li>
+                    <li>• ⚡ Instant loading (2-3 seconds)</li>
                     <li>• 🌐 Works on all devices and networks</li>
                     <li>• 🔧 Use the modify feature to fix code issues</li>
                     <li>• 📱 Better mobile compatibility</li>

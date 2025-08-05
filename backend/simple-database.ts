@@ -204,6 +204,27 @@ export class SimpleDatabase {
     return files['App.tsx'] || files['src/App.tsx'] || '';
   }
 
+  async updateVersionCompiledAssets(versionId: string, compiled: {js: string, css: string}): Promise<void> {
+    const stmt = this.db.prepare(`
+      UPDATE prototype_files 
+      SET compiled_js = ?, compiled_css = ?, compilation_timestamp = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `);
+    
+    stmt.run(compiled.js, compiled.css, versionId);
+  }
+
+  getMissingCompiledVersions(): any[] {
+    const stmt = this.db.prepare(`
+      SELECT id, prototype_id, prompt, created_at 
+      FROM prototype_files 
+      WHERE compiled_js IS NULL OR compiled_css IS NULL 
+      ORDER BY created_at
+    `);
+    
+    return stmt.all();
+  }
+
   close(): void {
     this.db.close();
   }

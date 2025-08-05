@@ -134,6 +134,17 @@ app.get('/api/prototypes/:id/compiled', requireAuth, async (req, res) => {
   }
 });
 
+// Get compiled modules for a specific version (PROTECTED) - for historical version viewing
+app.get('/api/versions/:id/compiled', requireAuth, async (req, res) => {
+  try {
+    const { compileModulesForVersion } = await import('./compiled-modules');
+    await compileModulesForVersion(req, res);
+  } catch (error) {
+    console.error('Failed to compile modules for version:', error);
+    res.status(500).json({ error: 'Failed to compile modules for version' });
+  }
+});
+
 const PORT = parseInt(process.env.PORT || '3001', 10);
 
 // Create HTTP server with WebSocket support

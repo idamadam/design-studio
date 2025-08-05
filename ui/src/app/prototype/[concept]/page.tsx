@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { SignedIn, SignedOut, SignInButton } from '@clerk/nextjs';
 import { apiClient, PrototypeData, StreamEvent, VersionMetadata, HistoryMetadata } from '@/lib/simple-api-client';
-import WebContainerWrapper from '@/components/WebContainerWrapper';
+import PrototypeIframe from '@/components/PrototypeIframe';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Send, Loader2, AlertTriangle, RotateCcw } from 'lucide-react';
 import MessageRenderer from '@/components/MessageRenderer';
@@ -79,7 +79,7 @@ function AuthenticatedPrototypePage() {
   });
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const [writeFile, setWriteFile] = useState<((filePath: string, content: string) => Promise<void>) | null>(null);
+  const [reloadPrototype, setReloadPrototype] = useState<(() => Promise<void>) | null>(null);
   const [versionRefreshTrigger, setVersionRefreshTrigger] = useState(0);
   
   // History mode state
@@ -100,10 +100,10 @@ function AuthenticatedPrototypePage() {
   // Debouncing for version switching
   const lastSwitchTime = useRef(0);
 
-  // Stable callback to prevent WebContainer re-initialization
-  const handleWebContainerReady = useCallback((writeFileFunc: (filePath: string, content: string) => Promise<void>) => {
-    console.log('WebContainer ready, writeFile function received:', typeof writeFileFunc);
-    setWriteFile(() => writeFileFunc);
+  // Callback when prototype iframe is ready
+  const handlePrototypeReady = useCallback((reloadFunc: () => Promise<void>) => {
+    console.log('PrototypeIframe ready, reload function received:', typeof reloadFunc);
+    setReloadPrototype(() => reloadFunc);
   }, []);
   const creationStartedRef = useRef(false);
 
@@ -203,48 +203,14 @@ function AuthenticatedPrototypePage() {
             const updatedPrototype = await apiClient.getPrototype(prototypeId as string);
             setPrototype(updatedPrototype);
             
-            // Update WebContainer with new code
-            const updateWebContainer = async (retries = 3) => {
-              for (let attempt = 1; attempt <= retries; attempt++) {
-                try {
-                  if (!writeFile || typeof writeFile !== 'function') {
-                    if (attempt === retries) {
-                      throw new Error('WebContainer writeFile function not available');
-                    }
-                    // Wait a bit for WebContainer to be ready
-                    console.log(`WebContainer not ready, attempt ${attempt}/${retries}, waiting...`);
-                    await new Promise(resolve => setTimeout(resolve, 1000));
-                    continue;
-                  }
-                  
-                  console.log('Updating WebContainer with new code...');
-                  
-                  // Write all files to WebContainer, not just App.tsx
-                  const allFiles = apiClient.getFiles(updatedPrototype);
-                  console.log('Writing files to WebContainer:', Object.keys(allFiles));
-                  
-                  for (const [filePath, content] of Object.entries(allFiles)) {
-                    if (content && content.trim()) {
-                      await writeFile(filePath, content);
-                    }
-                  }
-                  
-                  return;
-                } catch (error) {
-                  console.warn(`WebContainer update attempt ${attempt} failed:`, error);
-                  if (attempt === retries) {
-                    throw error;
-                  }
-                  // Wait before retry
-                  await new Promise(resolve => setTimeout(resolve, 1000));
-                }
+            // Reload the prototype iframe
+            if (reloadPrototype) {
+              try {
+                await reloadPrototype();
+                console.log('Prototype iframe reloaded successfully');
+              } catch (error) {
+                console.error('Failed to reload prototype iframe:', error);
               }
-            };
-            
-            try {
-              await updateWebContainer();
-            } catch (error) {
-              console.error('Failed to update WebContainer after retries:', error);
             }
             
           } catch (error) {
@@ -273,10 +239,6 @@ function AuthenticatedPrototypePage() {
   };
 
   const handleVersionSwitch = async (versionId: string, versionMetadata?: VersionMetadata) => {
-    if (!writeFile) {
-      toast.error('Please wait for the prototype to finish loading.');
-      return;
-    }
 
     // Debounce rapid clicking (500ms minimum between switches)
     const now = Date.now();
@@ -296,32 +258,14 @@ function AuthenticatedPrototypePage() {
         return;
       }
 
-      // Load the historical version files
-      const versionData = await apiClient.getPrototypeFiles(versionId);
-      
-      // Validate and parse files data
-      if (!versionData.files_json) {
-        throw new Error('Version data is incomplete');
-      }
-      
-      let files: Record<string, string>;
+      // Validate that version exists (optional check)
       try {
-        files = JSON.parse(versionData.files_json);
-        if (!files || typeof files !== 'object') {
-          throw new Error('Invalid file data format');
-        }
+        await apiClient.getPrototypeFiles(versionId);
       } catch {
-        throw new Error('Version data is corrupted');
+        throw new Error('Version data is not available');
       }
 
-      // Update WebContainer with historical files
-      for (const [filePath, content] of Object.entries(files)) {
-        if (content && typeof content === 'string' && content.trim()) {
-          await writeFile(filePath, content);
-        }
-      }
-
-      // Set history mode state
+      // Set history mode state - PrototypeIframe will handle the data loading
       setIsInHistoryMode(true);
       setViewingVersionId(versionId);
       setViewingVersionData(versionMetadata || {
@@ -354,12 +298,8 @@ function AuthenticatedPrototypePage() {
       
       // Show user-friendly error message based on error type
       if (error instanceof Error) {
-        if (error.message.includes('not found')) {
+        if (error.message.includes('not found') || error.message.includes('not available')) {
           toast.error('This version is no longer available.');
-        } else if (error.message.includes('corrupted')) {
-          toast.error('Version data is corrupted. Please try a different version.');
-        } else if (error.message.includes('incomplete')) {
-          toast.error('Version data is incomplete. Please try a different version.');
         } else if (error.message.includes('Failed to fetch')) {
           toast.error('Unable to load version. Please check your connection and try again.');
         } else {
@@ -380,7 +320,7 @@ function AuthenticatedPrototypePage() {
   };
 
   const returnToCurrent = async () => {
-    if (!writeFile || !prototype) {
+    if (!prototype) {
       return;
     }
 
@@ -389,17 +329,7 @@ function AuthenticatedPrototypePage() {
     setVersionSwitching(true);
 
     try {
-      // Load current version files
-      const currentFiles = apiClient.getFiles(prototype);
-      
-      // Update WebContainer with current files
-      for (const [filePath, content] of Object.entries(currentFiles)) {
-        if (content && typeof content === 'string' && content.trim()) {
-          await writeFile(filePath, content);
-        }
-      }
-
-      // Exit history mode
+      // Exit history mode - PrototypeIframe will handle loading current version
       setIsInHistoryMode(false);
       setViewingVersionId(null);
       setViewingVersionData(null);
@@ -638,10 +568,11 @@ function AuthenticatedPrototypePage() {
                 </div>
               </div>
             ) : (
-              <WebContainerWrapper 
+              <PrototypeIframe 
                 prototypeId={prototypeId as string}
+                viewingVersionId={viewingVersionId}
                 viewport={viewport}
-                onWebContainerReady={handleWebContainerReady}
+                onReady={handlePrototypeReady}
                 onRuntimeError={handleRuntimeError}
               />
             )}

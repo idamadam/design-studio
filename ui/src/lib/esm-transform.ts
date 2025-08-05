@@ -7,6 +7,9 @@ export interface ModuleSystem {
   moduleUrls: Map<string, string>;
   importMap: Record<string, string>;
   mainModuleUrl: string;
+  preCompiled?: boolean;
+  modules?: Record<string, string>;
+  css?: string;
 }
 
 /**
