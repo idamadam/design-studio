@@ -166,10 +166,10 @@ function AuthenticatedDesignStudio() {
 
       {/* Unified Layout - Always show split layout */}
       {!loading && (
-        <div className="max-w-7xl mx-auto px-8 py-20">
-          <div className="grid grid-cols-1 xl:grid-cols-7 gap-12">
-            {/* Creation Area - Left Column */}
-            <div className="xl:col-span-5 flex flex-col justify-center">
+        <div className="max-w-7xl mx-auto px-8 py-32">
+          <div className="max-w-4xl mx-auto">
+            {/* Creation Area - Full Width */}
+            <div className="flex flex-col justify-center">
               <div className="space-y-8">
                 {/* Heading and Description */}
                 <div className="text-left">
@@ -236,13 +236,10 @@ function AuthenticatedDesignStudio() {
                   </Button>
                 </div>
               </form>
-              </div>
-            </div>
 
-            {/* Recent Prototypes - Right Column - Always shown */}
-            <div className="xl:col-span-2 xl:border-l xl:border-neutral-100 xl:pl-16">
-              <div>
-                <div className="mb-10">
+              {/* Your Studio - Below input */}
+              <div className="mt-16">
+                <div className="mb-8">
                   <h2 className="text-xl font-semibold text-neutral-900 mb-1">Your Studio</h2>
                   <p className="text-neutral-500 text-sm">
                     {prototypes.length > 0 ? 'Pick up where you left off' : 'Your creations will live here'}
@@ -251,8 +248,8 @@ function AuthenticatedDesignStudio() {
 
                 {prototypes.length > 0 ? (
                   <>
-                    <div className="space-y-3 max-h-[500px] overflow-y-auto">
-                      {prototypes.slice(0, 8).map((prototype, index) => {
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 max-h-[400px] overflow-y-auto">
+                      {prototypes.slice(0, 12).map((prototype, index) => {
                         const colors = [
                           'from-blue-500 to-blue-600',
                           'from-purple-500 to-purple-600', 
@@ -271,9 +268,9 @@ function AuthenticatedDesignStudio() {
                             onClick={() => router.push(`/prototype/${prototype.id}`)}
                             className="group cursor-pointer"
                           >
-                            <div className="flex items-center space-x-3 p-3 border border-neutral-200/50 rounded-2xl hover:border-neutral-300/70 transition-all duration-300 hover:shadow-md bg-white/80 backdrop-blur-sm hover:bg-white hover:shadow-neutral-200/20">
-                              <div className={`w-10 h-10 bg-gradient-to-br ${colorClass} rounded-xl flex items-center justify-center group-hover:scale-105 transition-transform shadow-sm`}>
-                                <div className="w-5 h-5 bg-white/20 rounded-md"></div>
+                            <div className="flex items-center space-x-3 p-4 border border-neutral-200/50 rounded-2xl hover:border-neutral-300/70 transition-all duration-300 hover:shadow-md bg-white/80 backdrop-blur-sm hover:bg-white hover:shadow-neutral-200/20">
+                              <div className={`w-12 h-12 bg-gradient-to-br ${colorClass} rounded-xl flex items-center justify-center group-hover:scale-105 transition-transform shadow-sm`}>
+                                <div className="w-6 h-6 bg-white/20 rounded-md"></div>
                               </div>
                               <div className="flex-1 min-w-0">
                                 <h3 className="font-medium text-neutral-900 truncate text-sm group-hover:text-neutral-700 transition-colors">
@@ -297,7 +294,7 @@ function AuthenticatedDesignStudio() {
                       })}
                     </div>
 
-                    {prototypes.length > 8 && (
+                    {prototypes.length > 12 && (
                       <div className="mt-6 text-center">
                         <button className="text-sm text-neutral-500 hover:text-neutral-700 transition-colors">
                           View all {prototypes.length} prototypes
@@ -317,6 +314,7 @@ function AuthenticatedDesignStudio() {
                     <p className="text-xs text-neutral-400">Start creating something amazing</p>
                   </div>
                 )}
+              </div>
               </div>
             </div>
           </div>
