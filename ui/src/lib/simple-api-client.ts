@@ -7,6 +7,7 @@ export interface PrototypeData {
   version_ids: string;
   files_json?: string;
   files?: Record<string, string>;
+  compiled_css?: string;
   created_at: string;
   updated_at: string;
   last_modified?: string;
