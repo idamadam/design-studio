@@ -6,7 +6,7 @@
     "build": "tsc",
     "start": "node dist/simple-server.js",
     "dev": "ts-node simple-server.ts",
-    "dev:watch": "ts-node --watch simple-server.ts",
+    "dev:watch": "nodemon --exec ts-node simple-server.ts",
     "typecheck": "tsc --noEmit",
     "migrate:to-simple": "ts-node scripts/migrate-to-simple.ts"
   },
@@ -31,6 +31,7 @@
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.3",
     "@types/node": "^24.0.15",
+    "nodemon": "^3.1.10",
     "ts-node": "^10.9.2",
     "typescript": "^5.8.3"
   }
