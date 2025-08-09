@@ -26,24 +26,36 @@ The project is organized into two main areas:
 ```
 design-studio/
 ├── ui/                             # Frontend React/Next.js application
+│   ├── __tests__/                  # Comprehensive test suite
+│   │   ├── components/             # Component behavior tests
+│   │   ├── lib/                    # Business logic and API tests
+│   │   ├── integration/            # Cross-component integration tests
+│   │   └── utils/                  # Reusable test utilities and factories
+│   ├── __mocks__/                  # Test mocks (Clerk, MSW handlers)
 │   ├── src/app/
 │   │   ├── page.tsx                # Homepage with prototype gallery
 │   │   ├── prototype/[concept]/page.tsx         # Dynamic prototype viewer
 │   │   └── api/                    # Frontend API routes
 │   ├── src/components/
 │   │   ├── Toolbar.tsx             # Top navigation
-│   │   ├── PrototypeCard.tsx       # Gallery cards
+│   │   ├── AuthenticatedApiProvider.tsx  # Auth-aware API client setup
 │   │   └── ui/                     # shadcn components
 │   ├── src/lib/
-│   │   ├── prototypes.ts           # Prototype registry
-│   │   └── notes.ts                # Design notes utilities
+│   │   ├── simple-api-client.ts    # WebSocket and HTTP API client
+│   │   └── esm-transform.ts        # CDN dependency management
+│   ├── jest.config.js              # Jest configuration
 │   ├── package.json
 │   └── next.config.ts
 └── backend/                        # Backend API server with Claude integration
+    ├── __tests__/                  # Production-ready test infrastructure
+    │   ├── integration/            # API endpoint integration tests
+    │   ├── utils/                  # Test factories and helpers
+    │   └── *.test.ts               # Unit tests for core modules
     ├── simple-server.ts            # Express server with WebSocket streaming
     ├── simple-claude-runner.ts     # Direct Claude SDK execution with workspace isolation
     ├── simple-database.ts          # SQLite database with automatic versioning
-    ├── auth-middleware.ts          # Clerk JWT authentication
+    ├── auth-middleware.ts          # Clerk JWT authentication with error handling
+    ├── jest.config.js              # Jest configuration
     └── package.json
 ```
 
@@ -61,6 +73,18 @@ cd backend && npm install && npm run dev
 ```
 
 **That's it.** Frontend runs on :3000, backend on :3001. Create prototypes via the UI.
+
+**Run tests:**
+```bash
+# Frontend tests
+cd ui && npm test
+
+# Backend tests  
+cd backend && npm test
+
+# Watch mode for development
+npm run test:watch
+```
 
 ## Full Setup
 
@@ -91,10 +115,16 @@ The backend uses a production-ready pre-compilation approach:
 
 #### API Endpoints
 
-- `POST /api/prototypes/create` - Create new prototype with streaming output
-- `POST /api/prototypes/:id/modify` - Modify existing prototype with streaming
-- `GET /api/prototypes` - List all prototypes
-- `GET /api/prototypes/:id` - Get single prototype with component code
+**WebSocket Streaming (Primary Creation Interface):**
+- WebSocket connection for real-time prototype creation and modification with streaming output
+- Handles both new prototype creation and existing prototype modifications
+
+**HTTP REST API (Data Access):**
+- `GET /api/prototypes` - List all prototypes (authenticated)
+- `GET /api/prototypes/:id` - Get single prototype with component code (authenticated)  
+- `GET /api/prototypes/:id/history` - Get full prototype version history (authenticated)
+- `GET /api/prototypes/:id/history/metadata` - Get version metadata for dropdowns (authenticated)
+- `GET /health` - Health check endpoint
 
 **Performance**: 2-3 second prototype loading with instant historical version access.
 
@@ -148,13 +178,20 @@ The consistent folder structure and naming conventions make it easy for LLMs to 
 
 **Backend (where the magic happens):**
 - `backend/simple-claude-runner.ts` - Claude SDK execution, workspace isolation, auto-versioning
-- `backend/simple-server.ts` - Express + WebSocket streaming  
+- `backend/simple-server.ts` - Express + WebSocket streaming with enhanced auth
 - `backend/simple-database.ts` - SQLite with compiled assets storage
-- `backend/auth-middleware.ts` - Clerk JWT authentication
+- `backend/auth-middleware.ts` - Clerk JWT authentication with robust error handling
 
 **Frontend:**
+- `ui/src/lib/simple-api-client.ts` - WebSocket and HTTP API client with authentication
+- `ui/src/components/AuthenticatedApiProvider.tsx` - Auth-aware API setup and token management
 - `ui/src/components/PrototypeIframe.tsx` - ESM prototype rendering
 - `ui/src/lib/esm-transform.ts` - CDN dependency management
+
+**Test Infrastructure:**
+- `backend/__tests__/utils/test-factories.ts` - Reusable test data factories
+- `ui/__tests__/utils/api-mocks.ts` - MSW API mocking utilities
+- `**/jest.config.js` - Production-ready Jest configurations
 
 ## 🔄 Ship-With-Docs Workflow
 

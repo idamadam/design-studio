@@ -129,19 +129,27 @@ CLERK_SECRET_KEY=sk_...
 2. Real-time streaming shows compilation progress
 3. Compiled assets stored in database for instant loading
 
-**Example API Usage:**
-```bash
-# Create new prototype (requires authentication)
-curl -X POST http://localhost:3001/api/prototypes/create \
-  -H "Authorization: Bearer <jwt-token>" \
-  -H "Content-Type: application/json" \
-  -d '{"idea": "A modern todo app with drag and drop"}'
+**WebSocket-Based Creation:**
+Prototype creation and modification now use WebSocket streaming for real-time feedback:
 
-# Modify existing prototype  
-curl -X POST http://localhost:3001/api/prototypes/{id}/modify \
-  -H "Authorization: Bearer <jwt-token>" \
-  -H "Content-Type: application/json" \
-  -d '{"command": "Add dark mode toggle"}'
+```javascript
+// Connect to WebSocket with authentication
+const ws = new WebSocket('ws://localhost:3001', {
+  headers: { 'Authorization': `Bearer ${token}` }
+});
+
+// Create new prototype
+ws.send(JSON.stringify({
+  type: 'create',
+  idea: 'A modern todo app with drag and drop'
+}));
+
+// Modify existing prototype
+ws.send(JSON.stringify({
+  type: 'modify',
+  prototypeId: 'abc123',
+  command: 'Add dark mode toggle'
+}));
 ```
 
 ### Database Schema
@@ -168,21 +176,21 @@ prototype_versions (
 
 ### Development API Reference
 
-**Core Endpoints** (all require authentication except health):
+**HTTP REST Endpoints** (all require authentication except health):
 
 ```http
-GET  /health                           # Health check
-GET  /api/prototypes                   # List user's prototypes  
-GET  /api/prototypes/:id               # Get prototype with compiled assets
-POST /api/prototypes/create            # Create with WebSocket streaming
-POST /api/prototypes/:id/modify        # Modify with WebSocket streaming
-GET  /api/prototypes/:versionId/files  # Get historical version assets
+GET  /health                                   # Health check
+GET  /api/prototypes                           # List user's prototypes  
+GET  /api/prototypes/:id                       # Get prototype with compiled assets
+GET  /api/prototypes/:id/history               # Get full prototype version history
+GET  /api/prototypes/:id/history/metadata      # Get version metadata for dropdowns
 ```
 
-**WebSocket Streaming:**
+**WebSocket Streaming** (Primary Creation Interface):
 - **URL**: `ws://localhost:3001`
-- **Auth**: JWT token in upgrade headers
-- **Events**: `output`, `error`, `complete`, `failed`
+- **Auth**: JWT token in connection headers
+- **Operations**: `create` (new prototype), `modify` (existing prototype)
+- **Events**: `output`, `error`, `complete`, `failed`, `connected`
 
 ## Common Development Tasks
 
@@ -249,32 +257,80 @@ NEXT_PUBLIC_API_URL=https://api.yourdomain.com
 
 ## Testing
 
-### Backend Testing
+Design Studio includes comprehensive test infrastructure with production-ready quality standards.
+
+### Test Infrastructure Overview
+
+**Backend Testing** (Jest + Supertest + SQLite in-memory):
+- Unit tests for core modules (database, auth middleware, Claude runner)
+- Integration tests for API endpoints with authentication
+- Test factories for consistent data generation
+- In-memory SQLite for database isolation
+
+**Frontend Testing** (Jest + React Testing Library + MSW):
+- Component behavior and integration tests
+- API client testing with realistic mocking
+- Authentication flow testing
+- Cross-component integration tests
+
+### Running Tests
+
 ```bash
+# Backend testing
 cd backend
+npm test                    # Run all tests
+npm run test:watch          # Watch mode for development
+npm run test:coverage       # Generate coverage report
 
-# Type checking
+# Frontend testing
+cd ui
+npm test                    # Run all tests
+npm run test:watch          # Watch mode for development
+npm run test:coverage       # Generate coverage report
+
+# Type checking (both)
 npm run typecheck
-
-# Manual API tests
-curl http://localhost:3001/health
-curl http://localhost:3001/api/prototypes
-
-# Test pre-compilation
-npx ts-node compile-historical-version.ts
 ```
 
-### Frontend Testing
+### Test Organization
+
+```
+backend/__tests__/
+├── integration/            # API endpoint integration tests
+├── utils/                  # Test factories and helpers
+├── auth-middleware.test.ts # Auth middleware unit tests
+├── simple-database.test.ts # Database operations tests
+└── simple-claude-runner.test.ts # Claude SDK integration tests
+
+ui/__tests__/
+├── components/             # Component behavior tests
+├── lib/                    # API client and business logic tests
+├── integration/            # Cross-component integration tests
+└── utils/                  # Test utilities, factories, and mocks
+```
+
+### Test Quality Standards
+
+The test suite follows enterprise-grade patterns:
+- **Complete Isolation**: Each test runs independently with fresh state
+- **Proper Mocking**: MSW for HTTP mocking, comprehensive Clerk auth mocks
+- **Factory Pattern**: Reusable test data generation
+- **Integration Focus**: Test actual user workflows and API interactions
+- **Error Coverage**: Comprehensive testing of error scenarios
+
+### Legacy Manual Testing
+
+For manual verification and debugging:
+
 ```bash
+# Backend manual testing
+cd backend
+curl http://localhost:3001/health
+curl -H "Authorization: Bearer $TOKEN" http://localhost:3001/api/prototypes
+
+# Frontend build verification
 cd ui
-
-# Type checking  
-npm run typecheck
-
-# Build verification
 npm run build
-
-# Lint checking
 npm run lint
 ```
 
