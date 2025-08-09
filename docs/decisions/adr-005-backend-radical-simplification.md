@@ -1,8 +1,11 @@
 # ADR-005: Backend Radical Simplification
 
-**Status:** Accepted (Phase 1 Implemented)  
+**Status:** Implemented  
 **Date:** 2025-07-28  
-**Supersedes:** [ADR-001: Job-Centric Architecture](adr-001-job-centric-architecture.md)
+**Implementation Date:** 2025-07-31  
+**Last Verified:** 2025-08-09  
+**Implementation:** `backend/simple-claude-runner.ts`, `backend/simple-server.ts`  
+**Supersedes:** [ADR-001: Job-Centric Architecture](archive/adr-001-job-centric-architecture.md)
 
 ## Context
 

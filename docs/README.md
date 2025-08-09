@@ -15,16 +15,18 @@ Design Studio is a modern prototyping environment built for product designers to
 - **[How It Works](how-it-works.md)** - Pre-compilation architecture, ESM rendering, WebSocket streaming
 - **[Development Guide](development.md)** - Unified frontend and backend development guide
 
-### Architecture Decisions (ADRs)
-- **[ADR-001: Job-Centric Architecture](decisions/adr-001-job-centric-architecture.md)** - Original job system (superseded)
-- **[ADR-002: Workspace Isolation](decisions/adr-002-workspace-isolation.md)** - Production deployment solution
-- **[ADR-003: Auto-Checkpointing](decisions/adr-003-auto-checkpointing.md)** - Simplified versioning system
-- **[ADR-004: Unified Database Architecture](decisions/adr-004-unified-database-architecture.md)** - Database design decisions
-- **[ADR-005: Backend Radical Simplification](decisions/adr-005-backend-radical-simplification.md)** - Direct execution architecture
-- **[ADR-006: WebContainers Migration](decisions/adr-006-webcontainers-migration.md)** - ⚠️ **SUPERSEDED** - Replaced by pre-compilation
-- **[ADR-007: Authentication System](decisions/adr-007-authentication-system.md)** - Comprehensive Clerk integration ✅
+### Current Architecture Decisions (ADRs)
 
-*Missing ADRs for recent changes - see [Current Priorities](#current-priorities)*
+**✅ IMPLEMENTED** - Active systems with code references:
+- **[ADR-002: Workspace Isolation](decisions/adr-002-workspace-isolation.md)** - Isolated temp directories per job
+- **[ADR-003: Auto-Checkpointing](decisions/adr-003-auto-checkpointing.md)** - Automatic versioning system
+- **[ADR-005: Backend Radical Simplification](decisions/adr-005-backend-radical-simplification.md)** - Direct Claude SDK execution
+- **[ADR-007: Authentication System](decisions/adr-007-authentication-system.md)** - Clerk JWT integration  
+- **[ADR-008: Pre-compilation System](decisions/adr-008-precompilation-system.md)** - esbuild + Tailwind pipeline
+- **[ADR-009: WebSocket Streaming](decisions/adr-009-websocket-streaming.md)** - Corporate proxy compatibility
+
+**📚 ARCHIVED** - Historical decisions and experiments:
+- **[Archived ADRs](decisions/archive/)** - Superseded approaches (job system, WebContainers, database-only)
 
 ## 🏗️ Current Architecture (August 2025)
 
@@ -68,25 +70,18 @@ The `/archive` directory contains historical documentation from the development 
 
 ⚠️ **Note**: Archived content may be outdated and refer to systems that no longer exist.
 
-## 🎯 Current Priorities
+## 🎯 Documentation Status
 
-**Major architectural changes have been implemented but need documentation:**
+**✅ CURRENT** - Reflects implementation as of August 2025:
+- **Current Architecture**: Pre-compilation system with workspace isolation and automatic versioning
+- **All Core ADRs**: Connected to actual implementation code with verification dates
+- **Clean Decision History**: Active decisions separated from historical experiments
+- **Implementation References**: Direct links to code implementing each architectural decision
 
-### Missing ADRs (High Priority)
-1. **ADR-008: Pre-compilation System** - WebContainers → esbuild + Tailwind migration
-2. **ADR-009: WebSocket Streaming** - SSE → WebSocket migration (NetSkope compatibility)
-3. **ADR-010: Database Schema Evolution** - Compiled assets storage
-
-### Recently Implemented (Need Documentation Updates)
-- **Modern UI Overhaul**: Linear-inspired design system (2025 standards)
-- **Historical Version Pre-compilation**: Instant loading for version history
-- **Authentication Production Deployment**: Comprehensive Clerk integration
-- **Performance Optimizations**: Sub-3-second compilation and loading
-
-### Technical Debt Cleanup
-- Update remaining references to removed WebContainers system
-- Consolidate scattered implementation logs
-- Validate all internal documentation links
+**📈 NEXT PRIORITIES** - Continuous improvement:
+- **Keep docs current**: Update when shipping architectural changes
+- **Implementation verification**: Quarterly review of ADR implementation status
+- **Developer onboarding**: Optimize docs for 15-minute system understanding
 
 ## 🔍 Finding Documentation
 

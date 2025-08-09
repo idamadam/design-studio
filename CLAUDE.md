@@ -37,27 +37,32 @@ design-studio/
 │   ├── src/lib/
 │   │   ├── prototypes.ts           # Prototype registry
 │   │   └── notes.ts                # Design notes utilities
-│   ├── prototypes/
-│   │   ├── [concept-name]/         # Prototype concepts
-│   │   │   ├── concept.md          # Concept description
-│   │   │   ├── current.tsx         # Latest working version
-│   │   │   ├── checkpoints/        # Automatic checkpoint history
-│   │   │   │   ├── 2025-01-27-14-30-00.tsx
-│   │   │   │   └── v1-baseline.tsx
-│   │   │   └── components/         # Prototype-specific components
-│   │   └── [future-experiments]/   # LLM-generated prototypes
-│   ├── public/thumbnails/          # Prototype preview images
 │   ├── package.json
 │   └── next.config.ts
-└── backend/                        # (Planned) Backend API server
-    ├── api/                        # RESTful API endpoints
-    ├── services/                   # Claude integration services
-    ├── jobs/                       # Job management system
-    ├── storage/                    # Prototype persistence
+└── backend/                        # Backend API server with Claude integration
+    ├── simple-server.ts            # Express server with WebSocket streaming
+    ├── simple-claude-runner.ts     # Direct Claude SDK execution with workspace isolation
+    ├── simple-database.ts          # SQLite database with automatic versioning
+    ├── auth-middleware.ts          # Clerk JWT authentication
     └── package.json
 ```
 
-## Getting Started
+## ⚡ 5-Minute Quick Start
+
+**Get running fast:**
+```bash
+# Frontend (terminal 1)
+cd ui && npm install && npm run dev
+
+# Backend (terminal 2)  
+cd backend && npm install && npm run dev
+
+# Visit http://localhost:3000
+```
+
+**That's it.** Frontend runs on :3000, backend on :3001. Create prototypes via the UI.
+
+## Full Setup
 
 ### Frontend (UI)
 
@@ -65,17 +70,14 @@ design-studio/
 2. Run `npm install` to install dependencies
 3. Run `npm run dev` to start the development server
 4. Visit `http://localhost:3000` to see the prototype gallery
-5. Navigate to `/prototype/starter-form` to see the example prototype
 
-### Backend (Simplified Architecture)
-
-The backend provides a simplified, direct interface to Claude with real-time streaming:
+### Backend 
 
 1. Navigate to the `backend/` directory: `cd backend`
 2. Install dependencies: `npm install`
 3. Configure environment variables (see `.env.example`)
-4. Start the simplified API server: `npm run dev:simple`
-5. The UI connects to the backend for direct Claude-powered prototype generation
+4. Start the API server: `npm run dev`
+5. The UI connects to the backend for Claude-powered prototype generation
 
 #### Production-Ready Architecture
 
@@ -109,9 +111,11 @@ The system uses an optimized command-based creation workflow:
 
 ### Technical Flow
 - **Input**: Natural language prototype description or modification command
-- **Processing**: Claude CLI generates React/TypeScript code
-- **Compilation**: esbuild + Tailwind create optimized bundles  
-- **Storage**: Compiled JavaScript and CSS stored in database
+- **Workspace Isolation**: Each request runs in isolated temporary directory (`/tmp/design-studio/{uuid}`)
+- **Processing**: Claude SDK generates React/TypeScript code directly
+- **Compilation**: esbuild + Tailwind create optimized bundles automatically
+- **Automatic Versioning**: Every modification creates new version with compiled assets
+- **Storage**: Compiled JavaScript and CSS stored in database for instant loading
 - **Rendering**: ESM iframe with CDN dependencies displays result
 
 ## Design Principles
@@ -133,58 +137,51 @@ The consistent folder structure and naming conventions make it easy for LLMs to 
 
 ## 📚 Documentation
 
-**Core documentation in the `/docs` folder:**
+**Quick Reference:**
+- **[Getting Started](docs/getting-started.md)** - Setup in 15 minutes
+- **[How It Works](docs/how-it-works.md)** - Current system architecture 
+- **[Current ADRs](docs/decisions/)** - 6 active architectural decisions with implementation references
 
-- **[Getting Started](docs/getting-started.md)** - Complete setup guide with troubleshooting
-- **[How It Works](docs/how-it-works.md)** - Current pre-compilation architecture and system design
-- **[Development Guide](docs/development.md)** - Unified frontend and backend development guide
-- **[Architecture Decisions](docs/decisions/)** - ADRs documenting technical decisions (9 ADRs available)
+**For Claude Code users:** This CLAUDE.md contains core project instructions. Check `/docs` for detailed technical documentation.
 
-**Historical documentation:**
-- **[Archive](docs/archive/)** - Historical implementation logs and obsolete documentation
+## ⚡ Key Implementation Files
 
-For Claude Code users: This CLAUDE.md file contains the core project instructions, while the `/docs` folder provides comprehensive technical documentation with a simplified, maintainable structure.
+**Backend (where the magic happens):**
+- `backend/simple-claude-runner.ts` - Claude SDK execution, workspace isolation, auto-versioning
+- `backend/simple-server.ts` - Express + WebSocket streaming  
+- `backend/simple-database.ts` - SQLite with compiled assets storage
+- `backend/auth-middleware.ts` - Clerk JWT authentication
 
-## 🔄 Documentation Maintenance
+**Frontend:**
+- `ui/src/components/PrototypeIframe.tsx` - ESM prototype rendering
+- `ui/src/lib/esm-transform.ts` - CDN dependency management
 
-When making changes to the Design Studio platform, **always consider updating relevant documentation**:
+## 🔄 Ship-With-Docs Workflow
 
-### When to Update Documentation
-- **Architecture changes**: Update ADRs in `/docs/decisions/` 
-- **New features**: Update development guides in `/docs/development/`
-- **API changes**: Update backend guide and implementation docs
-- **Process changes**: Update getting started guide and roadmap
-- **Configuration changes**: Update setup instructions and deployment guides
+**Before every commit, ask yourself these 3 questions:**
 
-### Documentation Update Workflow
-1. **Identify impact**: Determine which docs are affected by your changes
-2. **Update content**: Modify relevant documentation files
-3. **Cross-reference**: Ensure links between documents remain accurate
-4. **Validate structure**: Follow established patterns in `/docs/README.md`
+1. **Does CLAUDE.md still describe what exists?** If you changed core architecture, update the descriptions.
+2. **Should this be an ADR?** If you made an architectural decision, document it in `/docs/decisions/`
+3. **Do the quick-reference files still work?** Check that implementation file references are correct.
 
-### Key Documentation Areas
-- **`/docs/`**: Core documentation (getting-started.md, how-it-works.md, development.md)
-- **`/docs/decisions/`**: Architecture Decision Records (ADRs)
-- **`/docs/archive/`**: Historical documentation and implementation logs
+**That's it.** Small updates with each change vs big documentation overhauls.
 
-**Remember**: Good documentation is as important as good code for project maintainability.
+### When You Make Big Changes
+- **New system/architecture**: Write new ADR with implementation references
+- **Remove old system**: Move ADR to `/docs/decisions/archive/` 
+- **API changes**: Update getting-started.md endpoints
+- **New key files**: Update the implementation file list above
 
-## Development Workflow
+## Development Standards
 
-### Platform Development Focus
+**Code Quality:**
+- **TypeScript**: Strict mode, no `any` types
+- **Architecture**: Follow current ADRs in `/docs/decisions/`  
+- **Documentation**: Use the 3-question commit checklist above
+- **Performance**: Consider pre-compilation and database impact
 
-When working on the Design Studio platform itself (backend, frontend, architecture), focus on:
-
-1. **System Architecture**: Job management, API design, database schema
-2. **Developer Experience**: Setup, testing, documentation, development tools
-3. **Integration**: Frontend-backend communication, WebSocket streaming, workspace management
-4. **Performance**: Application performance, bundle optimization, database queries
-5. **Quality**: Type safety, error handling, testing coverage
-
-### Code Quality Standards
-
-- **TypeScript**: Strict mode, proper typing, no `any` types
-- **Testing**: Comprehensive unit and integration test coverage
-- **Documentation**: Update relevant docs when making changes (see Documentation Maintenance section)
-- **Architecture**: Follow established patterns and ADRs
-- **Performance**: Consider impact on application performance and user experience
+**Key Focus Areas:**
+- Direct Claude SDK execution (not job queues)
+- WebSocket streaming for real-time feedback
+- Automatic versioning with compiled assets
+- Workspace isolation per request
