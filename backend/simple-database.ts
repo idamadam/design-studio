@@ -49,7 +49,9 @@ export class SimpleDatabase {
       console.log('✅ [Database] Added compiled asset columns to existing database');
     } catch (error) {
       // Columns already exist, which is fine
-      console.log('📊 [Database] Compiled asset columns already exist');
+      if (process.env.NODE_ENV !== 'test') {
+        console.log('📊 [Database] Compiled asset columns already exist');
+      }
     }
 
     // Continue with triggers
