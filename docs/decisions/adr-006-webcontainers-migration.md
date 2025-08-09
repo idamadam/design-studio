@@ -1,13 +1,18 @@
 # ADR-006: WebContainers Migration for Browser-Native Node.js Runtime
 
-**Status**: Implemented  
+**Status**: SUPERSEDED by ADR-008  
 **Date**: 2025-01-28  
 **Implementation Date**: 2025-07-31  
-**Context**: Phase 3 - Advanced Prototype Runtime Evolution (Complete)
+**Superseded Date**: 2025-07-31  
+**Context**: Phase 3 - Advanced Prototype Runtime Evolution (REPLACED)
 
 ## Summary
 
-We will migrate from Sandpack to WebContainers to enable true Node.js runtime in the browser, allowing direct Claude CLI execution and eliminating complex code transformations.
+⚠️ **SUPERSEDED**: This ADR documents the WebContainers migration that was implemented but later replaced by the Pre-compilation System (ADR-008) due to performance and compatibility issues.
+
+~~We will migrate from Sandpack to WebContainers to enable true Node.js runtime in the browser, allowing direct Claude CLI execution and eliminating complex code transformations.~~
+
+**Replacement**: See [ADR-008: Pre-compilation System](adr-008-precompilation-system.md) for the current architecture that replaced WebContainers with esbuild + Tailwind pre-compilation.
 
 ## Context
 
@@ -170,13 +175,23 @@ Each prototype will use a standard Node.js project structure:
 
 ## Post-Implementation Notes
 
-**Current State (July 2025)**: WebContainers is now the primary prototype renderer in Design Studio, with Sandpack maintained as a fallback option. The migration has been successful with all prototypes running on true Node.js runtime in the browser, enabling direct Claude CLI integration and eliminating the complex code transformation layer that was previously required.
+**Original State (July 2025)**: WebContainers was successfully implemented as the primary prototype renderer, with all prototypes running on true Node.js runtime in the browser.
+
+**⚠️ SUPERSEDED (July 2025)**: Despite successful implementation, WebContainers was replaced within weeks due to critical issues:
+
+1. **Performance Problems**: 20+ second loading times made the system unusable
+2. **Network Compatibility**: Failed completely on corporate networks (NetSkope, etc.)
+3. **Mobile Issues**: Poor performance on mobile devices and tablets
+4. **Production Complexity**: Required special server configuration and CORS headers
+
+**Migration to Pre-compilation**: The system was replaced by a pre-compilation architecture (ADR-008) that achieved 2-3 second loading times while maintaining all functionality.
 
 ## Related Decisions
 
-- **ADR-001**: Job-Centric Architecture - WebContainers will integrate with job system
-- **ADR-005**: Backend Radical Simplification - Aligns with direct execution approach
-- **Future ADR**: Multi-File Prototype Architecture (will be needed for complex prototypes)
+- **ADR-001**: Job-Centric Architecture - WebContainers integrated with job system (both superseded)
+- **ADR-005**: Backend Radical Simplification - Aligned with direct execution approach
+- **ADR-008**: Pre-compilation System - **REPLACEMENT** for WebContainers architecture
+- **ADR-009**: WebSocket Streaming - Complements the replacement pre-compilation system
 
 ## References
 

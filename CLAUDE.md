@@ -77,15 +77,15 @@ The backend provides a simplified, direct interface to Claude with real-time str
 4. Start the simplified API server: `npm run dev:simple`
 5. The UI connects to the backend for direct Claude-powered prototype generation
 
-#### Simplified Architecture
+#### Production-Ready Architecture
 
-The backend now uses a radically simplified approach (Phase 1 completed):
+The backend uses a production-ready pre-compilation approach:
 
-- **Direct Claude Execution**: No job queues, direct CLI spawning with SSE streaming
-- **4 Essential Endpoints**: Create, modify, list, and get prototypes
-- **SQLite Database**: Simple 2-table schema (prototypes + history)
-- **Real-time Streaming**: Server-Sent Events for live Claude output
-- **Temporary Workspaces**: Automatic cleanup after each operation
+- **Pre-compilation Pipeline**: esbuild + Tailwind CSS for optimized JavaScript and CSS
+- **WebSocket Streaming**: Real-time streaming for live Claude output (replaced SSE)
+- **Database Storage**: Compiled assets stored for instant prototype loading
+- **Authentication**: Clerk JWT authentication for secure prototype management
+- **ESM Rendering**: Browser-native ES modules with CDN dependencies
 
 #### API Endpoints
 
@@ -94,29 +94,25 @@ The backend now uses a radically simplified approach (Phase 1 completed):
 - `GET /api/prototypes` - List all prototypes
 - `GET /api/prototypes/:id` - Get single prototype with component code
 
-**Legacy System**: The old complex job system is still available via `npm run dev` but will be removed in Phase 4.
+**Performance**: 2-3 second prototype loading with instant historical version access.
 
 ## 🎨 Prototype Creation
 
-The simplified system supports two creation modes:
+The system uses an optimized command-based creation workflow:
 
-### Command-Based Creation (Simplified)
-- Users interact exclusively through Claude commands
-- Direct prototype generation via natural language
-- Real-time streaming feedback during creation
-- Component code stored directly in database
+### AI-Powered Creation Process
+1. **Natural Language Input**: Users describe prototypes in plain language
+2. **Real-time Compilation**: Claude generates code → esbuild bundles → Tailwind compiles CSS
+3. **Instant Preview**: Pre-compiled assets render in 2-3 seconds
+4. **Version History**: Each modification creates a new version with compiled assets
+5. **Universal Compatibility**: ESM modules work on all devices and networks
 
-### Legacy File-Based Creation
-For advanced users who prefer direct code editing, see the **workspace-specific instructions** at `/backend/workspaces/CLAUDE.md`. This file contains comprehensive guidance for:
-
-- **Current.tsx Workflow**: Work on `current.tsx` with automatic checkpoint creation
-- Prototype development workflow and file structure
-- Design system usage with shadcn/ui components
-- Viewport controls and responsive design patterns
-- Component architecture and best practices
-- Checkpoint management and restoration workflows
-
-**Note**: The legacy system will be deprecated in Phase 4 of the simplification. New users should use the command-based approach.
+### Technical Flow
+- **Input**: Natural language prototype description or modification command
+- **Processing**: Claude CLI generates React/TypeScript code
+- **Compilation**: esbuild + Tailwind create optimized bundles  
+- **Storage**: Compiled JavaScript and CSS stored in database
+- **Rendering**: ESM iframe with CDN dependencies displays result
 
 ## Design Principles
 
@@ -137,18 +133,17 @@ The consistent folder structure and naming conventions make it easy for LLMs to 
 
 ## 📚 Documentation
 
-**Available documentation in the `/docs` folder:**
+**Core documentation in the `/docs` folder:**
 
-- **[Getting Started](docs/getting-started.md)** - Setup and initial configuration
-- **[Development Guides](docs/development/)** - Frontend and backend development
-- **[Architecture Decisions](docs/decisions/)** - ADRs and technical decisions (3 ADRs available)
-- **[Implementation Guides](docs/implementation/)** - Implementation logs and workspace docs
-- **[Current Roadmap](docs/roadmap/current-priorities.md)** - Active development priorities
+- **[Getting Started](docs/getting-started.md)** - Complete setup guide with troubleshooting
+- **[How It Works](docs/how-it-works.md)** - Current pre-compilation architecture and system design
+- **[Development Guide](docs/development.md)** - Unified frontend and backend development guide
+- **[Architecture Decisions](docs/decisions/)** - ADRs documenting technical decisions (9 ADRs available)
 
-**Planned documentation:**
-- **Architecture Overview** - System design and patterns (coming soon)
+**Historical documentation:**
+- **[Archive](docs/archive/)** - Historical implementation logs and obsolete documentation
 
-For Claude Code users: This CLAUDE.md file contains the core project instructions, while the `/docs` folder provides comprehensive technical documentation.
+For Claude Code users: This CLAUDE.md file contains the core project instructions, while the `/docs` folder provides comprehensive technical documentation with a simplified, maintainable structure.
 
 ## 🔄 Documentation Maintenance
 
@@ -168,10 +163,9 @@ When making changes to the Design Studio platform, **always consider updating re
 4. **Validate structure**: Follow established patterns in `/docs/README.md`
 
 ### Key Documentation Areas
+- **`/docs/`**: Core documentation (getting-started.md, how-it-works.md, development.md)
 - **`/docs/decisions/`**: Architecture Decision Records (ADRs)
-- **`/docs/implementation/`**: Technical implementation guides  
-- **`/docs/development/`**: Frontend and backend development guides
-- **`/docs/roadmap/`**: Current priorities and project status
+- **`/docs/archive/`**: Historical documentation and implementation logs
 
 **Remember**: Good documentation is as important as good code for project maintainability.
 
