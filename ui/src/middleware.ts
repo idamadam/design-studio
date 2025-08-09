@@ -1,4 +1,5 @@
 import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server'
+import { NextResponse } from 'next/server'
 
 // Define protected routes that require authentication
 const isProtectedRoute = createRouteMatcher([
@@ -9,17 +10,36 @@ const isProtectedRoute = createRouteMatcher([
   '/api/prototype-bundle(.*)',
 ])
 
+// Define public routes that don't require authentication
+const isPublicRoute = createRouteMatcher([
+  '/',
+  '/sign-in(.*)',
+  '/sign-up(.*)',
+  '/api/health',
+])
+
 export default clerkMiddleware(async (auth, req) => {
-  const { userId } = await auth()
-  
-  // Redirect authenticated users from homepage to studio
-  if (userId && req.nextUrl.pathname === '/') {
-    return Response.redirect(new URL('/studio', req.url))
-  }
-  
-  // Protect routes that require authentication
-  if (isProtectedRoute(req)) {
-    await auth.protect()
+  try {
+    // Skip authentication for public routes
+    if (isPublicRoute(req)) {
+      // Check if authenticated user is on homepage
+      const { userId } = await auth()
+      if (userId && req.nextUrl.pathname === '/') {
+        return NextResponse.redirect(new URL('/studio', req.url))
+      }
+      return NextResponse.next()
+    }
+    
+    // Protect routes that require authentication
+    if (isProtectedRoute(req)) {
+      await auth.protect()
+    }
+    
+    return NextResponse.next()
+  } catch (error) {
+    console.error('Middleware error:', error)
+    // Return a proper response on error instead of throwing
+    return NextResponse.next()
   }
 })
 

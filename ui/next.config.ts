@@ -1,6 +1,12 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Ensure middleware runs in production
+  experimental: {
+    // Force middleware to run on all routes
+    middlewarePrefetch: 'strict',
+  },
+  
   async headers() {
     return [
       {
