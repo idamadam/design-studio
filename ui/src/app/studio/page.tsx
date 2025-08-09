@@ -19,7 +19,7 @@ export default function StudioPage() {
   const [charCount, setCharCount] = useState(0);
   const router = useRouter();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const { isAuthReady, authError } = useAuthReady();
+  const { isAuthReady } = useAuthReady();
 
   const exampleIdeas = [
     "A dashboard for tracking fitness goals with progress charts",
