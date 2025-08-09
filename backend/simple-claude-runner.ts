@@ -6,6 +6,7 @@ import { build } from 'esbuild';
 import postcss from 'postcss';
 import tailwindcss from 'tailwindcss';
 import autoprefixer from 'autoprefixer';
+import type { SDKMessage } from '@anthropic-ai/claude-code';
 
 export class SimpleClaudeRunner {
   private tempRoot = '/tmp/design-studio';
@@ -13,6 +14,71 @@ export class SimpleClaudeRunner {
   private log(...args: any[]) {
     if (process.env.NODE_ENV !== 'test') {
       console.log(...args);
+    }
+  }
+
+  private calculateCost(model: string, inputTokens: number, outputTokens: number): number {
+    const pricing = {
+      'claude-4-sonnet': {
+        input: 0.003 / 1000,   // $3 per 1M tokens
+        output: 0.015 / 1000   // $15 per 1M tokens
+      },
+      'claude-3-5-sonnet-20241022': {
+        input: 0.003 / 1000,   // $3 per 1M tokens
+        output: 0.015 / 1000   // $15 per 1M tokens
+      },
+      'claude-3-5-haiku-20241022': {
+        input: 0.0008 / 1000,  // $0.80 per 1M tokens  
+        output: 0.004 / 1000   // $4 per 1M tokens
+      }
+    };
+    
+    const rates = pricing[model as keyof typeof pricing] || pricing['claude-4-sonnet'];
+    return (inputTokens * rates.input) + (outputTokens * rates.output);
+  }
+
+  private async logRunData(data: {
+    runId: string;
+    prototypeId: string | null;
+    versionId: string | null;
+    parentVersionId?: string | null;
+    prompt: string;
+    requestType: 'create' | 'modify';
+    systemPrompt: string;
+    rawMessages: SDKMessage[];
+    finalResponse: string;
+    generatedCode: string;
+    success: boolean;
+    inputTokens: number;
+    outputTokens: number;
+    totalCost: number;
+    userId?: string | null;
+    sessionId?: string | null;
+    provider?: string;
+    model?: string;
+    duration: number;
+    compilationDuration?: number;
+    errorMessage?: string;
+    errorType?: string;
+    generatedFilesCount?: number;
+    generatedFilesPaths?: string[];
+    compiledJsSize?: number;
+    compiledCssSize?: number;
+  }): Promise<void> {
+    try {
+      const { SimpleDatabase } = await import('./simple-database');
+      const db = new SimpleDatabase();
+      await db.saveRunData(data);
+      db.close();
+      
+      this.log('📊 [RunTracking] Logged run data:', {
+        runId: data.runId,
+        success: data.success,
+        cost: data.totalCost,
+        tokens: `${data.inputTokens}/${data.outputTokens}`
+      });
+    } catch (error) {
+      console.error('❌ [RunTracking] Failed to log run data:', error);
     }
   }
 
@@ -265,10 +331,10 @@ export class SimpleClaudeRunner {
   // NOTE: SSE methods removed - prototype creation/modification now handled via WebSocket
   // See runCreateWS() and runModifyWS() methods below
 
-  private async savePrototype(id: string, title: string, code: string, description?: string, files?: Record<string, string>, compiled?: {js: string, css: string}): Promise<void> {
+  private async savePrototype(id: string, title: string, code: string, description?: string, files?: Record<string, string>, compiled?: {js: string, css: string}): Promise<string> {
     const { SimpleDatabase } = await import('./simple-database');
     const db = new SimpleDatabase();
-    await db.savePrototype(id, title, code, description, files, compiled);
+    return await db.savePrototype(id, title, code, description, files, compiled);
   }
 
   private async getPrototype(id: string): Promise<any> {
@@ -285,34 +351,27 @@ export class SimpleClaudeRunner {
   }
 
   // WebSocket versions for NetSkope bypass
-  async runCreateWS(idea: string, ws: WebSocket): Promise<string> {
+  async runCreateWS(idea: string, ws: WebSocket, userId?: string | null, sessionId?: string | null): Promise<string> {
     this.log('🔌 [WS] WebSocket create started');
 
     const id = randomUUID();
+    const runId = randomUUID();
     const tempDir = path.join(this.tempRoot, id);
     await fs.mkdir(tempDir, { recursive: true });
 
-    try {
-      this.log('🚀 Starting Claude SDK for create (WebSocket):', {
-        idea,
-        tempDir,
-        prompt: `Create React component for: "${idea}"`
-      });
+    const startTime = Date.now();
+    const rawMessages: SDKMessage[] = [];
+    let finalResponse = '';
+    let inputTokens = 0;
+    let outputTokens = 0;
+    let model = '';
+    let provider = 'anthropic';
+    let success = false;
+    let errorMessage = '';
+    let errorType = '';
+    let compilationStartTime: number | null = null;
 
-      const abortController = new AbortController();
-      
-      // Set up timeout
-      const timeout = setTimeout(() => {
-        this.log('⏰ Claude SDK timeout (create WS) - aborting');
-        abortController.abort();
-        ws.send(JSON.stringify({ type: 'error', message: 'Process timeout after 30 seconds' }));
-      }, 30000);
-
-      try {
-        // Use Claude Code SDK
-        const query = await this.getClaudeQuery();
-        for await (const message of query({
-          prompt: `Create a React prototype for: "${idea}"
+    const systemPrompt = `Create a React prototype for: "${idea}"
 
 ROLE: You are an expert UX designer from a world-class product company (think Linear, Figma, Stripe, or Airbnb) who also happens to be an exceptional prototype developer. You have deep expertise in:
 - User experience design and product thinking
@@ -399,7 +458,32 @@ IMPORTANT CONSTRAINTS:
 - Use only available packages, do not install new ones
 - Focus on component code only, not development infrastructure
 
-Create a comprehensive, feature-rich prototype that demonstrates the full potential of "${idea}" with multiple subcomponents and rich interactions.`,
+Create a comprehensive, feature-rich prototype that demonstrates the full potential of "${idea}" with multiple subcomponents and rich interactions.`;
+
+    try {
+      this.log('🚀 Starting Claude SDK for create (WebSocket):', {
+        idea,
+        tempDir,
+        runId,
+        prompt: `Create React component for: "${idea}"`
+      });
+
+      const abortController = new AbortController();
+      
+      // Set up timeout
+      const timeout = setTimeout(() => {
+        this.log('⏰ Claude SDK timeout (create WS) - aborting');
+        errorMessage = 'Process timeout after 30 seconds';
+        errorType = 'timeout';
+        abortController.abort();
+        ws.send(JSON.stringify({ type: 'error', message: errorMessage }));
+      }, 30000);
+
+      try {
+        // Use Claude Code SDK
+        const query = await this.getClaudeQuery();
+        for await (const message of query({
+          prompt: systemPrompt,
           abortController,
           options: {
             cwd: tempDir,
@@ -412,6 +496,33 @@ Create a comprehensive, feature-rich prototype that demonstrates the full potent
           
           this.log('📤 Claude SDK message (create WS):', message.type);
           
+          // Capture all messages for run tracking
+          rawMessages.push(message);
+          
+          // Extract session and model info from system message
+          if (message.type === 'system' && message.subtype === 'init') {
+            model = message.model;
+            sessionId = message.session_id;
+          }
+          
+          // Extract final usage and cost from result message
+          if (message.type === 'result') {
+            sessionId = message.session_id;
+            if (message.subtype === 'success') {
+              inputTokens = message.usage.input_tokens;
+              outputTokens = message.usage.output_tokens;
+              finalResponse = message.result;
+              success = true;
+            } else {
+              // Handle error result
+              success = false;
+              errorMessage = `SDK Error: ${message.subtype || 'unknown'}`;
+              errorType = message.subtype?.startsWith('error_') ? message.subtype.replace('error_', '') : 'unknown';
+              inputTokens = message.usage?.input_tokens || 0;
+              outputTokens = message.usage?.output_tokens || 0;
+            }
+          }
+          
           // Convert SDK message to WebSocket format
           const wsData = JSON.stringify(message);
           
@@ -422,26 +533,81 @@ Create a comprehensive, feature-rich prototype that demonstrates the full potent
           if (message.type === 'result') {
             this.log('✅ Claude SDK completed (create WS)');
             
-            // Collect all generated files
-            const allFiles = await this.collectAllFiles(tempDir);
-            
-            // Get main component code (App.tsx is required)
-            let mainCode = '';
-            if (allFiles['App.tsx']) {
-              mainCode = allFiles['App.tsx'];
+            if (success) {
+              // Collect all generated files
+              const allFiles = await this.collectAllFiles(tempDir);
+              
+              // Get main component code (App.tsx is required)
+              let mainCode = '';
+              if (allFiles['App.tsx']) {
+                mainCode = allFiles['App.tsx'];
+              } else {
+                const tsxFile = Object.keys(allFiles).find(f => f.endsWith('.tsx'));
+                mainCode = tsxFile ? allFiles[tsxFile] : '';
+              }
+              
+              // Pre-compile JavaScript and CSS before saving
+              this.log('🔄 [WS] Starting pre-compilation...');
+              compilationStartTime = Date.now();
+              const compiled = await this.preCompilePrototype(allFiles);
+              const compilationDuration = Date.now() - compilationStartTime;
+              
+              // Save to database with all files and compiled assets
+              const versionId = await this.savePrototype(id, idea, mainCode, undefined, allFiles, compiled);
+              
+              ws.send(JSON.stringify({ type: 'complete', id }));
+              
+              // Log successful run to database
+              await this.logRunData({
+                runId,
+                prototypeId: id,
+                versionId: versionId,
+                prompt: idea,
+                requestType: 'create',
+                systemPrompt,
+                rawMessages,
+                finalResponse,
+                generatedCode: mainCode,
+                success: true,
+                inputTokens,
+                outputTokens,
+                totalCost: this.calculateCost(model, inputTokens, outputTokens),
+                userId,
+                sessionId,
+                provider,
+                model,
+                duration: Date.now() - startTime,
+                compilationDuration,
+                generatedFilesCount: Object.keys(allFiles).length,
+                generatedFilesPaths: Object.keys(allFiles),
+                compiledJsSize: compiled.js.length,
+                compiledCssSize: compiled.css.length
+              });
             } else {
-              const tsxFile = Object.keys(allFiles).find(f => f.endsWith('.tsx'));
-              mainCode = tsxFile ? allFiles[tsxFile] : '';
+              // Log failed run to database
+              await this.logRunData({
+                runId,
+                prototypeId: null,
+                versionId: null,
+                prompt: idea,
+                requestType: 'create',
+                systemPrompt,
+                rawMessages,
+                finalResponse: '',
+                generatedCode: '',
+                success: false,
+                inputTokens,
+                outputTokens,
+                totalCost: this.calculateCost(model, inputTokens, outputTokens),
+                userId,
+                sessionId,
+                provider,
+                model,
+                duration: Date.now() - startTime,
+                errorMessage,
+                errorType
+              });
             }
-            
-            // Pre-compile JavaScript and CSS before saving
-            this.log('🔄 [WS] Starting pre-compilation...');
-            const compiled = await this.preCompilePrototype(allFiles);
-            
-            // Save to database with all files and compiled assets
-            await this.savePrototype(id, idea, mainCode, undefined, allFiles, compiled);
-            
-            ws.send(JSON.stringify({ type: 'complete', id }));
             
             // Cleanup
             await fs.rm(tempDir, { recursive: true, force: true });
@@ -453,14 +619,67 @@ Create a comprehensive, feature-rich prototype that demonstrates the full potent
         clearTimeout(timeout);
         if (error.name === 'AbortError') {
           this.log('❌ Claude SDK aborted (create WS)');
+          errorMessage = 'Process aborted by timeout';
+          errorType = 'timeout';
         } else {
           this.log('❌ Claude SDK error (create WS):', error);
+          errorMessage = error.message;
+          errorType = 'api_error';
           ws.send(JSON.stringify({ type: 'error', message: error.message }));
         }
+
+        // Log failed run to database
+        await this.logRunData({
+          runId,
+          prototypeId: null,
+          versionId: null,
+          prompt: idea,
+          requestType: 'create',
+          systemPrompt,
+          rawMessages,
+          finalResponse: '',
+          generatedCode: '',
+          success: false,
+          inputTokens,
+          outputTokens,
+          totalCost: this.calculateCost(model, inputTokens, outputTokens),
+          userId,
+          sessionId,
+          provider,
+          model,
+          duration: Date.now() - startTime,
+          errorMessage,
+          errorType
+        });
+
         await fs.rm(tempDir, { recursive: true, force: true });
         throw error;
       }
     } catch (error: any) {
+      // Final catch for any other errors
+      await this.logRunData({
+        runId,
+        prototypeId: null,
+        versionId: null,
+        prompt: idea,
+        requestType: 'create',
+        systemPrompt,
+        rawMessages,
+        finalResponse: '',
+        generatedCode: '',
+        success: false,
+        inputTokens,
+        outputTokens,
+        totalCost: this.calculateCost(model, inputTokens, outputTokens),
+        userId,
+        sessionId,
+        provider,
+        model,
+        duration: Date.now() - startTime,
+        errorMessage: error.message,
+        errorType: 'unexpected_error'
+      });
+
       ws.send(JSON.stringify({ type: 'error', message: error.message }));
       await fs.rm(tempDir, { recursive: true, force: true });
       throw error;
@@ -469,57 +688,29 @@ Create a comprehensive, feature-rich prototype that demonstrates the full potent
     throw new Error('Unexpected end of runCreateWS method');
   }
 
-  async runModifyWS(prototypeId: string, prompt: string, ws: WebSocket): Promise<void> {
+  async runModifyWS(prototypeId: string, prompt: string, ws: WebSocket, userId?: string | null, sessionId?: string | null): Promise<void> {
     this.log('🔌 [WS] WebSocket modify started');
 
     const id = randomUUID();
+    const runId = randomUUID();
     const tempDir = path.join(this.tempRoot, id);
     await fs.mkdir(tempDir, { recursive: true });
 
-    try {
-      // Get existing prototype from database
-      const prototype = await this.getPrototype(prototypeId);
-      if (!prototype) {
-        ws.send(JSON.stringify({ type: 'error', message: 'Prototype not found' }));
-        return;
-      }
+    const startTime = Date.now();
+    const rawMessages: SDKMessage[] = [];
+    let finalResponse = '';
+    let inputTokens = 0;
+    let outputTokens = 0;
+    let model = '';
+    let provider = 'anthropic';
+    let success = false;
+    let errorMessage = '';
+    let errorType = '';
+    let versionId: string | null = null;
+    let parentVersionId: string | null = null;
+    let compilationStartTime: number | null = null;
 
-      // Restore full workspace context
-      if (prototype.files) {
-        for (const [filePath, content] of Object.entries(prototype.files)) {
-          const fullPath = path.join(tempDir, filePath);
-          const dirPath = path.dirname(fullPath);
-          
-          await fs.mkdir(dirPath, { recursive: true });
-          await fs.writeFile(fullPath, content as string);
-        }
-      } else {
-        const { SimpleDatabase } = await import('./simple-database');
-        const db = new SimpleDatabase();
-        const mainComponent = db.getMainComponent(prototype.files || {});
-        
-        const currentPath = path.join(tempDir, 'App.tsx');
-        await fs.writeFile(currentPath, mainComponent || '// No component code found');
-      }
-
-      this.log('🔄 Starting Claude SDK for modify (WebSocket):', {
-        prototypeId,
-        prompt,
-        tempDir
-      });
-
-      const abortController = new AbortController();
-      
-      const timeout = setTimeout(() => {
-        this.log('⏰ Claude SDK timeout (modify WS) - aborting');
-        abortController.abort();
-        ws.send(JSON.stringify({ type: 'error', message: 'Process timeout after 30 seconds' }));
-      }, 30000);
-
-      try {
-        const query = await this.getClaudeQuery();
-        for await (const message of query({
-          prompt: `MODIFICATION REQUEST: ${prompt}
+    const systemPrompt = `MODIFICATION REQUEST: ${prompt}
 
 ROLE: You are an expert UX designer from a world-class product company (think Linear, Figma, Stripe, or Airbnb) who also happens to be an exceptional prototype developer. You have deep expertise in:
 - User experience design and product thinking
@@ -585,7 +776,57 @@ IMPORT PATTERNS:
 - From App.tsx: import Component from "./components/ComponentName"
 - Between components: import utils from "../utils/utilityName"
 
-The main component is App.tsx, but feel free to create supporting components to build a rich, engaging experience.`,
+The main component is App.tsx, but feel free to create supporting components to build a rich, engaging experience.`;
+
+    try {
+      // Get existing prototype from database
+      const prototype = await this.getPrototype(prototypeId);
+      if (!prototype) {
+        ws.send(JSON.stringify({ type: 'error', message: 'Prototype not found' }));
+        return;
+      }
+
+      // Get parent version ID for tracking modifications
+      parentVersionId = prototype.current_version_id || null;
+
+      // Restore full workspace context
+      if (prototype.files) {
+        for (const [filePath, content] of Object.entries(prototype.files)) {
+          const fullPath = path.join(tempDir, filePath);
+          const dirPath = path.dirname(fullPath);
+          
+          await fs.mkdir(dirPath, { recursive: true });
+          await fs.writeFile(fullPath, content as string);
+        }
+      } else {
+        const { SimpleDatabase } = await import('./simple-database');
+        const db = new SimpleDatabase();
+        const mainComponent = db.getMainComponent(prototype.files || {});
+        
+        const currentPath = path.join(tempDir, 'App.tsx');
+        await fs.writeFile(currentPath, mainComponent || '// No component code found');
+      }
+
+      this.log('🔄 Starting Claude SDK for modify (WebSocket):', {
+        prototypeId,
+        prompt,
+        tempDir
+      });
+
+      const abortController = new AbortController();
+      
+      const timeout = setTimeout(() => {
+        this.log('⏰ Claude SDK timeout (modify WS) - aborting');
+        errorMessage = 'Process timeout after 30 seconds';
+        errorType = 'timeout';
+        abortController.abort();
+        ws.send(JSON.stringify({ type: 'error', message: errorMessage }));
+      }, 30000);
+
+      try {
+        const query = await this.getClaudeQuery();
+        for await (const message of query({
+          prompt: systemPrompt,
           abortController,
           options: {
             cwd: tempDir,
@@ -598,6 +839,33 @@ The main component is App.tsx, but feel free to create supporting components to 
           
           this.log('📤 Claude SDK message (modify WS):', message.type);
           
+          // Capture all messages for run tracking
+          rawMessages.push(message);
+          
+          // Extract session and model info from system message
+          if (message.type === 'system' && message.subtype === 'init') {
+            model = message.model;
+            sessionId = message.session_id;
+          }
+          
+          // Extract final usage and cost from result message
+          if (message.type === 'result') {
+            sessionId = message.session_id;
+            if (message.subtype === 'success') {
+              inputTokens = message.usage.input_tokens;
+              outputTokens = message.usage.output_tokens;
+              finalResponse = message.result;
+              success = true;
+            } else {
+              // Handle error result
+              success = false;
+              errorMessage = `SDK Error: ${message.subtype || 'unknown'}`;
+              errorType = message.subtype?.startsWith('error_') ? message.subtype.replace('error_', '') : 'unknown';
+              inputTokens = message.usage?.input_tokens || 0;
+              outputTokens = message.usage?.output_tokens || 0;
+            }
+          }
+          
           const wsData = JSON.stringify(message);
           
           this.log('🔌 [WS] Sending to client:', wsData.substring(0, 100) + (wsData.length > 100 ? '...' : ''));
@@ -606,15 +874,72 @@ The main component is App.tsx, but feel free to create supporting components to 
           if (message.type === 'result') {
             this.log('✅ Claude SDK completed (modify WS)');
             
-            const allFiles = await this.collectAllFiles(tempDir);
-            
-            // Pre-compile JavaScript and CSS before saving new version
-            this.log('🔄 [WS] Starting pre-compilation for modified prototype...');
-            const compiled = await this.preCompilePrototype(allFiles);
-            
-            await this.addPrototypeVersion(prototypeId, prompt, allFiles, compiled);
-            
-            ws.send(JSON.stringify({ type: 'complete', id: prototypeId }));
+            if (success) {
+              const allFiles = await this.collectAllFiles(tempDir);
+              
+              // Pre-compile JavaScript and CSS before saving new version
+              this.log('🔄 [WS] Starting pre-compilation for modified prototype...');
+              compilationStartTime = Date.now();
+              const compiled = await this.preCompilePrototype(allFiles);
+              const compilationDuration = Date.now() - compilationStartTime;
+              
+              versionId = await this.addPrototypeVersion(prototypeId, prompt, allFiles, compiled);
+              
+              ws.send(JSON.stringify({ type: 'complete', id: prototypeId }));
+              
+              // Log successful run to database
+              await this.logRunData({
+                runId,
+                prototypeId,
+                versionId,
+                parentVersionId,
+                prompt,
+                requestType: 'modify',
+                systemPrompt,
+                rawMessages,
+                finalResponse,
+                generatedCode: allFiles['App.tsx'] || '',
+                success: true,
+                inputTokens,
+                outputTokens,
+                totalCost: this.calculateCost(model, inputTokens, outputTokens),
+                userId,
+                sessionId,
+                provider,
+                model,
+                duration: Date.now() - startTime,
+                compilationDuration,
+                generatedFilesCount: Object.keys(allFiles).length,
+                generatedFilesPaths: Object.keys(allFiles),
+                compiledJsSize: compiled.js.length,
+                compiledCssSize: compiled.css.length
+              });
+            } else {
+              // Log failed run to database
+              await this.logRunData({
+                runId,
+                prototypeId,
+                versionId: null,
+                parentVersionId,
+                prompt,
+                requestType: 'modify',
+                systemPrompt,
+                rawMessages,
+                finalResponse: '',
+                generatedCode: '',
+                success: false,
+                inputTokens,
+                outputTokens,
+                totalCost: this.calculateCost(model, inputTokens, outputTokens),
+                userId,
+                sessionId,
+                provider,
+                model,
+                duration: Date.now() - startTime,
+                errorMessage,
+                errorType
+              });
+            }
             
             await fs.rm(tempDir, { recursive: true, force: true });
             return;
@@ -624,13 +949,68 @@ The main component is App.tsx, but feel free to create supporting components to 
         clearTimeout(timeout);
         if (error.name === 'AbortError') {
           this.log('❌ Claude SDK aborted (modify WS)');
+          errorMessage = 'Process aborted by timeout';
+          errorType = 'timeout';
         } else {
           this.log('❌ Claude SDK error (modify WS):', error);
+          errorMessage = error.message;
+          errorType = 'api_error';
           ws.send(JSON.stringify({ type: 'error', message: error.message }));
         }
+
+        // Log failed run to database
+        await this.logRunData({
+          runId,
+          prototypeId,
+          versionId: null,
+          parentVersionId,
+          prompt,
+          requestType: 'modify',
+          systemPrompt,
+          rawMessages,
+          finalResponse: '',
+          generatedCode: '',
+          success: false,
+          inputTokens,
+          outputTokens,
+          totalCost: this.calculateCost(model, inputTokens, outputTokens),
+          userId,
+          sessionId,
+          provider,
+          model,
+          duration: Date.now() - startTime,
+          errorMessage,
+          errorType
+        });
+
         await fs.rm(tempDir, { recursive: true, force: true });
       }
     } catch (error: any) {
+      // Final catch for any other errors
+      await this.logRunData({
+        runId,
+        prototypeId,
+        versionId: null,
+        parentVersionId,
+        prompt,
+        requestType: 'modify',
+        systemPrompt,
+        rawMessages,
+        finalResponse: '',
+        generatedCode: '',
+        success: false,
+        inputTokens,
+        outputTokens,
+        totalCost: this.calculateCost(model, inputTokens, outputTokens),
+        userId,
+        sessionId,
+        provider,
+        model,
+        duration: Date.now() - startTime,
+        errorMessage: error.message,
+        errorType: 'unexpected_error'
+      });
+
       ws.send(JSON.stringify({ type: 'error', message: error.message }));
       await fs.rm(tempDir, { recursive: true, force: true });
     }

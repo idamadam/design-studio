@@ -132,10 +132,15 @@ export class SimpleApiClient {
 
       console.log('🔌 [WS] Starting WebSocket connection to:', wsUrl);
 
-      ws.onopen = () => {
+      ws.onopen = async () => {
         console.log('🔌 [WS] WebSocket connected');
-        // Send the request message
-        ws.send(JSON.stringify({ type: messageType, ...payload }));
+        // Get auth token and include in message
+        const token = this.getToken ? await this.getToken() : null;
+        const message = { type: messageType, ...payload };
+        if (token) {
+          (message as Record<string, unknown>).token = token;
+        }
+        ws.send(JSON.stringify(message));
       };
 
       ws.onmessage = (event) => {
