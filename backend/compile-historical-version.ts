@@ -19,7 +19,7 @@ class HistoricalCompiler {
   private db: SimpleDatabase;
 
   constructor() {
-    this.db = new SimpleDatabase();
+    this.db = new SimpleDatabase(); // Will use DB_PATH env var if set
   }
 
   async compileVersion(versionId: string): Promise<void> {

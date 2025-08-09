@@ -67,7 +67,7 @@ export class SimpleClaudeRunner {
   }): Promise<void> {
     try {
       const { SimpleDatabase } = await import('./simple-database');
-      const db = new SimpleDatabase();
+      const db = new SimpleDatabase(); // Will use DB_PATH env var if set
       await db.saveRunData(data);
       db.close();
       
@@ -333,20 +333,20 @@ export class SimpleClaudeRunner {
 
   private async savePrototype(id: string, title: string, code: string, description?: string, files?: Record<string, string>, compiled?: {js: string, css: string}): Promise<string> {
     const { SimpleDatabase } = await import('./simple-database');
-    const db = new SimpleDatabase();
+    const db = new SimpleDatabase(); // Will use DB_PATH env var if set
     return await db.savePrototype(id, title, code, description, files, compiled);
   }
 
   private async getPrototype(id: string): Promise<any> {
     // This will be implemented when we create the SimpleDatabase class
     const { SimpleDatabase } = await import('./simple-database');
-    const db = new SimpleDatabase();
+    const db = new SimpleDatabase(); // Will use DB_PATH env var if set
     return await db.getPrototype(id);
   }
 
   private async addPrototypeVersion(prototypeId: string, prompt: string, files: Record<string, string>, compiled?: {js: string, css: string}): Promise<string> {
     const { SimpleDatabase } = await import('./simple-database');
-    const db = new SimpleDatabase();
+    const db = new SimpleDatabase(); // Will use DB_PATH env var if set
     return await db.addPrototypeVersion(prototypeId, prompt, files, compiled);
   }
 
@@ -785,7 +785,7 @@ The main component is App.tsx, but feel free to create supporting components to 
         }
       } else {
         const { SimpleDatabase } = await import('./simple-database');
-        const db = new SimpleDatabase();
+        const db = new SimpleDatabase(); // Will use DB_PATH env var if set
         const mainComponent = db.getMainComponent(prototype.files || {});
         
         const currentPath = path.join(tempDir, 'App.tsx');

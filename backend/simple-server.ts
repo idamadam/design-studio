@@ -12,7 +12,7 @@ dotenv.config();
 
 const app = express();
 const claude = new SimpleClaudeRunner();
-const db = new SimpleDatabase();
+const db = new SimpleDatabase(); // Will use DB_PATH env var if set
 
 // Configure CORS with environment-based origins
 const allowedOrigins = process.env.ALLOWED_ORIGINS ? 

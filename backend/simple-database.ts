@@ -1,11 +1,33 @@
 import Database from 'better-sqlite3';
 import { randomUUID } from 'crypto';
+import * as fs from 'fs';
+import * as path from 'path';
 
 export class SimpleDatabase {
   private db: Database.Database;
 
-  constructor(dbPath: string = 'prototypes.db') {
-    this.db = new Database(dbPath);
+  constructor(dbPath?: string) {
+    // Priority: explicit path > DB_PATH env var > DATABASE_PATH env var > default
+    const finalPath = dbPath || 
+                      process.env.DB_PATH || 
+                      process.env.DATABASE_PATH || 
+                      'prototypes.db';
+    
+    // Ensure the directory exists for the database file
+    const dbDir = path.dirname(finalPath);
+    if (dbDir !== '.' && !fs.existsSync(dbDir)) {
+      fs.mkdirSync(dbDir, { recursive: true });
+      if (process.env.NODE_ENV !== 'test') {
+        console.log(`📁 Created database directory: ${dbDir}`);
+      }
+    }
+    
+    // Log which database path is being used for debugging
+    if (process.env.NODE_ENV !== 'test') {
+      console.log(`📂 Using database path: ${finalPath}`);
+    }
+    
+    this.db = new Database(finalPath);
     this.init();
   }
 

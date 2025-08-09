@@ -7,7 +7,7 @@ import { SimpleDatabase } from './simple-database';
  * Run with: npx ts-node analytics-viewer.ts
  */
 async function main() {
-  const db = new SimpleDatabase();
+  const db = new SimpleDatabase(); // Will use DB_PATH env var if set
   
   try {
     // Get summary data via analytics methods  

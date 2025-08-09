@@ -48,6 +48,9 @@ ALLOWED_ORIGINS=https://your-frontend.railway.app
 # Claude API (if using)
 ANTHROPIC_API_KEY=sk-ant-...
 
+# Database Persistence (NEW - Phase 2)
+DB_PATH=/data/prototypes.db
+
 # Railway defaults (set automatically)
 NODE_ENV=production
 PORT=8080
@@ -63,6 +66,121 @@ Both services include `railway.json` configuration files that specify:
 - Restart policies
 
 These files are already configured in the repository.
+
+## Database Persistence (Phase 2)
+
+### Overview
+
+Design Studio now includes persistent SQLite database storage for Railway deployments. This ensures that:
+
+- ✅ Prototype data survives deployment restarts
+- ✅ LLM run tracking data is preserved
+- ✅ Version history is maintained across deployments
+- ✅ Zero data loss during Railway service updates
+
+### Volume Configuration
+
+The backend service is configured with Railway volume mounting:
+
+**railway.json configuration:**
+```json
+{
+  "deploy": {
+    "volumeMount": {
+      "mountPath": "/data"
+    }
+  }
+}
+```
+
+**Required Environment Variable:**
+```bash
+DB_PATH=/data/prototypes.db
+```
+
+### Volume Setup in Railway Dashboard
+
+1. **Navigate to your backend service** in Railway dashboard
+2. **Go to Settings > Volumes**
+3. **Create a new volume:**
+   - Mount Path: `/data`
+   - Size: 0.5GB (Free/Trial), 5GB (Hobby), or larger based on usage
+4. **Deploy the service** - Railway will automatically mount the volume
+
+### Database Migration
+
+The system automatically:
+- Creates the `/data` directory if it doesn't exist
+- Initializes the SQLite database with all required schemas
+- Migrates any existing data (if upgrading from local deployment)
+
+### Backup Strategy
+
+**Automatic Protection:**
+- Railway volumes are automatically backed up
+- Database schema includes automatic versioning
+- All prototype modifications create new versions (no data overwrites)
+
+**Manual Backup (Optional):**
+```bash
+# Use Railway CLI to access your service
+railway shell -s backend
+
+# Create backup
+cp /data/prototypes.db /data/prototypes-backup-$(date +%Y%m%d).db
+```
+
+### Monitoring Database Health
+
+**Check database path in logs:**
+```
+📂 Using database path: /data/prototypes.db
+```
+
+**Analytics command (via Railway shell):**
+```bash
+railway run -s backend npm run analytics
+```
+
+### Development vs Production Paths
+
+**Local Development:**
+- Uses `prototypes.db` in project root
+- No volume configuration needed
+
+**Railway Production:**
+- Uses `/data/prototypes.db` (persistent volume)
+- Configured via `DB_PATH` environment variable
+
+### Volume Size Guidelines
+
+**Free/Trial (0.5GB):**
+- Suitable for personal projects
+- ~1000 prototypes with full history
+
+**Hobby (5GB):**
+- Recommended for teams
+- ~10,000 prototypes with analytics
+
+**Pro (50GB):**
+- Enterprise usage
+- Unlimited practical storage
+
+### Troubleshooting Persistence
+
+**Issue: Database not persisting**
+1. Verify `DB_PATH` environment variable is set
+2. Check volume is properly mounted in Railway dashboard
+3. Ensure `/data` directory has write permissions
+
+**Issue: "Cannot open database because the directory does not exist"**
+- This is resolved automatically by the new directory creation logic
+- If persisting, check Railway volume configuration
+
+**Issue: Performance degradation**
+1. Monitor volume size usage
+2. Consider upgrading volume size
+3. Use analytics to identify high-usage patterns
 
 ## Common Issues & Solutions
 
@@ -151,6 +269,9 @@ railway logs -s backend
 - [ ] Clerk authentication is properly configured
 - [ ] Health check endpoints don't expose sensitive data
 - [ ] Production error messages don't leak implementation details
+- [ ] Database volume is properly secured via Railway's volume system
+- [ ] `DB_PATH` environment variable points to volume mount path
+- [ ] No sensitive prototype data is logged in application logs
 
 ## Support
 
