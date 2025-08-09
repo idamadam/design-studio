@@ -1,10 +1,23 @@
-// Basic test to verify Jest setup is working
-describe('Test Setup', () => {
-  test('Jest is working', () => {
-    expect(1 + 1).toBe(2)
+// Jest setup verification with meaningful checks
+describe('Test Environment Setup', () => {
+  test('should have test environment configured', () => {
+    expect(process.env.NODE_ENV).toBe('test')
   })
 
-  test('Environment is set up correctly', () => {
-    expect(process.env.NODE_ENV).toBe('test')
+  test('should have jsdom environment available', () => {
+    expect(typeof window).toBe('object')
+    expect(typeof document).toBe('object')
+  })
+
+  test('should have testing library matchers available', () => {
+    const element = document.createElement('div')
+    element.textContent = 'test'
+    expect(element).toHaveTextContent('test')
+  })
+
+  test('should have fetch polyfill available for API mocking', () => {
+    // This test ensures fetch is available for jest.spyOn
+    expect(global.fetch).toBeDefined()
+    expect(typeof global.fetch).toBe('function')
   })
 })

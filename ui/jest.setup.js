@@ -1,5 +1,10 @@
 import '@testing-library/jest-dom'
-// Note: MSW setup removed temporarily for basic test setup
+
+// Polyfill fetch for tests (required for jest.spyOn to work on fetch)
+global.fetch = global.fetch || jest.fn()
+
+// Note: MSW setup temporarily disabled due to fetch polyfill requirements
+// Using direct jest.spyOn mocking in individual tests instead
 
 // Mock Next.js router
 jest.mock('next/navigation', () => ({
@@ -28,13 +33,4 @@ jest.mock('next/image', () => ({
 }))
 
 // Note: window.location mocking moved to specific test files that need it
-
-// Mock console methods to avoid noise in tests
-global.console = {
-  ...console,
-  log: jest.fn(),
-  debug: jest.fn(),
-  info: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
-}
+// Note: Console mocking removed - use in specific tests if needed

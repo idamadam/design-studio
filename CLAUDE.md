@@ -179,9 +179,56 @@ The consistent folder structure and naming conventions make it easy for LLMs to 
 - **Architecture**: Follow current ADRs in `/docs/decisions/`  
 - **Documentation**: Use the 3-question commit checklist above
 - **Performance**: Consider pre-compilation and database impact
+- **Testing**: Follow enterprise-grade testing principles (see below)
 
 **Key Focus Areas:**
 - Direct Claude SDK execution (not job queues)
 - WebSocket streaming for real-time feedback
 - Automatic versioning with compiled assets
 - Workspace isolation per request
+
+## 🧪 Testing Principles
+
+**Core Testing Standards:**
+- **Complete Test Isolation**: Every test runs independently with proper setup/teardown
+- **No Global Pollution**: Use `jest.spyOn()` with `mockRestore()`, never assign to global objects
+- **Meaningful Assertions**: Focus on business logic and user behavior, avoid redundant type checking
+- **Production-Ready Patterns**: Follow patterns suitable for enterprise codebases
+
+**Test Organization:**
+```
+ui/__tests__/
+├── components/          # Component behavior tests
+├── lib/                # Business logic and API tests  
+├── integration/        # Cross-component integration tests
+└── utils/              # Reusable test utilities (factories, mocks)
+```
+
+**Test Structure Guidelines:**
+- **Factory Functions**: Use test data factories instead of hard-coded mock data
+- **Focused Tests**: One concept per test, clear test names describing expected behavior
+- **Proper Mocking**: Mock external dependencies, not internal implementation details
+- **Error Coverage**: Test both happy path and comprehensive error scenarios
+
+**Common Anti-Patterns to Avoid:**
+- ❌ Global fetch assignment: `global.fetch = mockFetch`
+- ❌ Unsafe window manipulation: `delete window` with `@ts-ignore` 
+- ❌ Global console mocking that hides real errors
+- ❌ Tests that depend on other tests running first
+- ❌ Hard-coded test data that breaks on schema changes
+- ❌ Meaningless setup tests like `expect(1+1).toBe(2)`
+
+**Best Practices:**
+- ✅ Use `jest.spyOn(global, 'fetch')` with proper cleanup
+- ✅ Create reusable test utilities and mock builders
+- ✅ Test integration points between auth and API layers
+- ✅ Use factory functions for consistent test data generation
+- ✅ Write tests that verify actual user-facing behavior
+- ✅ Include comprehensive retry logic and error handling tests
+
+**Test Commands:**
+- `npm test` - Run all tests
+- `npm run test:watch` - Run tests in watch mode  
+- `npm run test:coverage` - Generate coverage report
+
+**Quality Bar:** All tests must pass with zero global pollution and complete isolation. Follow Linear's high engineering standards for test quality.
