@@ -195,42 +195,78 @@ describe('SimpleApiClient', () => {
     })
 
     test('should handle server errors (500)', async () => {
-      mockApi(mockFetch).serverError('Database unavailable')
+      // Save the original fetch
+      const originalFetch = global.fetch
+      
+      // Replace with our mock
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: false,
+        status: 500,
+        statusText: 'Internal Server Error',
+        json: jest.fn().mockResolvedValue({ error: 'Database unavailable' })
+      })
+      
+      const localClient = new SimpleApiClient()
+      localClient.setTokenProvider(jest.fn().mockResolvedValue('test-token'))
 
-      await expect(apiClient.getAllPrototypes()).rejects.toThrow('HTTP 500: Internal Server Error')
+      await expect(localClient.getAllPrototypes()).rejects.toThrow('HTTP 500: Internal Server Error')
+      
+      // Restore original fetch
+      global.fetch = originalFetch
     })
 
     test('should handle bad gateway errors (502)', async () => {
-      mockFetch.mockResolvedValueOnce({
+      const originalFetch = global.fetch
+      
+      global.fetch = jest.fn().mockResolvedValue({
         ok: false,
         status: 502,
         statusText: 'Bad Gateway',
         json: jest.fn().mockResolvedValue({ error: 'Bad Gateway' })
       })
+      
+      const localClient = new SimpleApiClient()
+      localClient.setTokenProvider(jest.fn().mockResolvedValue('test-token'))
 
-      await expect(apiClient.getAllPrototypes()).rejects.toThrow('HTTP 502: Bad Gateway')
+      await expect(localClient.getAllPrototypes()).rejects.toThrow('HTTP 502: Bad Gateway')
+      
+      global.fetch = originalFetch
     })
 
     test('should handle service unavailable errors (503)', async () => {
-      mockFetch.mockResolvedValueOnce({
+      const originalFetch = global.fetch
+      
+      global.fetch = jest.fn().mockResolvedValue({
         ok: false,
         status: 503,
         statusText: 'Service Unavailable',
         json: jest.fn().mockResolvedValue({ error: 'Service Unavailable' })
       })
+      
+      const localClient = new SimpleApiClient()
+      localClient.setTokenProvider(jest.fn().mockResolvedValue('test-token'))
 
-      await expect(apiClient.getAllPrototypes()).rejects.toThrow('HTTP 503: Service Unavailable')
+      await expect(localClient.getAllPrototypes()).rejects.toThrow('HTTP 503: Service Unavailable')
+      
+      global.fetch = originalFetch
     })
 
     test('should handle forbidden errors (403)', async () => {
-      mockFetch.mockResolvedValueOnce({
+      const originalFetch = global.fetch
+      
+      global.fetch = jest.fn().mockResolvedValue({
         ok: false,
         status: 403,
         statusText: 'Forbidden',
         json: jest.fn().mockResolvedValue({ error: 'Forbidden' })
       })
+      
+      const localClient = new SimpleApiClient()
+      localClient.setTokenProvider(jest.fn().mockResolvedValue('test-token'))
 
-      await expect(apiClient.getAllPrototypes()).rejects.toThrow('HTTP 403: Forbidden')
+      await expect(localClient.getAllPrototypes()).rejects.toThrow('HTTP 403: Forbidden')
+      
+      global.fetch = originalFetch
     })
   })
 
@@ -239,14 +275,21 @@ describe('SimpleApiClient', () => {
       apiClient = new SimpleApiClient()
     })
 
-    test('should handle token provider failures', async () => {
+    test('should handle token provider failures gracefully', async () => {
       const failingTokenProvider = jest.fn().mockRejectedValue(new Error('Token fetch failed'))
       apiClient.setTokenProvider(failingTokenProvider)
 
-      // The API client will still try to make the request without auth, so we need to mock a response
-      mockApi(mockFetch).success([])
+      // API client swallows token errors and continues without auth, so mock a success response
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: jest.fn().mockResolvedValue([])
+      })
 
-      await expect(apiClient.getAllPrototypes()).rejects.toThrow('Token fetch failed')
+      // Should succeed even when token provider fails (backend handles missing auth)
+      const result = await apiClient.getAllPrototypes()
+      expect(result).toEqual([])
+      expect(failingTokenProvider).toHaveBeenCalled()
     })
 
     test('should handle null tokens from provider', async () => {

@@ -1,7 +1,11 @@
 import '@testing-library/jest-dom'
 
 // Polyfill fetch for tests (required for jest.spyOn to work on fetch)
-global.fetch = global.fetch || jest.fn()
+global.fetch = global.fetch || jest.fn().mockResolvedValue({
+  ok: true,
+  status: 200,
+  json: jest.fn().mockResolvedValue({}),
+})
 
 // Note: MSW setup temporarily disabled due to fetch polyfill requirements
 // Using direct jest.spyOn mocking in individual tests instead

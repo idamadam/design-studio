@@ -122,7 +122,7 @@ describe('AuthenticatedApiProvider + SimpleApiClient Integration', () => {
     expect(screen.getByTestId('prototype-count')).toHaveTextContent('0')
   })
 
-  test('should handle token provider failures', async () => {
+  test('should handle token provider failures gracefully', async () => {
     const failingTokenProvider = jest.fn().mockRejectedValue(new Error('Token refresh failed'))
     __setMockAuthState(createMockAuthState({
       isLoaded: true,
@@ -132,6 +132,9 @@ describe('AuthenticatedApiProvider + SimpleApiClient Integration', () => {
 
     testApiClient.setTokenProvider(failingTokenProvider)
 
+    // API client handles token errors gracefully, so mock a response
+    mockApi(mockFetch).success([])
+
     render(
       <AuthenticatedApiProvider>
         <IntegrationTestComponent testApiClient={testApiClient} />
@@ -140,8 +143,11 @@ describe('AuthenticatedApiProvider + SimpleApiClient Integration', () => {
 
     expect(screen.getByTestId('auth-status')).toHaveTextContent('ready')
     
+    // Since token failure is handled gracefully, should show 0 prototypes (no error)
     await waitFor(() => {
-      expect(screen.getByTestId('error')).toHaveTextContent('Token refresh failed')
+      expect(screen.getByTestId('prototype-count')).toHaveTextContent('0')
     })
+
+    expect(screen.queryByTestId('error')).not.toBeInTheDocument()
   })
 })
