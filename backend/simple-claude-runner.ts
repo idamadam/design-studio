@@ -617,18 +617,24 @@ Create a comprehensive, feature-rich prototype that demonstrates the full potent
         }
       } catch (error: any) {
         clearTimeout(timeout);
+        
+        // Determine error type based on error characteristics
+        let errorMessage: string = error.message;
+        let errorType: string;
+        
         if (error.name === 'AbortError') {
           this.log('❌ Claude SDK aborted (create WS)');
           errorMessage = 'Process aborted by timeout';
           errorType = 'timeout';
+        } else if (error.message?.includes('Build failed') || error.message?.includes('Pre-compilation failed')) {
+          this.log('❌ [PreCompile] Pre-compilation failed:', error);
+          errorType = 'compilation';
         } else {
           this.log('❌ Claude SDK error (create WS):', error);
-          errorMessage = error.message;
           errorType = 'api_error';
-          ws.send(JSON.stringify({ type: 'error', message: error.message }));
         }
 
-        // Log failed run to database
+        // Single logging point for all errors
         await this.logRunData({
           runId,
           prototypeId: null,
@@ -652,35 +658,14 @@ Create a comprehensive, feature-rich prototype that demonstrates the full potent
           errorType
         });
 
+        ws.send(JSON.stringify({ type: 'error', message: error.message }));
         await fs.rm(tempDir, { recursive: true, force: true });
         throw error;
       }
     } catch (error: any) {
-      // Final catch for any other errors
-      await this.logRunData({
-        runId,
-        prototypeId: null,
-        versionId: null,
-        prompt: idea,
-        requestType: 'create',
-        systemPrompt,
-        rawMessages,
-        finalResponse: '',
-        generatedCode: '',
-        success: false,
-        inputTokens,
-        outputTokens,
-        totalCost: this.calculateCost(model, inputTokens, outputTokens),
-        userId,
-        sessionId,
-        provider,
-        model,
-        duration: Date.now() - startTime,
-        errorMessage: error.message,
-        errorType: 'unexpected_error'
-      });
-
-      ws.send(JSON.stringify({ type: 'error', message: error.message }));
+      // Final catch for outer try block
+      this.log('❌ Unexpected error in runCreateWS:', error);
+      ws.send(JSON.stringify({ type: 'error', message: error.message || 'Unexpected error' }));
       await fs.rm(tempDir, { recursive: true, force: true });
       throw error;
     }

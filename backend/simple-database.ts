@@ -23,7 +23,8 @@ export class SimpleDatabase {
         version_count INTEGER DEFAULT 0,
         version_ids TEXT DEFAULT '[]',
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (current_version_id) REFERENCES prototype_files(id)
       );
 
       CREATE TABLE IF NOT EXISTS prototype_files (
@@ -35,7 +36,7 @@ export class SimpleDatabase {
         compiled_css TEXT,
         compilation_timestamp TIMESTAMP,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        FOREIGN KEY (prototype_id) REFERENCES prototypes(id)
+        FOREIGN KEY (prototype_id) REFERENCES prototypes(id) ON DELETE CASCADE
       );
 
       CREATE TABLE IF NOT EXISTS llm_runs (
@@ -83,24 +84,12 @@ export class SimpleDatabase {
         
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         
-        FOREIGN KEY (prototype_id) REFERENCES prototypes(id),
-        FOREIGN KEY (version_id) REFERENCES prototype_files(id),
-        FOREIGN KEY (parent_version_id) REFERENCES prototype_files(id)
+        FOREIGN KEY (prototype_id) REFERENCES prototypes(id) ON DELETE CASCADE,
+        FOREIGN KEY (version_id) REFERENCES prototype_files(id) ON DELETE CASCADE,
+        FOREIGN KEY (parent_version_id) REFERENCES prototype_files(id) ON DELETE SET NULL
       );
     `);
 
-    // Add migration for existing databases to add compiled columns
-    try {
-      this.db.exec(`
-        ALTER TABLE prototype_files ADD COLUMN compiled_js TEXT;
-        ALTER TABLE prototype_files ADD COLUMN compiled_css TEXT;
-        ALTER TABLE prototype_files ADD COLUMN compilation_timestamp TIMESTAMP;
-      `);
-      console.log('✅ [Database] Added compiled asset columns to existing database');
-    } catch {
-      // Columns already exist, which is fine
-      // Silently continue - this is expected behavior
-    }
 
     // Add indices for llm_runs performance
     this.db.exec(`
@@ -140,17 +129,22 @@ export class SimpleDatabase {
     const finalFiles = files || { 'App.tsx': code };
     const versionId = randomUUID();
     
-    // Step 1: Create prototype metadata first (to satisfy foreign key)
+    // Step 1: Create prototype metadata without current_version_id (to avoid FK constraint)
     this.db.prepare(`
-      INSERT INTO prototypes (id, title, description, current_version_id, created_at, updated_at)
-      VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-    `).run(id, title, description || '', versionId);
+      INSERT INTO prototypes (id, title, description, created_at, updated_at)
+      VALUES (?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+    `).run(id, title, description || '');
     
-    // Step 2: Create initial version with compiled assets (foreign key now satisfied)
+    // Step 2: Create initial version with compiled assets
     this.db.prepare(`
       INSERT INTO prototype_files (id, prototype_id, prompt, files_json, compiled_js, compiled_css, compilation_timestamp, created_at)
       VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
     `).run(versionId, id, 'Initial version', JSON.stringify(finalFiles), compiled?.js || null, compiled?.css || null);
+    
+    // Step 3: Update current_version_id now that the version exists
+    this.db.prepare(`
+      UPDATE prototypes SET current_version_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?
+    `).run(versionId, id);
     
     return versionId;
   }
@@ -367,11 +361,11 @@ export class SimpleDatabase {
         ROUND(SUM(total_cost), 2) as daily_cost,
         ROUND(AVG(total_cost), 3) as cost_per_run
       FROM llm_runs
-      WHERE created_at > datetime('now', '-${days} days')
+      WHERE created_at > datetime('now', '-' || ? || ' days')
       GROUP BY DATE(created_at)
       ORDER BY day DESC
     `);
-    return stmt.all();
+    return stmt.all(days);
   }
 
   async getFailureAnalysis(): Promise<any[]> {
@@ -398,11 +392,11 @@ export class SimpleDatabase {
         ROUND(AVG(total_cost), 3) as avg_cost_per_run,
         MAX(created_at) as last_activity
       FROM llm_runs
-      WHERE created_at > datetime('now', '-${days} days')
+      WHERE created_at > datetime('now', '-' || ? || ' days')
       GROUP BY user_id
       ORDER BY total_cost DESC
     `);
-    return stmt.all();
+    return stmt.all(days);
   }
 
   close(): void {
