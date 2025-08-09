@@ -37,6 +37,56 @@ export class SimpleDatabase {
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (prototype_id) REFERENCES prototypes(id)
       );
+
+      CREATE TABLE IF NOT EXISTS llm_runs (
+        run_id TEXT PRIMARY KEY,
+        
+        -- Relationships (nullable for failed runs)
+        prototype_id TEXT,
+        version_id TEXT,
+        parent_version_id TEXT,  -- For modifications: what version we started from
+        
+        -- Request data
+        prompt TEXT NOT NULL,
+        request_type TEXT NOT NULL,  -- 'create' or 'modify'
+        system_prompt TEXT,  -- Full system prompt for version tracking
+        
+        -- Full model outputs (critical for evals)
+        raw_messages TEXT,  -- Complete JSON array of all streamed messages
+        final_response TEXT,  -- Complete final message from model
+        generated_code TEXT,  -- Extracted generated code
+        
+        -- Core metrics
+        success BOOLEAN,
+        user_rating INTEGER,  -- 1-5 stars from UI
+        total_cost REAL,
+        input_tokens INTEGER,
+        output_tokens INTEGER,
+        
+        -- Metadata
+        user_id TEXT,  -- Hashed/generated user ID, no PII
+        session_id TEXT,  -- From Claude Code SDK
+        provider TEXT,  -- From SDK response
+        model TEXT,  -- From SDK response, no default
+        duration_ms INTEGER,
+        compilation_duration_ms INTEGER,
+        
+        -- Error tracking
+        error_message TEXT,
+        error_type TEXT,  -- 'timeout', 'compilation', 'api_error', etc.
+        
+        -- File artifacts
+        generated_files_count INTEGER,
+        generated_files_paths TEXT,  -- JSON array
+        compiled_js_size INTEGER,
+        compiled_css_size INTEGER,
+        
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        
+        FOREIGN KEY (prototype_id) REFERENCES prototypes(id),
+        FOREIGN KEY (version_id) REFERENCES prototype_files(id),
+        FOREIGN KEY (parent_version_id) REFERENCES prototype_files(id)
+      );
     `);
 
     // Add migration for existing databases to add compiled columns
@@ -49,10 +99,16 @@ export class SimpleDatabase {
       console.log('✅ [Database] Added compiled asset columns to existing database');
     } catch {
       // Columns already exist, which is fine
-      if (process.env.NODE_ENV !== 'test') {
-        console.log('📊 [Database] Compiled asset columns already exist');
-      }
+      // Silently continue - this is expected behavior
     }
+
+    // Add indices for llm_runs performance
+    this.db.exec(`
+      CREATE INDEX IF NOT EXISTS idx_llm_runs_user ON llm_runs(user_id);
+      CREATE INDEX IF NOT EXISTS idx_llm_runs_prototype ON llm_runs(prototype_id);
+      CREATE INDEX IF NOT EXISTS idx_llm_runs_success ON llm_runs(success);
+      CREATE INDEX IF NOT EXISTS idx_llm_runs_created ON llm_runs(created_at);
+    `);
 
     // Continue with triggers
     this.db.exec(`
@@ -79,7 +135,7 @@ export class SimpleDatabase {
     `);
   }
 
-  async savePrototype(id: string, title: string, code: string, description?: string, files?: Record<string, string>, compiled?: {js: string, css: string}): Promise<void> {
+  async savePrototype(id: string, title: string, code: string, description?: string, files?: Record<string, string>, compiled?: {js: string, css: string}): Promise<string> {
     // Convert single code to files format if no files provided
     const finalFiles = files || { 'App.tsx': code };
     const versionId = randomUUID();
@@ -95,6 +151,8 @@ export class SimpleDatabase {
       INSERT INTO prototype_files (id, prototype_id, prompt, files_json, compiled_js, compiled_css, compilation_timestamp, created_at)
       VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
     `).run(versionId, id, 'Initial version', JSON.stringify(finalFiles), compiled?.js || null, compiled?.css || null);
+    
+    return versionId;
   }
 
   async addPrototypeVersion(prototypeId: string, prompt: string, files: Record<string, string>, compiled?: {js: string, css: string}): Promise<string> {
@@ -224,6 +282,126 @@ export class SimpleDatabase {
       ORDER BY created_at
     `);
     
+    return stmt.all();
+  }
+
+  async saveRunData(runData: {
+    runId: string;
+    prototypeId: string | null;
+    versionId: string | null;
+    parentVersionId?: string | null;
+    prompt: string;
+    requestType: 'create' | 'modify';
+    systemPrompt: string;
+    rawMessages: any[];
+    finalResponse: string;
+    generatedCode: string;
+    success: boolean;
+    inputTokens: number;
+    outputTokens: number;
+    totalCost: number;
+    userId?: string | null;
+    sessionId?: string | null;
+    provider?: string;
+    model?: string;
+    duration: number;
+    compilationDuration?: number;
+    errorMessage?: string;
+    errorType?: string;
+    generatedFilesCount?: number;
+    generatedFilesPaths?: string[];
+    compiledJsSize?: number;
+    compiledCssSize?: number;
+  }): Promise<void> {
+    const stmt = this.db.prepare(`
+      INSERT INTO llm_runs (
+        run_id, prototype_id, version_id, parent_version_id,
+        prompt, request_type, system_prompt, raw_messages, final_response, generated_code,
+        success, input_tokens, output_tokens, total_cost,
+        user_id, session_id, provider, model, duration_ms, compilation_duration_ms,
+        error_message, error_type, generated_files_count, generated_files_paths,
+        compiled_js_size, compiled_css_size, created_at
+      ) VALUES (
+        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP
+      )
+    `);
+    
+    stmt.run(
+      runData.runId,
+      runData.prototypeId,
+      runData.versionId,
+      runData.parentVersionId || null,
+      runData.prompt,
+      runData.requestType,
+      runData.systemPrompt,
+      JSON.stringify(runData.rawMessages),
+      runData.finalResponse,
+      runData.generatedCode,
+      runData.success ? 1 : 0,
+      runData.inputTokens,
+      runData.outputTokens,
+      runData.totalCost,
+      runData.userId || null,
+      runData.sessionId || null,
+      runData.provider || null,
+      runData.model || null,
+      runData.duration,
+      runData.compilationDuration || null,
+      runData.errorMessage || null,
+      runData.errorType || null,
+      runData.generatedFilesCount || null,
+      runData.generatedFilesPaths ? JSON.stringify(runData.generatedFilesPaths) : null,
+      runData.compiledJsSize || null,
+      runData.compiledCssSize || null
+    );
+  }
+
+  async getRunAnalytics(days: number = 7): Promise<any[]> {
+    const stmt = this.db.prepare(`
+      SELECT 
+        DATE(created_at) as day,
+        COUNT(*) as total_runs,
+        COUNT(DISTINCT prototype_id) as unique_prototypes,
+        ROUND(AVG(CASE WHEN success THEN 1.0 ELSE 0.0 END) * 100, 1) as success_rate,
+        ROUND(AVG(user_rating), 1) as avg_rating,
+        ROUND(SUM(total_cost), 2) as daily_cost,
+        ROUND(AVG(total_cost), 3) as cost_per_run
+      FROM llm_runs
+      WHERE created_at > datetime('now', '-${days} days')
+      GROUP BY DATE(created_at)
+      ORDER BY day DESC
+    `);
+    return stmt.all();
+  }
+
+  async getFailureAnalysis(): Promise<any[]> {
+    const stmt = this.db.prepare(`
+      SELECT 
+        error_type,
+        COUNT(*) as failure_count,
+        SUM(total_cost) as wasted_cost,
+        substr(error_message, 1, 100) as sample_error
+      FROM llm_runs
+      WHERE success = FALSE
+      GROUP BY error_type
+      ORDER BY failure_count DESC
+    `);
+    return stmt.all();
+  }
+
+  async getUserCosts(days: number = 30): Promise<any[]> {
+    const stmt = this.db.prepare(`
+      SELECT 
+        user_id,
+        COUNT(*) as total_runs,
+        ROUND(SUM(total_cost), 2) as total_cost,
+        ROUND(AVG(total_cost), 3) as avg_cost_per_run,
+        MAX(created_at) as last_activity
+      FROM llm_runs
+      WHERE created_at > datetime('now', '-${days} days')
+      GROUP BY user_id
+      ORDER BY total_cost DESC
+    `);
     return stmt.all();
   }
 
