@@ -365,7 +365,7 @@ export class SimpleClaudeRunner {
     let inputTokens = 0;
     let outputTokens = 0;
     let model = '';
-    let provider = 'anthropic';
+    const provider = 'anthropic';
     let success = false;
     let errorMessage = '';
     let errorType = '';
@@ -702,7 +702,7 @@ Create a comprehensive, feature-rich prototype that demonstrates the full potent
     let inputTokens = 0;
     let outputTokens = 0;
     let model = '';
-    let provider = 'anthropic';
+    const provider = 'anthropic';
     let success = false;
     let errorMessage = '';
     let errorType = '';
