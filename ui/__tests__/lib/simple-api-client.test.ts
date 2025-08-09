@@ -194,77 +194,28 @@ describe('SimpleApiClient', () => {
       apiClient.setTokenProvider(jest.fn().mockResolvedValue('test-token'))
     })
 
-    test('should handle server errors (500)', async () => {
-      // Save the original fetch
+    // Parameterized test for HTTP error responses
+    const httpErrorCases = [
+      { status: 403, statusText: 'Forbidden', description: 'forbidden errors' },
+      { status: 500, statusText: 'Internal Server Error', description: 'server errors' },
+      { status: 502, statusText: 'Bad Gateway', description: 'bad gateway errors' },
+      { status: 503, statusText: 'Service Unavailable', description: 'service unavailable errors' }
+    ]
+
+    test.each(httpErrorCases)('should handle $description ($status)', async ({ status, statusText }) => {
       const originalFetch = global.fetch
       
-      // Replace with our mock
       global.fetch = jest.fn().mockResolvedValue({
         ok: false,
-        status: 500,
-        statusText: 'Internal Server Error',
-        json: jest.fn().mockResolvedValue({ error: 'Database unavailable' })
+        status,
+        statusText,
+        json: jest.fn().mockResolvedValue({ error: statusText })
       })
       
       const localClient = new SimpleApiClient()
       localClient.setTokenProvider(jest.fn().mockResolvedValue('test-token'))
 
-      await expect(localClient.getAllPrototypes()).rejects.toThrow('HTTP 500: Internal Server Error')
-      
-      // Restore original fetch
-      global.fetch = originalFetch
-    })
-
-    test('should handle bad gateway errors (502)', async () => {
-      const originalFetch = global.fetch
-      
-      global.fetch = jest.fn().mockResolvedValue({
-        ok: false,
-        status: 502,
-        statusText: 'Bad Gateway',
-        json: jest.fn().mockResolvedValue({ error: 'Bad Gateway' })
-      })
-      
-      const localClient = new SimpleApiClient()
-      localClient.setTokenProvider(jest.fn().mockResolvedValue('test-token'))
-
-      await expect(localClient.getAllPrototypes()).rejects.toThrow('HTTP 502: Bad Gateway')
-      
-      global.fetch = originalFetch
-    })
-
-    test('should handle service unavailable errors (503)', async () => {
-      const originalFetch = global.fetch
-      
-      global.fetch = jest.fn().mockResolvedValue({
-        ok: false,
-        status: 503,
-        statusText: 'Service Unavailable',
-        json: jest.fn().mockResolvedValue({ error: 'Service Unavailable' })
-      })
-      
-      const localClient = new SimpleApiClient()
-      localClient.setTokenProvider(jest.fn().mockResolvedValue('test-token'))
-
-      await expect(localClient.getAllPrototypes()).rejects.toThrow('HTTP 503: Service Unavailable')
-      
-      global.fetch = originalFetch
-    })
-
-    test('should handle forbidden errors (403)', async () => {
-      const originalFetch = global.fetch
-      
-      global.fetch = jest.fn().mockResolvedValue({
-        ok: false,
-        status: 403,
-        statusText: 'Forbidden',
-        json: jest.fn().mockResolvedValue({ error: 'Forbidden' })
-      })
-      
-      const localClient = new SimpleApiClient()
-      localClient.setTokenProvider(jest.fn().mockResolvedValue('test-token'))
-
-      await expect(localClient.getAllPrototypes()).rejects.toThrow('HTTP 403: Forbidden')
+      await expect(localClient.getAllPrototypes()).rejects.toThrow(`HTTP ${status}: ${statusText}`)
       
       global.fetch = originalFetch
     })

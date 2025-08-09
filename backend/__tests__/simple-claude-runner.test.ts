@@ -1,83 +1,291 @@
-// Simplified test to avoid hanging from complex imports and mocking
+import { SimpleClaudeRunner } from '../simple-claude-runner'
+import * as fs from 'fs/promises'
+import * as path from 'path'
+import { WebSocket } from 'ws'
+
+// Mock external dependencies
+jest.mock('esbuild')
+jest.mock('postcss')
+jest.mock('tailwindcss')
+jest.mock('autoprefixer')
+jest.mock('@anthropic-ai/claude-code')
+jest.mock('../simple-database')
+
+import { build } from 'esbuild'
+import postcss from 'postcss'
+
+const mockBuild = build as jest.MockedFunction<typeof build>
+const mockPostcss = postcss as jest.MockedFunction<typeof postcss>
+
 describe('SimpleClaudeRunner', () => {
-  // Mock all external dependencies before any imports
-  const mockBuild = jest.fn().mockResolvedValue({ outputFiles: [{ text: 'bundled code' }] })
-  const mockPostcss = jest.fn().mockReturnValue({
-    process: jest.fn().mockResolvedValue({ css: 'compiled css' })
-  })
-  
-  beforeAll(() => {
-    // Mock modules that cause import issues
-    jest.doMock('esbuild', () => ({ build: mockBuild }))
-    jest.doMock('postcss', () => ({ default: mockPostcss }))
-    jest.doMock('tailwindcss', () => jest.fn())
-    jest.doMock('autoprefixer', () => jest.fn())
-    jest.doMock('@anthropic-ai/claude-code', () => ({ query: jest.fn() }), { virtual: true })
-    
-    // Mock filesystem
-    jest.doMock('fs/promises', () => ({
-      readdir: jest.fn(),
-      readFile: jest.fn(),
-      writeFile: jest.fn(),
-      mkdir: jest.fn(),
-      rm: jest.fn()
-    }))
-    
-    // Mock crypto
-    jest.doMock('crypto', () => ({
-      randomUUID: jest.fn().mockReturnValue('test-uuid-123')
-    }))
-  })
+  let runner: SimpleClaudeRunner
+  let mockWs: jest.Mocked<WebSocket>
 
-  it('should be testable without complex mocking', () => {
-    // Basic test that verifies mocking works
-    expect(mockBuild).toBeDefined()
-    expect(mockPostcss).toBeDefined()
-  })
-
-  it('should handle file system operations conceptually', async () => {
-    // Test the concepts without actual implementation
-    const files = {
-      'App.tsx': 'export default function App() { return <div>Test</div> }',
-      'style.css': 'body { margin: 0; }'
-    }
+  beforeEach(() => {
+    runner = new SimpleClaudeRunner()
     
-    expect(Object.keys(files)).toContain('App.tsx')
-    expect(files['App.tsx']).toContain('function App')
-  })
-
-  it('should support pre-compilation pipeline concepts', () => {
-    // Test compilation concepts
-    const mockCompiledAssets = {
-      js: 'compiled javascript',
-      css: 'compiled css'
-    }
-    
-    expect(mockCompiledAssets.js).toBeTruthy()
-    expect(mockCompiledAssets.css).toBeTruthy()
-  })
-
-  it('should handle WebSocket integration concepts', () => {
-    // Mock WebSocket concepts without actual implementation
-    const mockWS = {
+    // Mock WebSocket
+    mockWs = {
       send: jest.fn(),
       close: jest.fn(),
       readyState: 1,
       on: jest.fn(),
-      off: jest.fn()
-    }
-    
-    expect(mockWS.readyState).toBe(1)
-    expect(typeof mockWS.send).toBe('function')
-    expect(typeof mockWS.close).toBe('function')
+      off: jest.fn(),
+    } as any
+
+    // Mock filesystem operations
+    jest.spyOn(fs, 'mkdir').mockResolvedValue(undefined)
+    jest.spyOn(fs, 'writeFile').mockResolvedValue(undefined)
+    jest.spyOn(fs, 'readFile').mockResolvedValue('mock file content')
+    jest.spyOn(fs, 'readdir').mockResolvedValue([
+      { name: 'App.tsx', isFile: () => true, isDirectory: () => false } as any
+    ])
+    jest.spyOn(fs, 'rm').mockResolvedValue(undefined)
+
+    // Mock esbuild
+    mockBuild.mockResolvedValue({
+      outputFiles: [{ text: 'bundled javascript code' }],
+      metafile: {}
+    } as any)
+
+    // Mock postcss
+    const mockProcess = jest.fn().mockResolvedValue({ css: 'compiled css output' })
+    mockPostcss.mockReturnValue({ process: mockProcess } as any)
   })
 
-  it('should support error handling patterns', () => {
-    // Test error handling concepts
-    const simulateError = () => {
-      throw new Error('Test error')
-    }
-    
-    expect(() => simulateError()).toThrow('Test error')
+  afterEach(() => {
+    jest.restoreAllMocks()
+  })
+
+  describe('File Collection', () => {
+    it('should collect TypeScript and CSS files from directory', async () => {
+      // Mock readdir to return various file types
+      jest.spyOn(fs, 'readdir').mockResolvedValue([
+        { name: 'App.tsx', isFile: () => true, isDirectory: () => false },
+        { name: 'style.css', isFile: () => true, isDirectory: () => false },
+        { name: 'config.json', isFile: () => true, isDirectory: () => false },
+        { name: '.hidden', isFile: () => true, isDirectory: () => false }, // Should be skipped
+        { name: 'node_modules', isFile: () => false, isDirectory: () => true }, // Should be skipped
+      ] as any)
+
+      jest.spyOn(fs, 'readFile')
+        .mockResolvedValueOnce('React component code')
+        .mockResolvedValueOnce('body { margin: 0; }')
+        .mockResolvedValueOnce('{"version": "1.0"}')
+
+      const collectAllFiles = (runner as any).collectAllFiles.bind(runner)
+      const files = await collectAllFiles('/test/dir')
+
+      expect(files).toEqual({
+        'App.tsx': 'React component code',
+        'style.css': 'body { margin: 0; }',
+        'config.json': '{"version": "1.0"}'
+      })
+      
+      // Should skip hidden files and node_modules
+      expect(fs.readFile).toHaveBeenCalledTimes(3)
+    })
+
+    it('should handle nested directory structures', async () => {
+      jest.spyOn(fs, 'readdir')
+        .mockResolvedValueOnce([
+          { name: 'components', isFile: () => false, isDirectory: () => true }
+        ] as any)
+        .mockResolvedValueOnce([
+          { name: 'Button.tsx', isFile: () => true, isDirectory: () => false }
+        ] as any)
+
+      jest.spyOn(fs, 'readFile').mockResolvedValue('export const Button = () => <button>')
+
+      const collectAllFiles = (runner as any).collectAllFiles.bind(runner)
+      const files = await collectAllFiles('/test/dir')
+
+      expect(files).toEqual({
+        'components/Button.tsx': 'export const Button = () => <button>'
+      })
+    })
+  })
+
+  describe('JavaScript Bundling', () => {
+    it('should bundle JavaScript files using esbuild', async () => {
+      const testFiles = {
+        'App.tsx': 'export default function App() { return <div>Hello</div> }',
+        'components/Button.tsx': 'export const Button = () => <button>Click</button>'
+      }
+
+      const bundleJavaScript = (runner as any).bundleJavaScript.bind(runner)
+      const result = await bundleJavaScript(testFiles)
+
+      expect(result).toBe('bundled javascript code')
+      expect(mockBuild).toHaveBeenCalledWith(
+        expect.objectContaining({
+          bundle: true,
+          format: 'esm',
+          target: 'es2020',
+          jsx: 'automatic',
+          external: expect.arrayContaining(['react', 'react-dom'])
+        })
+      )
+    })
+
+    it('should find correct entry point (App.tsx preferred)', async () => {
+      const testFiles = {
+        'src/App.tsx': 'src app',
+        'App.tsx': 'root app',
+        'other.tsx': 'other component'
+      }
+
+      const bundleJavaScript = (runner as any).bundleJavaScript.bind(runner)
+      await bundleJavaScript(testFiles)
+
+      // Should use App.tsx as entry point, not src/App.tsx
+      expect(mockBuild).toHaveBeenCalledWith(
+        expect.objectContaining({
+          entryPoints: [expect.stringContaining('/App.tsx')]
+        })
+      )
+    })
+
+    it('should throw error when no entry point found', async () => {
+      const testFiles = {
+        'style.css': 'body { margin: 0; }'
+      }
+
+      const bundleJavaScript = (runner as any).bundleJavaScript.bind(runner)
+      
+      await expect(bundleJavaScript(testFiles)).rejects.toThrow('No entry point found')
+    })
+  })
+
+  describe('CSS Compilation', () => {
+    it('should compile Tailwind CSS from source files', async () => {
+      const testFiles = {
+        'App.tsx': '<div className="bg-blue-500 text-white">Hello</div>',
+        'Button.tsx': '<button className="px-4 py-2 bg-green-500">Click</button>'
+      }
+
+      jest.spyOn(fs, 'readdir').mockResolvedValue([])
+
+      const compileTailwindCSS = (runner as any).compileTailwindCSS.bind(runner)
+      const result = await compileTailwindCSS(testFiles)
+
+      expect(result).toBe('compiled css output')
+      expect(mockPostcss).toHaveBeenCalledWith([
+        expect.any(Function), // tailwindcss
+        expect.any(Function)  // autoprefixer
+      ])
+    })
+
+    it('should include shadcn components in CSS compilation', async () => {
+      const testFiles = { 'App.tsx': 'test content' }
+      
+      // Mock shadcn components directory
+      jest.spyOn(fs, 'readdir').mockResolvedValue(['button.tsx', 'card.tsx'] as any)
+      jest.spyOn(fs, 'readFile')
+        .mockResolvedValueOnce('button component')
+        .mockResolvedValueOnce('card component')
+
+      const compileTailwindCSS = (runner as any).compileTailwindCSS.bind(runner)
+      await compileTailwindCSS(testFiles)
+
+      // Should read shadcn components
+      expect(fs.readFile).toHaveBeenCalledWith(
+        expect.stringContaining('button.tsx'), 'utf-8'
+      )
+      expect(fs.readFile).toHaveBeenCalledWith(
+        expect.stringContaining('card.tsx'), 'utf-8'
+      )
+    })
+  })
+
+  describe('WebSocket Integration', () => {
+    it('should send WebSocket messages during prototype creation', async () => {
+      // Mock Claude SDK
+      const mockQuery = jest.fn().mockImplementation(async function* () {
+        yield { type: 'progress', message: 'Starting...' }
+        yield { type: 'result', message: 'Complete' }
+      })
+      
+      jest.spyOn(runner as any, 'getClaudeQuery').mockResolvedValue(mockQuery)
+      jest.spyOn(runner as any, 'collectAllFiles').mockResolvedValue({
+        'App.tsx': 'test component'
+      })
+      jest.spyOn(runner as any, 'preCompilePrototype').mockResolvedValue({
+        js: 'compiled js',
+        css: 'compiled css'
+      })
+      jest.spyOn(runner as any, 'savePrototype').mockResolvedValue(undefined)
+
+      await runner.runCreateWS('test idea', mockWs)
+
+      expect(mockWs.send).toHaveBeenCalledWith(
+        JSON.stringify({ type: 'progress', message: 'Starting...' })
+      )
+      expect(mockWs.send).toHaveBeenCalledWith(
+        JSON.stringify({ type: 'result', message: 'Complete' })
+      )
+      expect(mockWs.send).toHaveBeenCalledWith(
+        JSON.stringify({ type: 'complete', id: expect.any(String) })
+      )
+    })
+
+    it('should handle timeout during Claude SDK execution', async () => {
+      const mockQuery = jest.fn().mockImplementation(async function* () {
+        // Simulate a hanging request by yielding nothing and never completing
+        await new Promise(() => {}) // This will never resolve
+      })
+      
+      jest.spyOn(runner as any, 'getClaudeQuery').mockResolvedValue(mockQuery)
+
+      // Mock setTimeout to trigger immediately for testing
+      jest.spyOn(global, 'setTimeout').mockImplementation((callback: any) => {
+        callback()
+        return 1 as any
+      })
+
+      await expect(runner.runCreateWS('test idea', mockWs)).rejects.toThrow()
+
+      expect(mockWs.send).toHaveBeenCalledWith(
+        JSON.stringify({ type: 'error', message: 'Process timeout after 30 seconds' })
+      )
+    })
+
+    it('should clean up temporary directories on error', async () => {
+      const mockQuery = jest.fn().mockImplementation(() => {
+        throw new Error('Claude SDK error')
+      })
+      
+      jest.spyOn(runner as any, 'getClaudeQuery').mockResolvedValue(mockQuery)
+
+      await expect(runner.runCreateWS('test idea', mockWs)).rejects.toThrow()
+
+      expect(fs.rm).toHaveBeenCalledWith(
+        expect.stringContaining('/tmp/design-studio/'),
+        { recursive: true, force: true }
+      )
+    })
+  })
+
+  describe('Error Handling', () => {
+    it('should handle esbuild compilation errors', async () => {
+      const testFiles = { 'App.tsx': 'invalid typescript code ++' }
+      
+      mockBuild.mockRejectedValue(new Error('TypeScript compilation failed'))
+
+      const bundleJavaScript = (runner as any).bundleJavaScript.bind(runner)
+      
+      await expect(bundleJavaScript(testFiles)).rejects.toThrow('TypeScript compilation failed')
+    })
+
+    it('should handle CSS compilation errors gracefully', async () => {
+      const testFiles = { 'App.tsx': 'test content' }
+      
+      const mockProcess = jest.fn().mockRejectedValue(new Error('PostCSS error'))
+      mockPostcss.mockReturnValue({ process: mockProcess } as any)
+
+      const compileTailwindCSS = (runner as any).compileTailwindCSS.bind(runner)
+      
+      await expect(compileTailwindCSS(testFiles)).rejects.toThrow('PostCSS error')
+    })
   })
 })
