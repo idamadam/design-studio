@@ -152,7 +152,7 @@ const server = createServer(app);
 const wss = new WebSocketServer({ server });
 
 // WebSocket connection handling
-wss.on('connection', (ws, _req) => {
+wss.on('connection', (ws, req) => {
   console.log('🔌 WebSocket connection established');
   
   // Handle WebSocket messages
@@ -161,10 +161,29 @@ wss.on('connection', (ws, _req) => {
       const message = JSON.parse(data.toString());
       console.log('📨 WebSocket message:', message.type);
       
+      // Extract Clerk token and get user ID
+      let userId: string | null = null;
+      let sessionId: string | null = null;
+      
+      try {
+        const token = message.token || req.headers.authorization?.replace('Bearer ', '');
+        if (token) {
+          const { verifyToken } = await import('@clerk/backend');
+          const decoded = await verifyToken(token, {
+            secretKey: process.env.CLERK_SECRET_KEY!,
+          });
+          userId = decoded.sub;
+          sessionId = decoded.sid;
+        }
+      } catch (authError) {
+        console.warn('🔒 WebSocket auth failed:', authError instanceof Error ? authError.message : 'Unknown error');
+        // Continue without user ID for now (could be made stricter)
+      }
+      
       if (message.type === 'create_prototype') {
-        await claude.runCreateWS(message.idea, ws);
+        await claude.runCreateWS(message.idea, ws, userId, sessionId);
       } else if (message.type === 'modify_prototype') {
-        await claude.runModifyWS(message.prototypeId, message.prompt, ws);
+        await claude.runModifyWS(message.prototypeId, message.prompt, ws, userId, sessionId);
       }
     } catch (error) {
       console.error('❌ WebSocket message error:', error);
