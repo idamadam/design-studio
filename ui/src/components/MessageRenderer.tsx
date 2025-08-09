@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Bot, Terminal, CheckCircle, AlertCircle, ChevronDown, ChevronRight, Copy } from 'lucide-react';
+import { CheckCircle, AlertCircle, ChevronDown, ChevronRight, Copy } from 'lucide-react';
 import { Button } from './ui/button';
 import TodoList from './TodoList';
 

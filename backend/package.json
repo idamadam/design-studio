@@ -12,7 +12,8 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
-    "migrate:to-simple": "ts-node scripts/migrate-to-simple.ts"
+    "migrate:to-simple": "ts-node scripts/migrate-to-simple.ts",
+    "analytics": "ts-node analytics-viewer.ts"
   },
   "keywords": [],
   "author": "",

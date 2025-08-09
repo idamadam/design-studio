@@ -132,10 +132,15 @@ export class SimpleApiClient {
 
       console.log('🔌 [WS] Starting WebSocket connection to:', wsUrl);
 
-      ws.onopen = () => {
+      ws.onopen = async () => {
         console.log('🔌 [WS] WebSocket connected');
-        // Send the request message
-        ws.send(JSON.stringify({ type: messageType, ...payload }));
+        // Get auth token and include in message
+        const token = this.getToken ? await this.getToken() : null;
+        const message = { type: messageType, ...payload };
+        if (token) {
+          (message as Record<string, unknown>).token = token;
+        }
+        ws.send(JSON.stringify(message));
       };
 
       ws.onmessage = (event) => {
@@ -168,7 +173,7 @@ export class SimpleApiClient {
             // For unknown JSON types, treat as output
             onUpdate({ type: 'output', message: event.data });
           }
-        } catch (error) {
+        } catch {
           // Handle non-JSON data as raw output only if it's not empty
           if (event.data.trim() !== '' && event.data.trim() !== '[DONE]') {
             onUpdate({ type: 'output', message: event.data });
