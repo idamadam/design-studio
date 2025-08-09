@@ -80,32 +80,29 @@ Design Studio now includes persistent SQLite database storage for Railway deploy
 
 ### Volume Configuration
 
-The backend service is configured with Railway volume mounting:
+Railway volumes are configured through the dashboard UI, not in railway.json files:
 
-**railway.json configuration:**
-```json
-{
-  "deploy": {
-    "volumeMount": {
-      "mountPath": "/data"
-    }
-  }
-}
-```
-
-**Required Environment Variable:**
+**Environment Variable Setup:**
 ```bash
 DB_PATH=/data/prototypes.db
 ```
 
+**Note:** Volume mount paths are managed through Railway's service settings dashboard rather than configuration files. The railway.json handles build/deploy settings only.
+
 ### Volume Setup in Railway Dashboard
 
 1. **Navigate to your backend service** in Railway dashboard
-2. **Go to Settings > Volumes**
-3. **Create a new volume:**
+2. **Go to Settings → Volumes**
+3. **Click "Attach Volume"**
+4. **Configure volume settings:**
    - Mount Path: `/data`
    - Size: 0.5GB (Free/Trial), 5GB (Hobby), or larger based on usage
-4. **Deploy the service** - Railway will automatically mount the volume
+5. **Add environment variable:**
+   - Variable: `DB_PATH`
+   - Value: `/data/prototypes.db`
+6. **Deploy the service** - Railway will automatically mount the volume
+
+**Important:** Railway automatically provides `RAILWAY_VOLUME_MOUNT_PATH` environment variable, but we use `DB_PATH` for explicit configuration.
 
 ### Database Migration
 
