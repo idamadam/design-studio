@@ -173,7 +173,7 @@ export class SimpleApiClient {
             // For unknown JSON types, treat as output
             onUpdate({ type: 'output', message: event.data });
           }
-        } catch (error) {
+        } catch {
           // Handle non-JSON data as raw output only if it's not empty
           if (event.data.trim() !== '' && event.data.trim() !== '[DONE]') {
             onUpdate({ type: 'output', message: event.data });

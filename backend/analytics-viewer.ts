@@ -10,21 +10,23 @@ async function main() {
   const db = new SimpleDatabase();
   
   try {
-    // Get summary data
-    const db_instance = (db as any).db;
-    const totalRuns = db_instance.prepare('SELECT COUNT(*) as count FROM llm_runs').get();
-    const successfulRuns = db_instance.prepare('SELECT COUNT(*) as count FROM llm_runs WHERE success = 1').get();
-    const totalCost = db_instance.prepare('SELECT COALESCE(SUM(total_cost), 0) as total FROM llm_runs').get();
-    const successRate = totalRuns.count > 0 ? ((successfulRuns.count / totalRuns.count) * 100) : 0;
+    // Get summary data via analytics methods  
+    const allAnalytics = await db.getRunAnalytics(365); // Get all data for totals
     
-    if (totalRuns.count === 0) {
+    // Calculate totals from analytics data
+    const totalRuns = allAnalytics.reduce((sum, day) => sum + day.total_runs, 0);
+    const totalCost = allAnalytics.reduce((sum, day) => sum + day.daily_cost, 0);
+    const successfulRuns = allAnalytics.reduce((sum, day) => sum + Math.round(day.total_runs * day.success_rate / 100), 0);
+    const successRate = totalRuns > 0 ? ((successfulRuns / totalRuns) * 100) : 0;
+    
+    if (totalRuns === 0) {
       console.log('No prototype runs recorded yet');
       console.log('Create some prototypes to see analytics');
       return;
     }
     
     // Clean summary output
-    console.log(`${totalRuns.count} runs • ${successRate.toFixed(1)}% success • $${totalCost.total.toFixed(3)} total cost`);
+    console.log(`${totalRuns} runs • ${successRate.toFixed(1)}% success • $${totalCost.toFixed(3)} total cost`);
     
     // Recent activity (last 7 days)
     const analytics = await db.getRunAnalytics(7);
