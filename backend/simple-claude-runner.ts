@@ -12,7 +12,7 @@ export class SimpleClaudeRunner {
 
   private log(...args: any[]) {
     if (process.env.NODE_ENV !== 'test') {
-      this.log(...args);
+      console.log(...args);
     }
   }
 
