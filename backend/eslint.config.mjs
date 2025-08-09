@@ -3,10 +3,13 @@ import tseslint from '@typescript-eslint/eslint-plugin'
 import tsparser from '@typescript-eslint/parser'
 
 export default [
+  // Global ignores first
+  {
+    ignores: ['node_modules/**', 'dist/**', 'coverage/**', '**/*.d.ts'],
+  },
   js.configs.recommended,
   {
     files: ['**/*.{js,ts}'],
-    ignores: ['node_modules/**', 'dist/**', 'coverage/**', '__tests__/**'],
     languageOptions: {
       parser: tsparser,
       parserOptions: {
@@ -30,9 +33,18 @@ export default [
       '@typescript-eslint': tseslint,
     },
     rules: {
-      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+      '@typescript-eslint/no-unused-vars': ['error', { 
+        argsIgnorePattern: '^_',
+        varsIgnorePattern: '^_',
+        caughtErrorsIgnorePattern: '^_'
+      }],
       '@typescript-eslint/no-explicit-any': 'warn',
       // '@typescript-eslint/prefer-const': 'error', // Rule doesn't exist in this plugin version
+      'no-unused-vars': ['error', { 
+        argsIgnorePattern: '^_',
+        varsIgnorePattern: '^_',
+        caughtErrorsIgnorePattern: '^_'
+      }],
       'no-console': 'off', // Allow console in backend
       'prefer-const': 'error',
       'no-var': 'error',
@@ -72,7 +84,16 @@ export default [
       '@typescript-eslint': tseslint,
     },
     rules: {
-      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+      '@typescript-eslint/no-unused-vars': ['error', { 
+        argsIgnorePattern: '^_',
+        varsIgnorePattern: '^_',
+        caughtErrorsIgnorePattern: '^_'
+      }],
+      'no-unused-vars': ['error', { 
+        argsIgnorePattern: '^_',
+        varsIgnorePattern: '^_',
+        caughtErrorsIgnorePattern: '^_'
+      }],
       '@typescript-eslint/no-explicit-any': 'off', // Allow any in test files for mocking
       'no-console': 'off',
       'prefer-const': 'error',

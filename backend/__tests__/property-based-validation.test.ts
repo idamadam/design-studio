@@ -45,7 +45,7 @@ describe('Property-Based Database Validation Tests', () => {
     it('should handle file structures of varying complexity', async () => {
       await fc.assert(fc.asyncProperty(
         fc.dictionary(
-          fc.string({ minLength: 1, maxLength: 50 }).filter(s => /^[a-zA-Z0-9-_.\/]+$/.test(s)),
+          fc.string({ minLength: 1, maxLength: 50 }).filter(s => /^[a-zA-Z0-9-_./]+$/.test(s)),
           fc.string({ minLength: 0, maxLength: 10000 }),
           { minKeys: 1, maxKeys: 20 }
         ),

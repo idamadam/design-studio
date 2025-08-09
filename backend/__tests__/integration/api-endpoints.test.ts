@@ -352,6 +352,7 @@ function setupRoutes(app: express.Application, db: SimpleDatabase) {
       const prototypes = await db.getAllPrototypes()
       return res.json(prototypes)
     } catch (error) {
+      console.error('Failed to get prototypes:', error)
       return res.status(500).json({ error: 'Failed to get prototypes' })
     }
   })
@@ -366,6 +367,7 @@ function setupRoutes(app: express.Application, db: SimpleDatabase) {
       
       return res.json(prototype)
     } catch (error) {
+      console.error('Failed to get prototype:', error)
       return res.status(500).json({ error: 'Failed to get prototype' })
     }
   })
@@ -375,6 +377,7 @@ function setupRoutes(app: express.Application, db: SimpleDatabase) {
       const history = await db.getPrototypeHistory(req.params.id)
       return res.json(history)
     } catch (error) {
+      console.error('Failed to get prototype history:', error)
       return res.status(500).json({ error: 'Failed to get prototype history' })
     }
   })
@@ -387,6 +390,7 @@ function setupRoutes(app: express.Application, db: SimpleDatabase) {
       if (error instanceof Error && error.message === 'Prototype not found') {
         return res.status(404).json({ error: 'Prototype not found' })
       }
+      console.error('Failed to get prototype history metadata:', error)
       return res.status(500).json({ error: 'Failed to get prototype history metadata' })
     }
   })
@@ -401,6 +405,7 @@ function setupRoutes(app: express.Application, db: SimpleDatabase) {
       
       return res.json(versionData)
     } catch (error) {
+      console.error('Failed to get prototype files:', error)
       return res.status(500).json({ error: 'Failed to get prototype files' })
     }
   })
@@ -410,6 +415,7 @@ function setupRoutes(app: express.Application, db: SimpleDatabase) {
       const { compileModules } = await import('../../compiled-modules')
       await compileModules(req, res)
     } catch (error) {
+      console.error('Failed to compile modules:', error)
       res.status(500).json({ error: 'Failed to compile modules' })
     }
   })
@@ -419,6 +425,7 @@ function setupRoutes(app: express.Application, db: SimpleDatabase) {
       const { compileModulesForVersion } = await import('../../compiled-modules')
       await compileModulesForVersion(req, res)
     } catch (error) {
+      console.error('Failed to compile modules for version:', error)
       res.status(500).json({ error: 'Failed to compile modules for version' })
     }
   })

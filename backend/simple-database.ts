@@ -47,7 +47,7 @@ export class SimpleDatabase {
         ALTER TABLE prototype_files ADD COLUMN compilation_timestamp TIMESTAMP;
       `);
       console.log('✅ [Database] Added compiled asset columns to existing database');
-    } catch (error) {
+    } catch {
       // Columns already exist, which is fine
       if (process.env.NODE_ENV !== 'test') {
         console.log('📊 [Database] Compiled asset columns already exist');

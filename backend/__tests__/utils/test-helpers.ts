@@ -25,16 +25,7 @@ export const closeTestDatabase = () => {
 }
 
 // Test isolation helpers
-export const withTestDatabase = (testFn: (db: Database) => void | Promise<void>) => {
-  return async () => {
-    const db = createTestDatabase()
-    try {
-      await testFn(db)
-    } finally {
-      db.close()
-    }
-  }
-}
+// withTestDatabase helper removed as it's not currently used
 
 // Mock environment variables
 export const mockEnvVars = (vars: Record<string, string>) => {

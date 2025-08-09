@@ -247,6 +247,7 @@ describe('SimpleClaudeRunner', () => {
     it('should handle errors during Claude SDK execution', async () => {
       // Mock a query that throws an error instead of hanging
       const mockQuery = jest.fn().mockImplementation(async function* () {
+        yield { type: 'error', message: 'Claude SDK timeout' }
         throw new Error('Claude SDK timeout')
       })
       

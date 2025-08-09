@@ -1,0 +1,40 @@
+{
+  "name": "design-studio-monorepo",
+  "version": "1.0.0",
+  "description": "Modern prototyping environment with LLM-assisted code generation",
+  "private": true,
+  "scripts": {
+    "install:all": "npm install && cd ui && npm install && cd ../backend && npm install",
+    "test": "npm run test:ui && npm run test:backend",
+    "test:parallel": "npm run test:ui & npm run test:backend",
+    "test:ui": "cd ui && npm test",
+    "test:backend": "cd backend && npm test",
+    "test:watch:ui": "cd ui && npm run test:watch",
+    "test:watch:backend": "cd backend && npm run test:watch",
+    "test:coverage": "npm run test:coverage:ui && npm run test:coverage:backend",
+    "test:coverage:ui": "cd ui && npm run test:coverage",
+    "test:coverage:backend": "cd backend && npm run test:coverage",
+    "lint": "npm run lint:ui && npm run lint:backend",
+    "lint:ui": "cd ui && npm run lint",
+    "lint:backend": "cd backend && npm run lint",
+    "typecheck": "npm run typecheck:ui && npm run typecheck:backend",
+    "typecheck:ui": "cd ui && npx tsc --noEmit",
+    "typecheck:backend": "cd backend && npm run typecheck",
+    "dev": "npm run dev:ui & npm run dev:backend",
+    "dev:ui": "cd ui && npm run dev",
+    "dev:backend": "cd backend && npm run dev",
+    "build": "npm run build:ui && npm run build:backend",
+    "build:ui": "cd ui && npm run build",
+    "build:backend": "cd backend && npm run build",
+    "clean": "rm -rf node_modules ui/node_modules backend/node_modules ui/.next backend/dist",
+    "precommit": "npm run lint && npm test",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "husky": "^9.0.0"
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "npm": ">=9.0.0"
+  }
+}
