@@ -25,6 +25,47 @@ describe('SimpleDatabase', () => {
       
       expect(tableNames).toContain('prototypes')
       expect(tableNames).toContain('prototype_files')
+      expect(tableNames).toContain('llm_runs')
+      expect(tableNames).toHaveLength(3)
+      
+      database.close()
+    })
+
+    it('should create llm_runs table with all required columns', () => {
+      const database = new SimpleDatabase(':memory:')
+      const db = (database as any).db
+      
+      // Check that llm_runs table exists with proper structure
+      const columns = db.prepare("PRAGMA table_info(llm_runs)").all()
+      const columnNames = columns.map((c: any) => c.name)
+      
+      expect(columnNames).toContain('run_id')
+      expect(columnNames).toContain('prototype_id')
+      expect(columnNames).toContain('version_id')
+      expect(columnNames).toContain('parent_version_id')
+      expect(columnNames).toContain('prompt')
+      expect(columnNames).toContain('request_type')
+      expect(columnNames).toContain('success')
+      expect(columnNames).toContain('input_tokens')
+      expect(columnNames).toContain('output_tokens')
+      expect(columnNames).toContain('total_cost')
+      expect(columnNames).toContain('model')
+      expect(columnNames).toContain('created_at')
+      
+      database.close()
+    })
+
+    it('should create performance indices for llm_runs', () => {
+      const database = new SimpleDatabase(':memory:')
+      const db = (database as any).db
+      
+      const indices = db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='llm_runs'").all()
+      const indexNames = indices.map((idx: any) => idx.name)
+      
+      expect(indexNames).toContain('idx_llm_runs_user')
+      expect(indexNames).toContain('idx_llm_runs_prototype')
+      expect(indexNames).toContain('idx_llm_runs_success')
+      expect(indexNames).toContain('idx_llm_runs_created')
       
       database.close()
     })
@@ -52,7 +93,10 @@ describe('SimpleDatabase', () => {
       const code = 'export default function Test() { return <div>Test</div> }'
       const description = 'A test prototype'
       
-      await database.savePrototype(id, title, code, description)
+      const versionId = await database.savePrototype(id, title, code, description)
+      
+      expect(versionId).toBeDefined()
+      expect(typeof versionId).toBe('string')
       
       const saved = await database.getPrototype(id)
       expect(saved).toBeDefined()
