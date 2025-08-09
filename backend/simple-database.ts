@@ -59,7 +59,6 @@ export class SimpleDatabase {
         
         -- Core metrics
         success BOOLEAN,
-        user_rating INTEGER,  -- 1-5 stars from UI
         total_cost REAL,
         input_tokens INTEGER,
         output_tokens INTEGER,
@@ -357,7 +356,6 @@ export class SimpleDatabase {
         COUNT(*) as total_runs,
         COUNT(DISTINCT prototype_id) as unique_prototypes,
         ROUND(AVG(CASE WHEN success THEN 1.0 ELSE 0.0 END) * 100, 1) as success_rate,
-        ROUND(AVG(user_rating), 1) as avg_rating,
         ROUND(SUM(total_cost), 2) as daily_cost,
         ROUND(AVG(total_cost), 3) as cost_per_run
       FROM llm_runs
