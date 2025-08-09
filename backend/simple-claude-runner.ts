@@ -10,6 +10,12 @@ import autoprefixer from 'autoprefixer';
 export class SimpleClaudeRunner {
   private tempRoot = '/tmp/design-studio';
 
+  private log(...args: any[]) {
+    if (process.env.NODE_ENV !== 'test') {
+      console.log(...args);
+    }
+  }
+
   private async getClaudeQuery() {
     // Use Function constructor to prevent TypeScript from transforming the import
     const importClaudeCode = new Function('return import("@anthropic-ai/claude-code")');
@@ -60,7 +66,7 @@ export class SimpleClaudeRunner {
    * This runs immediately after Claude finishes and before saving to database
    */
   private async preCompilePrototype(files: Record<string, string>): Promise<{js: string, css: string}> {
-    console.log('📦 [PreCompile] Starting pre-compilation for prototype files...');
+    this.log('📦 [PreCompile] Starting pre-compilation for prototype files...');
     
     try {
       // Step 1: Bundle JavaScript with esbuild
@@ -69,7 +75,7 @@ export class SimpleClaudeRunner {
       // Step 2: Compile CSS with Tailwind
       const compiledCSS = await this.compileTailwindCSS(files);
       
-      console.log('✅ [PreCompile] Pre-compilation completed successfully');
+      this.log('✅ [PreCompile] Pre-compilation completed successfully');
       return { js: bundledJS, css: compiledCSS };
       
     } catch (error) {
@@ -82,7 +88,7 @@ export class SimpleClaudeRunner {
    * Bundle all prototype files into a single JavaScript module using esbuild
    */
   private async bundleJavaScript(files: Record<string, string>): Promise<string> {
-    console.log('🔧 [Bundle] Bundling JavaScript files...');
+    this.log('🔧 [Bundle] Bundling JavaScript files...');
     
     // Create temporary directory for bundling
     const tempBundleDir = path.join(this.tempRoot, 'bundle-' + randomUUID());
@@ -106,7 +112,7 @@ export class SimpleClaudeRunner {
         throw new Error('No entry point found in prototype files');
       }
       
-      console.log(`🎯 [Bundle] Using entry point: ${entryPoint}`);
+      this.log(`🎯 [Bundle] Using entry point: ${entryPoint}`);
       
       // Bundle with esbuild
       const result = await build({
@@ -187,7 +193,7 @@ export class SimpleClaudeRunner {
       }
       
       const bundledCode = result.outputFiles[0].text;
-      console.log(`✅ [Bundle] Bundling completed: ${bundledCode.length} chars`);
+      this.log(`✅ [Bundle] Bundling completed: ${bundledCode.length} chars`);
       
       return bundledCode;
       
@@ -201,7 +207,7 @@ export class SimpleClaudeRunner {
    * Compile Tailwind CSS from all source files
    */
   private async compileTailwindCSS(files: Record<string, string>): Promise<string> {
-    console.log('🎨 [CSS] Compiling Tailwind CSS...');
+    this.log('🎨 [CSS] Compiling Tailwind CSS...');
     
     try {
       // Combine all source code for Tailwind content scanning
@@ -245,11 +251,13 @@ export class SimpleClaudeRunner {
         autoprefixer,
       ]).process(css, { from: undefined });
       
-      console.log(`✅ [CSS] CSS compilation completed: ${result.css.length} chars`);
+      this.log(`✅ [CSS] CSS compilation completed: ${result.css.length} chars`);
       return result.css;
       
     } catch (error) {
-      console.error('❌ [CSS] CSS compilation failed:', error);
+      if (process.env.NODE_ENV !== 'test') {
+        console.error('❌ [CSS] CSS compilation failed:', error);
+      }
       throw error;
     }
   }
@@ -278,14 +286,14 @@ export class SimpleClaudeRunner {
 
   // WebSocket versions for NetSkope bypass
   async runCreateWS(idea: string, ws: WebSocket): Promise<string> {
-    console.log('🔌 [WS] WebSocket create started');
+    this.log('🔌 [WS] WebSocket create started');
 
     const id = randomUUID();
     const tempDir = path.join(this.tempRoot, id);
     await fs.mkdir(tempDir, { recursive: true });
 
     try {
-      console.log('🚀 Starting Claude SDK for create (WebSocket):', {
+      this.log('🚀 Starting Claude SDK for create (WebSocket):', {
         idea,
         tempDir,
         prompt: `Create React component for: "${idea}"`
@@ -295,7 +303,7 @@ export class SimpleClaudeRunner {
       
       // Set up timeout
       const timeout = setTimeout(() => {
-        console.log('⏰ Claude SDK timeout (create WS) - aborting');
+        this.log('⏰ Claude SDK timeout (create WS) - aborting');
         abortController.abort();
         ws.send(JSON.stringify({ type: 'error', message: 'Process timeout after 30 seconds' }));
       }, 30000);
@@ -402,17 +410,17 @@ Create a comprehensive, feature-rich prototype that demonstrates the full potent
         })) {
           clearTimeout(timeout);
           
-          console.log('📤 Claude SDK message (create WS):', message.type);
+          this.log('📤 Claude SDK message (create WS):', message.type);
           
           // Convert SDK message to WebSocket format
           const wsData = JSON.stringify(message);
           
-          console.log('🔌 [WS] Sending to client:', wsData.substring(0, 100) + (wsData.length > 100 ? '...' : ''));
+          this.log('🔌 [WS] Sending to client:', wsData.substring(0, 100) + (wsData.length > 100 ? '...' : ''));
           ws.send(wsData);
           
           // If this is the final result, process it
           if (message.type === 'result') {
-            console.log('✅ Claude SDK completed (create WS)');
+            this.log('✅ Claude SDK completed (create WS)');
             
             // Collect all generated files
             const allFiles = await this.collectAllFiles(tempDir);
@@ -427,7 +435,7 @@ Create a comprehensive, feature-rich prototype that demonstrates the full potent
             }
             
             // Pre-compile JavaScript and CSS before saving
-            console.log('🔄 [WS] Starting pre-compilation...');
+            this.log('🔄 [WS] Starting pre-compilation...');
             const compiled = await this.preCompilePrototype(allFiles);
             
             // Save to database with all files and compiled assets
@@ -444,9 +452,9 @@ Create a comprehensive, feature-rich prototype that demonstrates the full potent
       } catch (error: any) {
         clearTimeout(timeout);
         if (error.name === 'AbortError') {
-          console.log('❌ Claude SDK aborted (create WS)');
+          this.log('❌ Claude SDK aborted (create WS)');
         } else {
-          console.log('❌ Claude SDK error (create WS):', error);
+          this.log('❌ Claude SDK error (create WS):', error);
           ws.send(JSON.stringify({ type: 'error', message: error.message }));
         }
         await fs.rm(tempDir, { recursive: true, force: true });
@@ -462,7 +470,7 @@ Create a comprehensive, feature-rich prototype that demonstrates the full potent
   }
 
   async runModifyWS(prototypeId: string, prompt: string, ws: WebSocket): Promise<void> {
-    console.log('🔌 [WS] WebSocket modify started');
+    this.log('🔌 [WS] WebSocket modify started');
 
     const id = randomUUID();
     const tempDir = path.join(this.tempRoot, id);
@@ -494,7 +502,7 @@ Create a comprehensive, feature-rich prototype that demonstrates the full potent
         await fs.writeFile(currentPath, mainComponent || '// No component code found');
       }
 
-      console.log('🔄 Starting Claude SDK for modify (WebSocket):', {
+      this.log('🔄 Starting Claude SDK for modify (WebSocket):', {
         prototypeId,
         prompt,
         tempDir
@@ -503,7 +511,7 @@ Create a comprehensive, feature-rich prototype that demonstrates the full potent
       const abortController = new AbortController();
       
       const timeout = setTimeout(() => {
-        console.log('⏰ Claude SDK timeout (modify WS) - aborting');
+        this.log('⏰ Claude SDK timeout (modify WS) - aborting');
         abortController.abort();
         ws.send(JSON.stringify({ type: 'error', message: 'Process timeout after 30 seconds' }));
       }, 30000);
@@ -588,20 +596,20 @@ The main component is App.tsx, but feel free to create supporting components to 
         })) {
           clearTimeout(timeout);
           
-          console.log('📤 Claude SDK message (modify WS):', message.type);
+          this.log('📤 Claude SDK message (modify WS):', message.type);
           
           const wsData = JSON.stringify(message);
           
-          console.log('🔌 [WS] Sending to client:', wsData.substring(0, 100) + (wsData.length > 100 ? '...' : ''));
+          this.log('🔌 [WS] Sending to client:', wsData.substring(0, 100) + (wsData.length > 100 ? '...' : ''));
           ws.send(wsData);
           
           if (message.type === 'result') {
-            console.log('✅ Claude SDK completed (modify WS)');
+            this.log('✅ Claude SDK completed (modify WS)');
             
             const allFiles = await this.collectAllFiles(tempDir);
             
             // Pre-compile JavaScript and CSS before saving new version
-            console.log('🔄 [WS] Starting pre-compilation for modified prototype...');
+            this.log('🔄 [WS] Starting pre-compilation for modified prototype...');
             const compiled = await this.preCompilePrototype(allFiles);
             
             await this.addPrototypeVersion(prototypeId, prompt, allFiles, compiled);
@@ -615,9 +623,9 @@ The main component is App.tsx, but feel free to create supporting components to 
       } catch (error: any) {
         clearTimeout(timeout);
         if (error.name === 'AbortError') {
-          console.log('❌ Claude SDK aborted (modify WS)');
+          this.log('❌ Claude SDK aborted (modify WS)');
         } else {
-          console.log('❌ Claude SDK error (modify WS):', error);
+          this.log('❌ Claude SDK error (modify WS):', error);
           ws.send(JSON.stringify({ type: 'error', message: error.message }));
         }
         await fs.rm(tempDir, { recursive: true, force: true });

@@ -54,7 +54,7 @@ export class SimpleApiClient {
   }
 
   // Set the token provider function (will be called from React components)
-  setTokenProvider(tokenProvider: () => Promise<string | null>) {
+  setTokenProvider(tokenProvider: (() => Promise<string | null>) | null) {
     this.getToken = tokenProvider;
   }
 

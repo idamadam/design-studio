@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { SignedIn, SignedOut, SignInButton } from '@clerk/nextjs';
 import { apiClient, PrototypeData, StreamEvent, VersionMetadata, HistoryMetadata } from '@/lib/simple-api-client';
+import { useAuthReady } from '@/components/AuthenticatedApiProvider';
 import PrototypeIframe from '@/components/PrototypeIframe';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Send, Loader2, AlertTriangle, RotateCcw } from 'lucide-react';
@@ -42,7 +43,7 @@ function UnauthenticatedPrototypePage() {
           </SignInButton>
           <Button 
             variant="outline"
-            onClick={() => router.push('/')}
+            onClick={() => router.push('/studio')}
             className="px-8 py-4 rounded-full hover:scale-105 transition-all duration-200"
           >
             <ArrowLeft className="h-5 w-5 mr-2" />
@@ -59,6 +60,7 @@ function AuthenticatedPrototypePage() {
   const { concept: prototypeId } = useParams();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { isAuthReady } = useAuthReady();
   const [prototype, setPrototype] = useState<PrototypeData | null>(null);
   const [command, setCommand] = useState('');
   const [modifying, setModifying] = useState(false);
@@ -152,6 +154,9 @@ function AuthenticatedPrototypePage() {
   }, [creationIdea, router]);
 
   useEffect(() => {
+    // Wait for authentication to be ready before making API calls
+    if (!isAuthReady) return;
+    
     if (prototypeId && !isCreating) {
       loadPrototype();
     } else if (isCreating && !creationStartedRef.current) {
@@ -159,7 +164,7 @@ function AuthenticatedPrototypePage() {
       setLoading(false);
       startCreation();
     }
-  }, [prototypeId, isCreating, loadPrototype, startCreation]);
+  }, [prototypeId, isCreating, loadPrototype, startCreation, isAuthReady]);
 
   // Save viewport preference to localStorage
   useEffect(() => {
@@ -348,7 +353,7 @@ function AuthenticatedPrototypePage() {
   };
 
 
-  if (loading) {
+  if (loading || !isAuthReady) {
     return (
       <div className="min-h-screen bg-white flex items-center justify-center">
         <div className="animate-spin h-10 w-10 border-3 border-neutral-200 border-t-neutral-900 rounded-full"></div>
@@ -399,7 +404,7 @@ function AuthenticatedPrototypePage() {
             )}
             <Button 
               variant={isNetworkError ? "outline" : "default"}
-              onClick={() => router.push('/')}
+              onClick={() => router.push('/studio')}
               className="flex items-center justify-center space-x-2 px-6 py-3 rounded-full hover:scale-105 transition-all duration-200"
             >
               <ArrowLeft className="h-5 w-5" />
@@ -456,7 +461,7 @@ function AuthenticatedPrototypePage() {
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => router.push('/')}
+                onClick={() => router.push('/studio')}
                 className="flex items-center space-x-2 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 px-4 py-2 rounded-lg transition-colors flex-shrink-0"
               >
                 <ArrowLeft className="h-4 w-4" />
