@@ -89,6 +89,128 @@ export class SimpleClaudeRunner {
     return query;
   }
 
+  /**
+   * Execute Claude SDK with consistent streaming, logging, and error handling
+   * Abstracts the common pattern used across all Claude invocations
+   */
+  private async executeClaudeWithStreaming(
+    prompt: string,
+    options: {
+      cwd: string,
+      permissionMode: string,
+      allowedTools: string[],
+      model: string
+    },
+    ws: WebSocket,
+    context: {
+      abortController: AbortController,
+      timeout?: NodeJS.Timeout,
+      rawMessages: any[],
+      logPrefix: string
+    }
+  ): Promise<{
+    success: boolean,
+    inputTokens: number,
+    outputTokens: number,
+    model: string,
+    sessionId: string | null,
+    finalResponse: string,
+    errorMessage?: string,
+    errorType?: string
+  }> {
+    let success = false;
+    let inputTokens = 0;
+    let outputTokens = 0;
+    let model = '';
+    let sessionId: string | null = null;
+    let finalResponse = '';
+    let errorMessage = '';
+    let errorType = '';
+
+    try {
+      const query = await this.getClaudeQuery();
+      for await (const message of query({
+        prompt,
+        abortController: context.abortController,
+        options
+      })) {
+        if (context.timeout) {
+          clearTimeout(context.timeout);
+        }
+        
+        this.log(`📤 Claude SDK message (${context.logPrefix}):`, message.type);
+        
+        // Capture all messages for run tracking
+        context.rawMessages.push(message);
+        
+        // Extract session and model info from system message
+        if (message.type === 'system' && message.subtype === 'init') {
+          model = message.model;
+          sessionId = message.session_id;
+        }
+        
+        // Extract final usage and cost from result message
+        if (message.type === 'result') {
+          sessionId = message.session_id;
+          if (message.subtype === 'success') {
+            inputTokens = message.usage.input_tokens;
+            outputTokens = message.usage.output_tokens;
+            finalResponse = message.result;
+            success = true;
+          } else {
+            // Handle error result
+            success = false;
+            errorMessage = `SDK Error: ${message.subtype || 'unknown'}`;
+            errorType = message.subtype?.startsWith('error_') ? message.subtype.replace('error_', '') : 'unknown';
+            inputTokens = message.usage?.input_tokens || 0;
+            outputTokens = message.usage?.output_tokens || 0;
+          }
+        }
+        
+        // Stream ALL messages to WebSocket (no filtering)
+        const wsData = JSON.stringify(message);
+        this.log(`🔌 [${context.logPrefix}] Sending to client:`, wsData.substring(0, 100) + (wsData.length > 100 ? '...' : ''));
+        ws.send(wsData);
+        
+        // Break after result (success or failure)
+        if (message.type === 'result') {
+          break;
+        }
+      }
+    } catch (error) {
+      if (context.timeout) {
+        clearTimeout(context.timeout);
+      }
+      
+      success = false;
+      if (error instanceof Error) {
+        if (error.name === 'AbortError') {
+          errorMessage = 'Process aborted by timeout';
+          errorType = 'timeout';
+        } else {
+          errorMessage = error.message;
+          errorType = 'api_error';
+        }
+      } else {
+        errorMessage = 'Unknown error';
+        errorType = 'unknown';
+      }
+      
+      this.log(`❌ Claude SDK error (${context.logPrefix}):`, error);
+    }
+
+    return {
+      success,
+      inputTokens,
+      outputTokens,
+      model,
+      sessionId,
+      finalResponse,
+      errorMessage,
+      errorType
+    };
+  }
+
   private async collectAllFiles(tempDir: string): Promise<Record<string, string>> {
     const files: Record<string, string> = {};
     
@@ -237,6 +359,103 @@ export class SimpleClaudeRunner {
       
       throw new Error(`Pre-compilation failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
     }
+  }
+
+  /**
+   * Pre-compile with automatic error recovery - gives Claude one chance to fix compilation errors
+   */
+  private async preCompileWithRetry(
+    allFiles: Record<string, string>, 
+    tempDir: string, 
+    originalPrompt: string,
+    ws: WebSocket, 
+    originalSystemPrompt: string,
+    abortController: AbortController,
+    rawMessages: any[]
+  ): Promise<{js: string, css: string}> {
+    let retryCount = 0;
+    const maxRetries = 1;
+
+    while (retryCount <= maxRetries) {
+      try {
+        this.log(`📦 [PreCompileRetry] Compilation attempt ${retryCount + 1}/${maxRetries + 1}`);
+        return await this.preCompilePrototype(allFiles, ws);
+      } catch (compilationError) {
+        this.log('❌ [PreCompileRetry] Compilation failed:', compilationError);
+        
+        if (retryCount < maxRetries) {
+          this.log('🔧 [PreCompileRetry] Starting Claude retry to fix compilation error...');
+          
+          // Build error-fixing prompt
+          const errorMessage = compilationError instanceof Error ? compilationError.message : 'Unknown compilation error';
+          const errorPhase = errorMessage.toLowerCase().includes('css') ? 'CSS' : 'JavaScript';
+          
+          const fixPrompt = `COMPILATION ERROR DETECTED - PLEASE FIX:
+
+Error: ${errorMessage}
+Phase: ${errorPhase} compilation
+
+The prototype you just created has a compilation error that prevents it from running. Please fix this specific compilation issue and regenerate the component.
+
+Focus on:
+- Fixing syntax errors
+- Correcting import statements
+- Ensuring all required dependencies are properly used
+- Making sure TypeScript types are correct
+
+Keep the original design and functionality intact - only fix the compilation issue.
+
+Original request was: ${originalPrompt}`;
+
+          // Use the same system prompt structure but with error fixing focus
+          const errorFixingSystemPrompt = originalSystemPrompt.replace(
+            `Create a React prototype for: "${originalPrompt}"`,
+            `Fix the compilation error in this React prototype: "${originalPrompt}"`
+          ) + `\n\nIMPORTANT: You are fixing a compilation error. The files are already in the workspace. Edit them to fix the specific error above.`;
+
+          try {
+            // Start new Claude process to fix the error
+            ws.send(JSON.stringify({ type: 'output', message: `🔧 Attempting to fix ${errorPhase.toLowerCase()} compilation error...` }));
+            
+            // Execute Claude SDK with consistent streaming
+            const result = await this.executeClaudeWithStreaming(
+              errorFixingSystemPrompt + '\n\n' + fixPrompt,
+              {
+                cwd: tempDir,
+                permissionMode: 'acceptEdits',
+                allowedTools: ['Edit', 'Write', 'Read'],
+                model: "sonnet"
+              },
+              ws,
+              {
+                abortController,
+                rawMessages,
+                logPrefix: 'CompilationFix'
+              }
+            );
+            
+            // Log the fix attempt result
+            this.log(`🔧 [PreCompileRetry] Claude fix attempt result: ${result.success ? 'success' : 'failed'}`);
+            
+            // Collect updated files after Claude's fix
+            allFiles = await this.collectAllFiles(tempDir);
+            ws.send(JSON.stringify({ type: 'output', message: `✅ Fix attempt completed, retrying compilation...` }));
+            
+          } catch (claudeFixError) {
+            this.log('❌ [PreCompileRetry] Claude fix attempt failed:', claudeFixError);
+            ws.send(JSON.stringify({ type: 'output', message: `❌ Auto-fix attempt failed: ${claudeFixError instanceof Error ? claudeFixError.message : 'Unknown error'}` }));
+          }
+          
+          retryCount++;
+        } else {
+          // Max retries exceeded
+          this.log('❌ [PreCompileRetry] Max retries exceeded, compilation failed permanently');
+          throw compilationError;
+        }
+      }
+    }
+    
+    throw new Error('Unexpected end of preCompileWithRetry');
   }
 
   /**
@@ -603,141 +822,118 @@ Create a comprehensive, feature-rich prototype that demonstrates the full potent
       }, 30000);
 
       try {
-        // Use Claude Code SDK
-        const query = await this.getClaudeQuery();
-        for await (const message of query({
-          prompt: systemPrompt,
-          abortController,
-          options: {
+        // Execute Claude SDK with streaming
+        const result = await this.executeClaudeWithStreaming(
+          systemPrompt,
+          {
             cwd: tempDir,
             permissionMode: 'acceptEdits',
             allowedTools: ['Edit', 'Write', 'Read'],
             model: "sonnet"
+          },
+          ws,
+          {
+            abortController,
+            timeout,
+            rawMessages,
+            logPrefix: 'CreateWS'
           }
-        })) {
-          clearTimeout(timeout);
-          
-          this.log('📤 Claude SDK message (create WS):', message.type);
-          
-          // Capture all messages for run tracking
-          rawMessages.push(message);
-          
-          // Extract session and model info from system message
-          if (message.type === 'system' && message.subtype === 'init') {
-            model = message.model;
-            sessionId = message.session_id;
-          }
-          
-          // Extract final usage and cost from result message
-          if (message.type === 'result') {
-            sessionId = message.session_id;
-            if (message.subtype === 'success') {
-              inputTokens = message.usage.input_tokens;
-              outputTokens = message.usage.output_tokens;
-              finalResponse = message.result;
-              success = true;
-            } else {
-              // Handle error result
-              success = false;
-              errorMessage = `SDK Error: ${message.subtype || 'unknown'}`;
-              errorType = message.subtype?.startsWith('error_') ? message.subtype.replace('error_', '') : 'unknown';
-              inputTokens = message.usage?.input_tokens || 0;
-              outputTokens = message.usage?.output_tokens || 0;
-            }
-          }
-          
-          // Convert SDK message to WebSocket format
-          const wsData = JSON.stringify(message);
-          
-          this.log('🔌 [WS] Sending to client:', wsData.substring(0, 100) + (wsData.length > 100 ? '...' : ''));
-          ws.send(wsData);
-          
-          // If this is the final result, process it
-          if (message.type === 'result') {
-            this.log('✅ Claude SDK completed (create WS)');
-            
-            if (success) {
-              // Collect all generated files
-              const allFiles = await this.collectAllFiles(tempDir);
-              
-              // Get main component code (App.tsx is required)
-              let mainCode = '';
-              if (allFiles['App.tsx']) {
-                mainCode = allFiles['App.tsx'];
-              } else {
-                const tsxFile = Object.keys(allFiles).find(f => f.endsWith('.tsx'));
-                mainCode = tsxFile ? allFiles[tsxFile] : '';
-              }
-              
-              // Pre-compile JavaScript and CSS before saving
-              this.log('🔄 [WS] Starting pre-compilation...');
-              compilationStartTime = Date.now();
-              const compiled = await this.preCompilePrototype(allFiles, ws);
-              const compilationDuration = Date.now() - compilationStartTime;
-              
-              // Save to database with all files and compiled assets
-              const versionId = await this.savePrototype(id, idea, mainCode, undefined, allFiles, compiled);
-              
-              ws.send(JSON.stringify({ type: 'complete', id }));
-              
-              // Log successful run to database
-              await this.logRunData({
-                runId,
-                prototypeId: id,
-                versionId: versionId,
-                prompt: idea,
-                requestType: 'create',
-                systemPrompt,
-                rawMessages,
-                finalResponse,
-                generatedCode: mainCode,
-                success: true,
-                inputTokens,
-                outputTokens,
-                totalCost: this.calculateCost(model, inputTokens, outputTokens),
-                userId,
-                sessionId,
-                provider,
-                model,
-                duration: Date.now() - startTime,
-                compilationDuration,
-                generatedFilesCount: Object.keys(allFiles).length,
-                generatedFilesPaths: Object.keys(allFiles),
-                compiledJsSize: compiled.js.length,
-                compiledCssSize: compiled.css.length
-              });
-            } else {
-              // Log failed run to database
-              await this.logRunData({
-                runId,
-                prototypeId: null,
-                versionId: null,
-                prompt: idea,
-                requestType: 'create',
-                systemPrompt,
-                rawMessages,
-                finalResponse: '',
-                generatedCode: '',
-                success: false,
-                inputTokens,
-                outputTokens,
-                totalCost: this.calculateCost(model, inputTokens, outputTokens),
-                userId,
-                sessionId,
-                provider,
-                model,
-                duration: Date.now() - startTime,
-                errorMessage,
-                errorType
-              });
-            }
-            
-            // Cleanup
-            await fs.rm(tempDir, { recursive: true, force: true });
-            
-            return id;
-          }
+        );
+
+        // Update variables from streaming result
+        success = result.success;
+        inputTokens = result.inputTokens;
+        outputTokens = result.outputTokens;
+        model = result.model;
+        sessionId = result.sessionId;
+        finalResponse = result.finalResponse;
+        if (!success) {
+          errorMessage = result.errorMessage || 'Unknown error';
+          errorType = result.errorType || 'unknown';
         }
+
+        this.log('✅ Claude SDK completed (create WS)');
+        
+        if (success) {
+          // Collect all generated files
+          const allFiles = await this.collectAllFiles(tempDir);
+          
+          // Get main component code (App.tsx is required)
+          let mainCode = '';
+          if (allFiles['App.tsx']) {
+            mainCode = allFiles['App.tsx'];
+          } else {
+            const tsxFile = Object.keys(allFiles).find(f => f.endsWith('.tsx'));
+            mainCode = tsxFile ? allFiles[tsxFile] : '';
+          }
+          
+          // Pre-compile JavaScript and CSS with error recovery
+          this.log('🔄 [WS] Starting pre-compilation with error recovery...');
+          compilationStartTime = Date.now();
+          const compiled = await this.preCompileWithRetry(allFiles, tempDir, idea, ws, systemPrompt, abortController, rawMessages);
+          const compilationDuration = Date.now() - compilationStartTime;
+          
+          // Save to database with all files and compiled assets
+          const versionId = await this.savePrototype(id, idea, mainCode, undefined, allFiles, compiled);
+          
+          ws.send(JSON.stringify({ type: 'complete', id }));
+          
+          // Log successful run to database
+          await this.logRunData({
+            runId,
+            prototypeId: id,
+            versionId: versionId,
+            prompt: idea,
+            requestType: 'create',
+            systemPrompt,
+            rawMessages,
+            finalResponse,
+            generatedCode: mainCode,
+            success: true,
+            inputTokens,
+            outputTokens,
+            totalCost: this.calculateCost(model, inputTokens, outputTokens),
+            userId,
+            sessionId,
+            provider,
+            model,
+            duration: Date.now() - startTime,
+            compilationDuration,
+            generatedFilesCount: Object.keys(allFiles).length,
+            generatedFilesPaths: Object.keys(allFiles),
+            compiledJsSize: compiled.js.length,
+            compiledCssSize: compiled.css.length
+          });
+        } else {
+          // Log failed run to database
+          await this.logRunData({
+            runId,
+            prototypeId: null,
+            versionId: null,
+            prompt: idea,
+            requestType: 'create',
+            systemPrompt,
+            rawMessages,
+            finalResponse: '',
+            generatedCode: '',
+            success: false,
+            inputTokens,
+            outputTokens,
+            totalCost: this.calculateCost(model, inputTokens, outputTokens),
+            userId,
+            sessionId,
+            provider,
+            model,
+            duration: Date.now() - startTime,
+            errorMessage,
+            errorType
+          });
+        }
+        
+        // Cleanup
+        await fs.rm(tempDir, { recursive: true, force: true });
+        
+        return id;
       } catch (error: any) {
         clearTimeout(timeout);
         
@@ -792,8 +988,6 @@ Create a comprehensive, feature-rich prototype that demonstrates the full potent
       await fs.rm(tempDir, { recursive: true, force: true });
       throw error;
     }
-    
-    throw new Error('Unexpected end of runCreateWS method');
   }
 
   /**
@@ -975,127 +1169,107 @@ The main component is App.tsx, but feel free to create supporting components to 
       }, 30000);
 
       try {
-        const query = await this.getClaudeQuery();
-        for await (const message of query({
-          prompt: systemPrompt,
-          abortController,
-          options: {
+        // Execute Claude SDK with streaming
+        const result = await this.executeClaudeWithStreaming(
+          systemPrompt,
+          {
             cwd: tempDir,
             permissionMode: 'acceptEdits',
             allowedTools: ['Edit', 'Write', 'Read'],
             model: "sonnet"
+          },
+          ws,
+          {
+            abortController,
+            timeout,
+            rawMessages,
+            logPrefix: 'ModifyWS'
           }
-        })) {
-          clearTimeout(timeout);
-          
-          this.log('📤 Claude SDK message (modify WS):', message.type);
-          
-          // Capture all messages for run tracking
-          rawMessages.push(message);
-          
-          // Extract session and model info from system message
-          if (message.type === 'system' && message.subtype === 'init') {
-            model = message.model;
-            sessionId = message.session_id;
-          }
-          
-          // Extract final usage and cost from result message
-          if (message.type === 'result') {
-            sessionId = message.session_id;
-            if (message.subtype === 'success') {
-              inputTokens = message.usage.input_tokens;
-              outputTokens = message.usage.output_tokens;
-              finalResponse = message.result;
-              success = true;
-            } else {
-              // Handle error result
-              success = false;
-              errorMessage = `SDK Error: ${message.subtype || 'unknown'}`;
-              errorType = message.subtype?.startsWith('error_') ? message.subtype.replace('error_', '') : 'unknown';
-              inputTokens = message.usage?.input_tokens || 0;
-              outputTokens = message.usage?.output_tokens || 0;
-            }
-          }
-          
-          const wsData = JSON.stringify(message);
-          
-          this.log('🔌 [WS] Sending to client:', wsData.substring(0, 100) + (wsData.length > 100 ? '...' : ''));
-          ws.send(wsData);
-          
-          if (message.type === 'result') {
-            this.log('✅ Claude SDK completed (modify WS)');
-            
-            if (success) {
-              const allFiles = await this.collectAllFiles(tempDir);
-              
-              // Pre-compile JavaScript and CSS before saving new version
-              this.log('🔄 [WS] Starting pre-compilation for modified prototype...');
-              compilationStartTime = Date.now();
-              const compiled = await this.preCompilePrototype(allFiles, ws);
-              const compilationDuration = Date.now() - compilationStartTime;
-              
-              versionId = await this.addPrototypeVersion(prototypeId, prompt, allFiles, compiled);
-              
-              ws.send(JSON.stringify({ type: 'complete', id: prototypeId }));
-              
-              // Log successful run to database
-              await this.logRunData({
-                runId,
-                prototypeId,
-                versionId,
-                parentVersionId,
-                prompt,
-                requestType: 'modify',
-                systemPrompt,
-                rawMessages,
-                finalResponse,
-                generatedCode: allFiles['App.tsx'] || '',
-                success: true,
-                inputTokens,
-                outputTokens,
-                totalCost: this.calculateCost(model, inputTokens, outputTokens),
-                userId,
-                sessionId,
-                provider,
-                model,
-                duration: Date.now() - startTime,
-                compilationDuration,
-                generatedFilesCount: Object.keys(allFiles).length,
-                generatedFilesPaths: Object.keys(allFiles),
-                compiledJsSize: compiled.js.length,
-                compiledCssSize: compiled.css.length
-              });
-            } else {
-              // Log failed run to database
-              await this.logRunData({
-                runId,
-                prototypeId,
-                versionId: null,
-                parentVersionId,
-                prompt,
-                requestType: 'modify',
-                systemPrompt,
-                rawMessages,
-                finalResponse: '',
-                generatedCode: '',
-                success: false,
-                inputTokens,
-                outputTokens,
-                totalCost: this.calculateCost(model, inputTokens, outputTokens),
-                userId,
-                sessionId,
-                provider,
-                model,
-                duration: Date.now() - startTime,
-                errorMessage,
-                errorType
-              });
-            }
-            
-            await fs.rm(tempDir, { recursive: true, force: true });
-            return;
-          }
+        );
+
+        // Update variables from streaming result
+        success = result.success;
+        inputTokens = result.inputTokens;
+        outputTokens = result.outputTokens;
+        model = result.model;
+        sessionId = result.sessionId;
+        finalResponse = result.finalResponse;
+        if (!success) {
+          errorMessage = result.errorMessage || 'Unknown error';
+          errorType = result.errorType || 'unknown';
         }
+
+        this.log('✅ Claude SDK completed (modify WS)');
+        
+        if (success) {
+          const allFiles = await this.collectAllFiles(tempDir);
+          
+          // Pre-compile JavaScript and CSS with error recovery
+          this.log('🔄 [WS] Starting pre-compilation with error recovery for modified prototype...');
+          compilationStartTime = Date.now();
+          const compiled = await this.preCompileWithRetry(allFiles, tempDir, prompt, ws, systemPrompt, abortController, rawMessages);
+          const compilationDuration = Date.now() - compilationStartTime;
+          
+          versionId = await this.addPrototypeVersion(prototypeId, prompt, allFiles, compiled);
+          
+          ws.send(JSON.stringify({ type: 'complete', id: prototypeId }));
+          
+          // Log successful run to database
+          await this.logRunData({
+            runId,
+            prototypeId,
+            versionId,
+            parentVersionId,
+            prompt,
+            requestType: 'modify',
+            systemPrompt,
+            rawMessages,
+            finalResponse,
+            generatedCode: allFiles['App.tsx'] || '',
+            success: true,
+            inputTokens,
+            outputTokens,
+            totalCost: this.calculateCost(model, inputTokens, outputTokens),
+            userId,
+            sessionId,
+            provider,
+            model,
+            duration: Date.now() - startTime,
+            compilationDuration,
+            generatedFilesCount: Object.keys(allFiles).length,
+            generatedFilesPaths: Object.keys(allFiles),
+            compiledJsSize: compiled.js.length,
+            compiledCssSize: compiled.css.length
+          });
+        } else {
+          // Log failed run to database
+          await this.logRunData({
+            runId,
+            prototypeId,
+            versionId: null,
+            parentVersionId,
+            prompt,
+            requestType: 'modify',
+            systemPrompt,
+            rawMessages,
+            finalResponse: '',
+            generatedCode: '',
+            success: false,
+            inputTokens,
+            outputTokens,
+            totalCost: this.calculateCost(model, inputTokens, outputTokens),
+            userId,
+            sessionId,
+            provider,
+            model,
+            duration: Date.now() - startTime,
+            errorMessage,
+            errorType
+          });
+        }
+        
+        await fs.rm(tempDir, { recursive: true, force: true });
+        return;
       } catch (error: any) {
         clearTimeout(timeout);
         if (error.name === 'AbortError') {
