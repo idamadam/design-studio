@@ -38,10 +38,19 @@ export interface HistoryMetadata {
 }
 
 export interface StreamEvent {
-  type: 'output' | 'error' | 'complete' | 'failed' | 'connected';
+  type: 'output' | 'error' | 'complete' | 'failed' | 'connected' | 'compilation_error';
   message?: string;
   id?: string;
   error?: string;
+  userMessage?: string;
+  technicalDetails?: {
+    phase: 'javascript' | 'css';
+    message: string;
+    file?: string;
+    line?: number;
+    column?: number;
+    text?: string;
+  };
 }
 
 export class SimpleApiClient {
@@ -123,6 +132,13 @@ export class SimpleApiClient {
     await this.handleWebSocket('modify_prototype', { prototypeId: id, prompt }, onUpdate);
   }
 
+  /**
+   * Retry prototype with error context for intelligent fixes
+   */
+  async retryWithError(prototypeId: string, errorContext: Record<string, unknown>, onUpdate: (event: StreamEvent) => void): Promise<void> {
+    await this.handleWebSocket('retry_with_error', { prototypeId, errorContext }, onUpdate);
+  }
+
   private async handleWebSocket(messageType: string, payload: Record<string, unknown>, onUpdate: (event: StreamEvent) => void): Promise<string> {
     return new Promise((resolve, reject) => {
       const wsUrl = this.baseUrl.replace('http', 'ws');
@@ -163,6 +179,14 @@ export class SimpleApiClient {
             onUpdate({ type: 'error', message: parsed.message || parsed.error || 'Unknown error' });
             ws.close();
             reject(new Error(parsed.message || parsed.error || 'Unknown error'));
+          } else if (parsed.type === 'compilation_error') {
+            // Pass compilation errors through to the UI
+            onUpdate({ 
+              type: 'compilation_error', 
+              userMessage: parsed.userMessage,
+              technicalDetails: parsed.technicalDetails 
+            });
+            // Don't close WebSocket - user can retry
           } else if (parsed.type === 'connected') {
             // Connection established - log but don't show to user
             console.log('🔗 [WS] Connection confirmed:', parsed.message);

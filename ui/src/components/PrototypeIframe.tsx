@@ -10,7 +10,7 @@ interface PrototypeIframeProps {
   viewingVersionId?: string | null;
   viewport?: ViewportSize;
   onReady?: (reload: () => Promise<void>) => void;
-  onRuntimeError?: (errorMessage: string, suggestedFix?: string) => void;
+  onRuntimeError?: (errorInfo: Record<string, unknown>) => void;
 }
 
 export default function PrototypeIframe({ 
@@ -179,45 +179,56 @@ export default function PrototypeIframe({
 
       console.error('[PrototypeIframe] Runtime Error:', errorInfo);
 
-      // Create user-friendly error message
-      let friendlyMessage = '';
-      let suggestedFix = '';
-
-      if (errorInfo.type === 'javascript-error') {
-        const errorMsg = errorInfo.message;
+      // Helper function to translate technical errors to user-friendly messages
+      const getHumanReadableRuntimeError = (error: Record<string, unknown>): string => {
+        const errorMsg = (error.message as string) || '';
         
+        if (errorMsg.includes("Cannot read property") || errorMsg.includes("Cannot read properties")) {
+          return "A component is trying to use data that isn't available";
+        }
+        if (errorMsg.includes("is not a function")) {
+          return "A component action isn't set up correctly";
+        }
+        if (errorMsg.includes("Maximum update depth")) {
+          return "The component is updating too frequently";
+        }
         if (errorMsg.includes("doesn't provide an export named")) {
           const match = errorMsg.match(/doesn't provide an export named[:\s]*['"]?([^'"]*)['"]?/i);
           const exportName = match?.[1] || 'unknown';
-          friendlyMessage = `Import Error: '${exportName}' is not a valid export.`;
-          
-          if (exportName === 'Help') {
-            suggestedFix = `Replace "{ Help }" with "{ HelpCircle }" or "{ Info }" from 'lucide-react'`;
-          } else if (exportName.match(/^[A-Z]/)) {
-            suggestedFix = `Check the correct name for '${exportName}' in the documentation`;
-          } else {
-            suggestedFix = `Verify that '${exportName}' is exported from the module`;
-          }
-        } else if (errorMsg.includes('Cannot resolve module')) {
-          friendlyMessage = `Module Error: Unable to find the imported module.`;
-          suggestedFix = 'Check that the module name is spelled correctly';
-        } else {
-          friendlyMessage = `JavaScript Error: ${errorMsg}`;
-          suggestedFix = 'Review the code and check for syntax errors';
+          return `Component '${exportName}' is not available in the library`;
         }
-      } else if (errorInfo.type === 'promise-rejection') {
-        friendlyMessage = `Promise Error: ${errorInfo.message}`;
-        suggestedFix = 'Check for missing await keywords or add error handling';
+        if (errorMsg.includes("Cannot resolve module")) {
+          return "A required component library is missing";
+        }
+        if (errorMsg.includes("Unexpected token")) {
+          return "The component code has a syntax issue";
+        }
+        return "The component encountered an issue";
+      };
+
+      // Build enhanced error context for parent
+      const enhancedErrorInfo = {
+        userMessage: getHumanReadableRuntimeError(errorInfo),
+        technicalDetails: {
+          phase: 'runtime',
+          message: errorInfo.message,
+          file: errorInfo.file,
+          line: errorInfo.line,
+          stack: errorInfo.stack,
+          type: errorInfo.type
+        }
+      };
+
+      if (onRuntimeError) {
+        onRuntimeError(enhancedErrorInfo);
       }
 
-      if (onRuntimeError && friendlyMessage) {
-        onRuntimeError(friendlyMessage, suggestedFix);
-      }
-
-      if (friendlyMessage) {
-        setError(friendlyMessage);
+      // Also show error locally in the iframe
+      const userMessage = enhancedErrorInfo.userMessage;
+      if (userMessage) {
+        setError(userMessage);
         setTimeout(() => {
-          setError(prev => prev === friendlyMessage ? null : prev);
+          setError(prev => prev === userMessage ? null : prev);
         }, 30000);
       }
     };

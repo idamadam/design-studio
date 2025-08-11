@@ -99,6 +99,10 @@ function AuthenticatedPrototypePage() {
   // Runtime error handling
   const [runtimeError, setRuntimeError] = useState<{ message: string; suggestedFix?: string } | null>(null);
   
+  // Track last error for fix functionality (compilation or runtime)
+  const [lastError, setLastError] = useState<Record<string, unknown> | null>(null);
+  const [lastErrorType, setLastErrorType] = useState<'compilation' | 'runtime' | null>(null);
+  
   // Debouncing for version switching
   const lastSwitchTime = useRef(0);
 
@@ -138,8 +142,20 @@ function AuthenticatedPrototypePage() {
           setMessages(prev => [...prev, event.message!]);
         } else if (event.type === 'error' && event.message) {
           setMessages(prev => [...prev, `ERROR: ${event.message}`]);
+        } else if (event.type === 'compilation_error') {
+          // Handle compilation errors during creation - show in chat
+          setLastError(event as unknown as Record<string, unknown>); // Store for potential fixing
+          setLastErrorType('compilation');
+          setMessages(prev => [
+            ...prev, 
+            `❌ Build failed: ${event.technicalDetails?.message || 'Compilation error'}`,
+            `🔧 I can try to fix this automatically. Should I attempt a fix?`
+          ]);
+          setCreating(false);
         } else if (event.type === 'complete' && event.id) {
-          // Navigate to the actual prototype page
+          // Clear errors and navigate to the actual prototype page
+          setLastError(null);
+          setLastErrorType(null);
           router.replace(`/prototype/${event.id}`);
         } else if (event.type === 'failed') {
           setMessages(prev => [...prev, `❌ Failed to create prototype: ${event.error || 'Unknown error'}`]);
@@ -187,7 +203,7 @@ function AuthenticatedPrototypePage() {
       return;
     }
 
-    setModifying(true);
+      setModifying(true);
 
     try {
       await apiClient.modifyPrototype(prototypeId as string, command.trim(), async (event: StreamEvent) => {
@@ -196,10 +212,22 @@ function AuthenticatedPrototypePage() {
           setMessages(prev => [...prev, event.message!]);
         } else if (event.type === 'error' && event.message) {
           setMessages(prev => [...prev, `ERROR: ${event.message}`]);
+        } else if (event.type === 'compilation_error') {
+          // Handle compilation errors during modification - show in chat
+          setLastError(event as unknown as Record<string, unknown>); // Store for potential fixing
+          setLastErrorType('compilation');
+          setMessages(prev => [
+            ...prev, 
+            `❌ Build failed: ${event.technicalDetails?.message || 'Compilation error'}`,
+            `🔧 I can try to fix this automatically. Would you like me to attempt a fix?`
+          ]);
+          setModifying(false);
         } else if (event.type === 'complete') {
           try {
-            // Clear runtime errors on successful modification
+            // Clear errors on successful modification
             setRuntimeError(null);
+            setLastError(null);
+            setLastErrorType(null);
             
             // Small delay to ensure database transaction is committed
             await new Promise(resolve => setTimeout(resolve, 500));
@@ -318,10 +346,47 @@ function AuthenticatedPrototypePage() {
     }
   };
 
-  const handleRuntimeError = (message: string, suggestedFix?: string) => {
-    setRuntimeError({ message, suggestedFix });
-    // Auto-clear after 10 seconds if user doesn't interact
-    setTimeout(() => setRuntimeError(null), 10000);
+  const handleRuntimeError = (errorInfo: Record<string, unknown>) => {
+    // Enhanced runtime error handling with proper context
+    if (errorInfo.userMessage || errorInfo.message) {
+      setRuntimeError({
+        message: (errorInfo.userMessage as string) || (errorInfo.message as string),
+        suggestedFix: errorInfo.suggestedFix as string,
+        ...errorInfo
+      });
+      // Auto-clear after 10 seconds if user doesn't interact
+      setTimeout(() => setRuntimeError(null), 10000);
+    }
+  };
+
+  // Handle fix requests for compilation or runtime errors
+  const handleFixRequest = async () => {
+    if (!lastError || !prototypeId) return;
+    
+    setModifying(true);
+    setMessages(prev => [...prev, `🔧 Attempting to fix the ${lastErrorType} error...`]);
+    
+    try {
+      await apiClient.retryWithError(prototypeId as string, lastError, (event: StreamEvent) => {
+        if (event.type === 'output' && event.message) {
+          setMessages(prev => [...prev, event.message!]);
+        } else if (event.type === 'complete') {
+          // Add success message for error fix, but let the regular modification flow handle the reload
+          setMessages(prev => [...prev, '✅ Fixed! Your prototype should work now.']);
+          setLastError(null);
+          setLastErrorType(null);
+          setRuntimeError(null);
+          // Note: The regular modification complete handler will handle the prototype reload
+        } else if (event.type === 'error' || event.type === 'failed') {
+          setMessages(prev => [...prev, `❌ Unable to auto-fix: ${event.message || event.error || 'Please try describing the change differently.'}`]);
+        }
+      });
+    } catch (error) {
+      console.error('Failed to fix error:', error);
+      setMessages(prev => [...prev, '❌ Fix attempt failed. Please try again.']);
+    } finally {
+      setModifying(false);
+    }
   };
 
   const returnToCurrent = async () => {
@@ -586,39 +651,47 @@ function AuthenticatedPrototypePage() {
           /* Command Panel - Seamless chrome sidebar */
           <div className="w-96 bg-neutral-50/50 flex flex-col h-full">
           
+          {/* Compilation errors now handled in chat flow */}
+          
           {/* Runtime Error Banner */}
           {runtimeError && (
-            <div className="bg-orange-50 border-b border-orange-200 p-4">
+            <div className="bg-amber-50 border-l-4 border-amber-500 p-4">
               <div className="flex items-start space-x-3">
                 <div className="flex-shrink-0">
-                  <div className="w-5 h-5 border border-orange-300 rounded-full flex items-center justify-center">
-                    <svg className="w-3 h-3 text-orange-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.732-.833-2.464 0L4.35 16.5c-.77.833.192 2.5 1.732 2.5z" />
-                    </svg>
+                  <div className="w-5 h-5 rounded-full bg-amber-100 flex items-center justify-center">
+                    <span className="text-amber-600 text-xs">⚠️</span>
                   </div>
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-orange-900">Issue Detected</p>
-                  <p className="text-xs text-orange-700 mt-1">{runtimeError.message}</p>
-                  {runtimeError.suggestedFix && (
-                    <div className="mt-2">
-                      <p className="text-xs font-medium text-orange-800">Suggestion:</p>
-                      <p className="text-xs text-orange-700">{runtimeError.suggestedFix}</p>
-                      <button
-                        onClick={() => {
-                          setCommand(runtimeError.suggestedFix!);
-                          setRuntimeError(null);
-                        }}
-                        className="mt-2 text-xs bg-orange-600 text-white px-2 py-1 rounded hover:bg-orange-700 transition-colors"
-                      >
-                        Use This Fix
-                      </button>
-                    </div>
-                  )}
+                  <p className="text-sm font-medium text-neutral-900">
+                    {runtimeError.message || "The component behavior needs adjustment"}
+                  </p>
+                  
+                  {/* Fix button that sends full error context to Claude */}
+                  <div className="mt-3">
+                    <button
+                      onClick={() => {
+                        // Add runtime error as chat message for fixing
+                        setMessages(prev => [
+                          ...prev,
+                          `❌ Runtime error: ${runtimeError.message}`,
+                          `🔧 I can try to fix this runtime issue. Would you like me to attempt a fix?`
+                        ]);
+                        // Store error for fixing
+                        setLastError(runtimeError);
+                        setLastErrorType('runtime');
+                        setRuntimeError(null); // Remove banner since it's now in chat
+                      }}
+                      disabled={modifying}
+                      className="bg-amber-600 text-white px-4 py-1.5 rounded-md text-sm font-medium hover:bg-amber-700 disabled:opacity-50 transition-colors"
+                    >
+                      Move to Chat
+                    </button>
+                  </div>
                 </div>
                 <button
                   onClick={() => setRuntimeError(null)}
-                  className="flex-shrink-0 text-orange-500 hover:text-orange-700"
+                  className="flex-shrink-0 text-amber-400 hover:text-amber-600"
                 >
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -714,18 +787,38 @@ function AuthenticatedPrototypePage() {
                         />
                       </div>
                       
-                      <Button
-                        type="submit"
-                        disabled={modifying || !command.trim()}
-                        className="w-full flex items-center justify-center space-x-2 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 disabled:bg-neutral-300 h-10 rounded-lg transition-colors text-white font-medium text-sm"
-                      >
-                        {modifying ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <Send className="h-4 w-4" />
+                      <div className="flex space-x-2">
+                        {/* Fix button - only show when there's an error to fix */}
+                        {lastError && (
+                          <Button
+                            type="button"
+                            onClick={handleFixRequest}
+                            disabled={modifying}
+                            className="flex items-center justify-center space-x-2 bg-amber-600 hover:bg-amber-700 disabled:opacity-50 h-10 rounded-lg transition-colors text-white font-medium text-sm px-4"
+                          >
+                            {modifying ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <span className="text-xs">🔧</span>
+                            )}
+                            <span>Fix Now</span>
+                          </Button>
                         )}
-                        <span>{modifying ? 'Applying...' : 'Apply Changes'}</span>
-                      </Button>
+                        
+                        {/* Regular submit button */}
+                        <Button
+                          type="submit"
+                          disabled={modifying || !command.trim()}
+                          className="flex-1 flex items-center justify-center space-x-2 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 disabled:bg-neutral-300 h-10 rounded-lg transition-colors text-white font-medium text-sm"
+                        >
+                          {modifying ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Send className="h-4 w-4" />
+                          )}
+                          <span>{modifying ? 'Applying...' : 'Apply Changes'}</span>
+                        </Button>
+                      </div>
                     </form>
                   </div>
 

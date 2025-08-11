@@ -128,24 +128,113 @@ export class SimpleClaudeRunner {
   }
 
   /**
+   * Convert technical errors to user-friendly messages
+   */
+  private getHumanReadableError(error: any, phase: 'javascript' | 'css' = 'javascript'): string {
+    const errorMsg = error.message || error.toString();
+    
+    // JavaScript/TypeScript errors
+    if (phase === 'javascript') {
+      if (errorMsg.includes('Cannot find module') || errorMsg.includes("Cannot resolve")) {
+        return 'A component dependency is missing';
+      }
+      if (errorMsg.includes('Unexpected token') || errorMsg.includes('Unexpected identifier')) {
+        return 'The component structure needs adjustment';
+      }
+      if (errorMsg.includes('is not defined') || errorMsg.includes('is not declared')) {
+        return 'A required element is missing';
+      }
+      if (errorMsg.includes('Missing semicolon') || errorMsg.includes('Declaration or statement expected')) {
+        return 'The code syntax needs a small fix';
+      }
+      if (errorMsg.includes('Cannot read') || errorMsg.includes('Cannot access')) {
+        return 'The component is trying to use something that isn\'t available';
+      }
+      return 'The component code needs adjustment';
+    }
+    
+    // CSS/Tailwind errors
+    if (phase === 'css') {
+      if (errorMsg.includes('Unknown at rule') || errorMsg.includes('Unknown property')) {
+        return 'The styling syntax needs correction';
+      }
+      if (errorMsg.includes('Invalid value') || errorMsg.includes('Expected')) {
+        return 'A style value needs adjustment';
+      }
+      return 'The component styling needs adjustment';
+    }
+    
+    return 'Your prototype needs a quick adjustment';
+  }
+
+  /**
+   * Extract detailed error information from various error types
+   */
+  private extractErrorDetails(error: any): { file?: string; line?: number; column?: number; text?: string } {
+    const details: any = {};
+    
+    // esbuild error format
+    if (error.errors && Array.isArray(error.errors) && error.errors.length > 0) {
+      const firstError = error.errors[0];
+      if (firstError.location) {
+        details.file = firstError.location.file;
+        details.line = firstError.location.line;
+        details.column = firstError.location.column;
+        details.text = firstError.text;
+      }
+      details.message = firstError.text || error.message;
+    }
+    // Standard error with stack
+    else if (error.stack) {
+      const stackLines = error.stack.split('\n');
+      const match = stackLines[1]?.match(/at.*\((.+):(\d+):(\d+)\)/);
+      if (match) {
+        details.file = match[1];
+        details.line = parseInt(match[2]);
+        details.column = parseInt(match[3]);
+      }
+    }
+    
+    return details;
+  }
+
+  /**
    * Pre-compile prototype files to JavaScript bundle and CSS
    * This runs immediately after Claude finishes and before saving to database
    */
-  private async preCompilePrototype(files: Record<string, string>): Promise<{js: string, css: string}> {
+  private async preCompilePrototype(files: Record<string, string>, ws?: WebSocket): Promise<{js: string, css: string}> {
     this.log('📦 [PreCompile] Starting pre-compilation for prototype files...');
     
     try {
       // Step 1: Bundle JavaScript with esbuild
-      const bundledJS = await this.bundleJavaScript(files);
+      const bundledJS = await this.bundleJavaScript(files, ws);
       
       // Step 2: Compile CSS with Tailwind
-      const compiledCSS = await this.compileTailwindCSS(files);
+      const compiledCSS = await this.compileTailwindCSS(files, ws);
       
       this.log('✅ [PreCompile] Pre-compilation completed successfully');
       return { js: bundledJS, css: compiledCSS };
       
     } catch (error) {
       console.error('❌ [PreCompile] Pre-compilation failed:', error);
+      
+      // Send compilation error through WebSocket if available
+      if (ws) {
+        const phase = error instanceof Error && error.message.includes('CSS') ? 'css' : 'javascript';
+        const userMessage = this.getHumanReadableError(error, phase);
+        const technicalDetails = this.extractErrorDetails(error);
+        
+        ws.send(JSON.stringify({
+          type: 'compilation_error',
+          userMessage,
+          technicalDetails: {
+            phase,
+            message: error instanceof Error ? error.message : 'Unknown error',
+            ...technicalDetails
+          }
+        }));
+      }
+      
       throw new Error(`Pre-compilation failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
     }
   }
@@ -153,7 +242,7 @@ export class SimpleClaudeRunner {
   /**
    * Bundle all prototype files into a single JavaScript module using esbuild
    */
-  private async bundleJavaScript(files: Record<string, string>): Promise<string> {
+  private async bundleJavaScript(files: Record<string, string>, ws?: WebSocket): Promise<string> {
     this.log('🔧 [Bundle] Bundling JavaScript files...');
     
     // Create temporary directory for bundling
@@ -263,6 +352,23 @@ export class SimpleClaudeRunner {
       
       return bundledCode;
       
+    } catch (error) {
+      // Enhanced error handling for bundling failures
+      if (ws) {
+        const userMessage = this.getHumanReadableError(error, 'javascript');
+        const technicalDetails = this.extractErrorDetails(error);
+        
+        ws.send(JSON.stringify({
+          type: 'compilation_error',
+          userMessage,
+          technicalDetails: {
+            phase: 'javascript',
+            message: error instanceof Error ? error.message : 'Unknown error',
+            ...technicalDetails
+          }
+        }));
+      }
+      throw error;
     } finally {
       // Cleanup temp directory
       await fs.rm(tempBundleDir, { recursive: true, force: true });
@@ -272,7 +378,7 @@ export class SimpleClaudeRunner {
   /**
    * Compile Tailwind CSS from all source files
    */
-  private async compileTailwindCSS(files: Record<string, string>): Promise<string> {
+  private async compileTailwindCSS(files: Record<string, string>, ws?: WebSocket): Promise<string> {
     this.log('🎨 [CSS] Compiling Tailwind CSS...');
     
     try {
@@ -324,6 +430,23 @@ export class SimpleClaudeRunner {
       if (process.env.NODE_ENV !== 'test') {
         console.error('❌ [CSS] CSS compilation failed:', error);
       }
+      
+      // Enhanced error handling for CSS compilation failures
+      if (ws) {
+        const userMessage = this.getHumanReadableError(error, 'css');
+        const technicalDetails = this.extractErrorDetails(error);
+        
+        ws.send(JSON.stringify({
+          type: 'compilation_error',
+          userMessage,
+          technicalDetails: {
+            phase: 'css',
+            message: error instanceof Error ? error.message : 'Unknown error',
+            ...technicalDetails
+          }
+        }));
+      }
+      
       throw error;
     }
   }
@@ -549,7 +672,7 @@ Create a comprehensive, feature-rich prototype that demonstrates the full potent
               // Pre-compile JavaScript and CSS before saving
               this.log('🔄 [WS] Starting pre-compilation...');
               compilationStartTime = Date.now();
-              const compiled = await this.preCompilePrototype(allFiles);
+              const compiled = await this.preCompilePrototype(allFiles, ws);
               const compilationDuration = Date.now() - compilationStartTime;
               
               // Save to database with all files and compiled assets
@@ -671,6 +794,49 @@ Create a comprehensive, feature-rich prototype that demonstrates the full potent
     }
     
     throw new Error('Unexpected end of runCreateWS method');
+  }
+
+  /**
+   * Retry prototype creation/modification with error context for intelligent fixes
+   */
+  async runRetryWithError(prototypeId: string, errorContext: any, ws: WebSocket, userId?: string | null, sessionId?: string | null): Promise<void> {
+    this.log('🔌 [WS] WebSocket retry with error context started');
+    
+    // Build a smart prompt that includes the error details
+    let errorPrompt = `The user's prototype encountered an issue that needs to be fixed.\n\n`;
+    
+    // Add user-friendly message
+    if (errorContext.userMessage) {
+      errorPrompt += `Issue: ${errorContext.userMessage}\n\n`;
+    }
+    
+    // Add technical details for Claude to understand the problem
+    if (errorContext.technicalDetails) {
+      errorPrompt += `Technical Details:\n`;
+      errorPrompt += `- Error: ${errorContext.technicalDetails.message}\n`;
+      
+      if (errorContext.technicalDetails.file) {
+        errorPrompt += `- File: ${errorContext.technicalDetails.file}\n`;
+      }
+      if (errorContext.technicalDetails.line) {
+        errorPrompt += `- Line: ${errorContext.technicalDetails.line}\n`;
+      }
+      if (errorContext.technicalDetails.column) {
+        errorPrompt += `- Column: ${errorContext.technicalDetails.column}\n`;
+      }
+      if (errorContext.technicalDetails.text) {
+        errorPrompt += `- Error text: ${errorContext.technicalDetails.text}\n`;
+      }
+      errorPrompt += `\n`;
+    }
+    
+    // Add specific instructions for fixing
+    errorPrompt += `Please fix this specific issue and regenerate the component. `;
+    errorPrompt += `Focus on resolving the error without changing the user's intended design or functionality. `;
+    errorPrompt += `Make minimal changes necessary to fix the error.`;
+    
+    // Use the existing modify method with the error-aware prompt
+    await this.runModifyWS(prototypeId, errorPrompt, ws, userId, sessionId);
   }
 
   async runModifyWS(prototypeId: string, prompt: string, ws: WebSocket, userId?: string | null, sessionId?: string | null): Promise<void> {
@@ -865,7 +1031,7 @@ The main component is App.tsx, but feel free to create supporting components to 
               // Pre-compile JavaScript and CSS before saving new version
               this.log('🔄 [WS] Starting pre-compilation for modified prototype...');
               compilationStartTime = Date.now();
-              const compiled = await this.preCompilePrototype(allFiles);
+              const compiled = await this.preCompilePrototype(allFiles, ws);
               const compilationDuration = Date.now() - compilationStartTime;
               
               versionId = await this.addPrototypeVersion(prototypeId, prompt, allFiles, compiled);
