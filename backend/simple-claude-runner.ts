@@ -831,8 +831,8 @@ Create a comprehensive, feature-rich prototype that demonstrates the full potent
     }
     
     // Add specific instructions for fixing
-    errorPrompt += `Please fix this specific issue and regenerate the component. `;
-    errorPrompt += `Focus on resolving the error without changing the user's intended design or functionality. `;
+    errorPrompt += `Please fix this specific issue and regenerate the component. Scan for any other issues that may cause runtime errors as well. `;
+    errorPrompt += `Focus on resolving the errors without changing the user's intended design or functionality. `;
     errorPrompt += `Make minimal changes necessary to fix the error.`;
     
     // Use the existing modify method with the error-aware prompt

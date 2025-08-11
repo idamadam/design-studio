@@ -206,9 +206,9 @@ export default function PrototypeIframe({
         return "The component encountered an issue";
       };
 
-      // Build enhanced error context for parent
-      const enhancedErrorInfo = {
-        userMessage: getHumanReadableRuntimeError(errorInfo),
+      // Pass both raw message for display AND technical context for model fixes
+      const errorForParent = {
+        ...errorInfo, // Raw error info including message
         technicalDetails: {
           phase: 'runtime',
           message: errorInfo.message,
@@ -220,15 +220,15 @@ export default function PrototypeIframe({
       };
 
       if (onRuntimeError) {
-        onRuntimeError(enhancedErrorInfo);
+        onRuntimeError(errorForParent);
       }
 
-      // Also show error locally in the iframe
-      const userMessage = enhancedErrorInfo.userMessage;
-      if (userMessage) {
-        setError(userMessage);
+      // Also show error locally in the iframe (optional - can remove if not needed)
+      const errorMessage = String(errorInfo.message || 'Runtime error').substring(0, 80);
+      if (errorMessage) {
+        setError(errorMessage);
         setTimeout(() => {
-          setError(prev => prev === userMessage ? null : prev);
+          setError(prev => prev === errorMessage ? null : prev);
         }, 30000);
       }
     };
