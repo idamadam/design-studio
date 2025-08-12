@@ -53,6 +53,15 @@ export interface StreamEvent {
   };
 }
 
+// Logging helpers that are silent during tests
+const isTestEnvironment = typeof process !== 'undefined' && process.env?.NODE_ENV === 'test';
+const log = (...args: unknown[]): void => {
+  if (!isTestEnvironment) console.log(...args);
+};
+const warn = (...args: unknown[]): void => {
+  if (!isTestEnvironment) console.warn(...args);
+};
+
 export class SimpleApiClient {
   private baseUrl: string;
   private getToken: (() => Promise<string | null>) | null = null;
@@ -70,31 +79,31 @@ export class SimpleApiClient {
   private getApiUrl(): string {
     // Use environment variable if explicitly set
     if (process.env.NEXT_PUBLIC_API_URL) {
-      console.log(`🔧 Using API URL from environment: ${process.env.NEXT_PUBLIC_API_URL}`);
+      log(`🔧 Using API URL from environment: ${process.env.NEXT_PUBLIC_API_URL}`);
       return process.env.NEXT_PUBLIC_API_URL;
     }
 
     // Client-side detection for browser environments
     if (typeof window !== 'undefined') {
       const hostname = window.location.hostname;
-      console.log(`🔍 Detecting API URL from hostname: ${hostname}`);
+      log(`🔍 Detecting API URL from hostname: ${hostname}`);
       
       // If accessing via localhost/127.0.0.1, use localhost for API
       if (hostname === 'localhost' || hostname === '127.0.0.1') {
         const url = 'http://localhost:3001';
-        console.log(`✅ Using localhost API: ${url}`);
+        log(`✅ Using localhost API: ${url}`);
         return url;
       }
       
       // If accessing via network IP, use same IP for API
       const url = `http://${hostname}:3001`;
-      console.log(`🌐 Using network API: ${url}`);
+      log(`🌐 Using network API: ${url}`);
       return url;
     }
 
     // Server-side fallback
     const url = 'http://localhost:3001';
-    console.log(`🖥️ Using server-side fallback: ${url}`);
+    log(`🖥️ Using server-side fallback: ${url}`);
     return url;
   }
 
@@ -116,7 +125,7 @@ export class SimpleApiClient {
           headers['Authorization'] = `Bearer ${token}`;
         }
       } catch (error) {
-        console.warn('Failed to get authentication token:', error);
+        warn('Failed to get authentication token:', error);
         // Don't throw here - let the backend handle the missing auth
       }
     }
@@ -146,10 +155,10 @@ export class SimpleApiClient {
       let prototypeId = '';
       let messageCount = 0;
 
-      console.log('🔌 [WS] Starting WebSocket connection to:', wsUrl);
+      log('🔌 [WS] Starting WebSocket connection to:', wsUrl);
 
       ws.onopen = async () => {
-        console.log('🔌 [WS] WebSocket connected');
+        log('🔌 [WS] WebSocket connected');
         // Get auth token and include in message
         const token = this.getToken ? await this.getToken() : null;
         const message = { type: messageType, ...payload };
@@ -162,7 +171,7 @@ export class SimpleApiClient {
       ws.onmessage = (event) => {
         try {
           messageCount++;
-          console.log(`📨 [WS] Message #${messageCount}:`, event.data.substring(0, 100) + (event.data.length > 100 ? '...' : ''));
+          log(`📨 [WS] Message #${messageCount}:`, event.data.substring(0, 100) + (event.data.length > 100 ? '...' : ''));
           
           const parsed = JSON.parse(event.data);
           
@@ -189,7 +198,7 @@ export class SimpleApiClient {
             // Don't close WebSocket - user can retry
           } else if (parsed.type === 'connected') {
             // Connection established - log but don't show to user
-            console.log('🔗 [WS] Connection confirmed:', parsed.message);
+            log('🔗 [WS] Connection confirmed:', parsed.message);
           } else if (parsed.type === 'output') {
             // Only handle explicitly typed output messages
             onUpdate({ type: 'output', message: parsed.message || event.data });
@@ -211,7 +220,7 @@ export class SimpleApiClient {
       };
 
       ws.onclose = (event) => {
-        console.log(`🔌 [WS] WebSocket closed. Code: ${event.code}, Reason: ${event.reason}`);
+        log(`🔌 [WS] WebSocket closed. Code: ${event.code}, Reason: ${event.reason}`);
         if (!prototypeId && event.code !== 1000) {
           reject(new Error('WebSocket connection closed unexpectedly'));
         }
@@ -230,7 +239,7 @@ export class SimpleApiClient {
     
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
       try {
-        console.log(`🔄 Attempt ${attempt + 1}/${maxRetries + 1} to fetch: ${url}`);
+        log(`🔄 Attempt ${attempt + 1}/${maxRetries + 1} to fetch: ${url}`);
         
         const response = await fetch(url, {
           ...options,
@@ -245,12 +254,12 @@ export class SimpleApiClient {
         }
         
         const result = await response.json();
-        console.log(`✅ Fetch successful after ${attempt + 1} attempt(s)`);
+        log(`✅ Fetch successful after ${attempt + 1} attempt(s)`);
         return result;
         
       } catch (error: unknown) {
         const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-        console.warn(`❌ Attempt ${attempt + 1} failed:`, errorMessage);
+        warn(`❌ Attempt ${attempt + 1} failed:`, errorMessage);
         lastError = error instanceof Error ? error : new Error(String(error));
         
         // Don't retry on 4xx errors (client errors)
@@ -261,7 +270,7 @@ export class SimpleApiClient {
         // Wait before retrying (exponential backoff)
         if (attempt < maxRetries) {
           const delay = Math.pow(2, attempt) * 1000; // 1s, 2s, 4s...
-          console.log(`⏳ Waiting ${delay}ms before retry...`);
+          log(`⏳ Waiting ${delay}ms before retry...`);
           await new Promise(resolve => setTimeout(resolve, delay));
         }
       }
@@ -440,7 +449,7 @@ export class SimpleApiClient {
 
   // Health check method for connectivity testing
   async checkHealth(): Promise<{ status: string; timestamp: string }> {
-    console.log(`🏥 Health check to: ${this.baseUrl}/health`);
+    log(`🏥 Health check to: ${this.baseUrl}/health`);
     
     const response = await fetch(`${this.baseUrl}/health`, {
       method: 'GET',
@@ -454,7 +463,7 @@ export class SimpleApiClient {
     }
     
     const result = await response.json();
-    console.log('✅ Health check successful:', result);
+    log('✅ Health check successful:', result);
     return result;
   }
 }
@@ -465,5 +474,5 @@ export const apiClient = new SimpleApiClient();
 // Make apiClient available in browser console for debugging
 if (typeof window !== 'undefined') {
   (window as unknown as Record<string, unknown>).apiClient = apiClient;
-  console.log('🔍 Debug: apiClient available in console as window.apiClient');
+  log('🔍 Debug: apiClient available in console as window.apiClient');
 }
