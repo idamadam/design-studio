@@ -21,33 +21,81 @@ export class PrototypeService {
       };
     }
 
-    const messages: string[] = [];
+    const messages: (string | StreamEvent)[] = [];
     let result: ModificationResult = {
       success: false,
       messages
     };
 
+    // Message deduplication
+    const seenMessages = new Set<string>();
+    let isInCompilationFlow = false;
+    // let lastCompilationError: unknown = null;
+
     try {
       await apiClient.modifyPrototype(prototypeId, command.trim(), async (event: StreamEvent) => {
         if (event.type === 'output' && event.message) {
-          // Collect messages for return value
-          messages.push(event.message);
-          // Stream progress to UI if callback provided
-          onProgress?.(event.message);
+          // Filter out repetitive technical messages during compilation
+          const message = event.message;
+          
+          // Skip duplicate or overly technical messages
+          if (message.includes('Starting Claude SDK') || 
+              message.includes('Claude SDK completed') ||
+              message.includes('Pre-compilation completed') ||
+              message.includes('Progress updates in chat') ||
+              seenMessages.has(message)) {
+            return;
+          }
+          
+          seenMessages.add(message);
+          messages.push(message);
+          onProgress?.(message);
         } 
         else if (event.type === 'error' && event.message) {
-          const errorMessage = `ERROR: ${event.message}`;
+          const errorMessage = `Error: ${event.message}`;
           messages.push(errorMessage);
           onProgress?.(errorMessage);
         } 
-        else if (event.type === 'compilation_error') {
-          // Handle compilation errors
-          const errorMessage = `❌ Build failed: ${event.technicalDetails?.message || 'Compilation error'}`;
-          const suggestionMessage = `🔧 I can try to fix this automatically. Would you like me to attempt a fix?`;
+        else if (event.type === 'compilation_working') {
+          // New friendly compilation working state
+          isInCompilationFlow = true;
+          // lastCompilationError = event.technicalDetails;
           
-          messages.push(errorMessage, suggestionMessage);
+          messages.push(event);
+          if (event.message) {
+            onProgress?.(event.message);
+          }
+        }
+        else if (event.type === 'compilation_fixing') {
+          // Auto-fixing in progress
+          if (isInCompilationFlow && event.message) {
+            messages.push(event);
+            onProgress?.(event.message);
+          }
+        }
+        else if (event.type === 'compilation_retry') {
+          // Retry after fix
+          if (isInCompilationFlow && event.message) {
+            messages.push(event);
+            onProgress?.(event.message);
+          }
+        }
+        else if (event.type === 'compilation_success') {
+          // Compilation succeeded
+          isInCompilationFlow = false;
+          // lastCompilationError = null;
+          
+          messages.push(event);
+          if (event.message) {
+            onProgress?.(event.message);
+          }
+        }
+        else if (event.type === 'compilation_error') {
+          // Handle legacy compilation errors (fallback)
+          const errorMessage = `Build failed: ${event.technicalDetails?.message || 'Compilation error'}`;
+          
+          messages.push(errorMessage);
           onProgress?.(errorMessage);
-          onProgress?.(suggestionMessage);
           
           result = {
             success: false,
@@ -62,13 +110,14 @@ export class PrototypeService {
         else if (event.type === 'complete') {
           // Backend has already compiled and saved to database before sending 'complete'
           // No delay or additional database calls needed
+          isInCompilationFlow = false;
           result = {
             success: true,
             messages: [...messages]
           };
         } 
         else if (event.type === 'failed') {
-          const errorMessage = `❌ Failed to modify prototype: ${event.error || 'Unknown error'}`;
+          const errorMessage = `Failed to modify prototype: ${event.error || 'Unknown error'}`;
           messages.push(errorMessage);
           onProgress?.(errorMessage);
           
@@ -86,7 +135,7 @@ export class PrototypeService {
       return result;
     } catch (error) {
       console.error('Failed to modify prototype:', error);
-      const errorMessage = `❌ Error: ${error instanceof Error ? error.message : 'Failed to modify prototype'}`;
+      const errorMessage = `Error: ${error instanceof Error ? error.message : 'Failed to modify prototype'}`;
       messages.push(errorMessage);
       onProgress?.(errorMessage);
       

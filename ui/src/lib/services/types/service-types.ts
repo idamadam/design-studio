@@ -1,5 +1,7 @@
 // Domain service types for prototype operations
 
+import { StreamEvent } from '@/lib/simple-api-client';
+
 export interface ModificationResult {
   success: boolean;
   updatedPrototype?: unknown; // Will be typed more strictly later
@@ -8,7 +10,7 @@ export interface ModificationResult {
     message: string;
     technicalDetails?: Record<string, unknown>;
   };
-  messages: string[];
+  messages: (string | StreamEvent)[];
 }
 
 export interface CreationResult {
@@ -19,7 +21,7 @@ export interface CreationResult {
     message: string;
     technicalDetails?: Record<string, unknown>;
   };
-  messages: string[];
+  messages: (string | StreamEvent)[];
 }
 
 export interface VersionSwitchResult {
@@ -44,7 +46,7 @@ export interface ErrorRecoveryResult {
     message: string;
     canRetry: boolean;
   };
-  messages: string[];
+  messages: (string | StreamEvent)[];
 }
 
 // Streaming event callback types

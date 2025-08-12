@@ -5,7 +5,7 @@ const creationService = new CreationService();
 
 export interface PrototypeCreationState {
   isCreating: boolean;
-  messages: string[];
+  messages: (string | object)[];
   error: {
     type: 'compilation' | 'runtime' | 'network' | 'unknown';
     message: string;
@@ -16,7 +16,7 @@ export interface PrototypeCreationState {
 
 export function usePrototypeCreation() {
   const [isCreating, setIsCreating] = useState(false);
-  const [messages, setMessages] = useState<string[]>([]);
+  const [messages, setMessages] = useState<(string | object)[]>([]);
   const [error, setError] = useState<PrototypeCreationState['error']>(null);
   const [prototypeId, setPrototypeId] = useState<string | null>(null);
   

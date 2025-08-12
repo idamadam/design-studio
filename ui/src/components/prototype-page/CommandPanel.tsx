@@ -6,7 +6,7 @@ import OutputPanel from './command-panel/OutputPanel';
 import InputPanel from './command-panel/InputPanel';
 
 interface CommandPanelProps {
-  messages: string[];
+  messages: (string | object)[];
   modifying: boolean;
   creating: boolean;
   isCreating: boolean;

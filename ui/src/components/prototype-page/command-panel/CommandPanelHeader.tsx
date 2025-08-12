@@ -1,5 +1,5 @@
 interface CommandPanelHeaderProps {
-  messages: string[];
+  messages: (string | object)[];
   modifying: boolean;
   creating: boolean;
   isCreating: boolean;

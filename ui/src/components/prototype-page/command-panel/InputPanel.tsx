@@ -11,7 +11,7 @@ interface InputPanelProps {
   lastError: Record<string, unknown> | null;
   lastErrorType: 'compilation' | 'runtime' | null;
   modifying: boolean;
-  messages: string[];
+  messages: (string | object)[];
   textareaRef: RefObject<HTMLTextAreaElement | null>;
 }
 

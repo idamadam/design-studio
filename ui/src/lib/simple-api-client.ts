@@ -38,7 +38,7 @@ export interface HistoryMetadata {
 }
 
 export interface StreamEvent {
-  type: 'output' | 'error' | 'complete' | 'failed' | 'connected' | 'compilation_error';
+  type: 'output' | 'error' | 'complete' | 'failed' | 'connected' | 'compilation_error' | 'compilation_working' | 'compilation_fixing' | 'compilation_retry' | 'compilation_success';
   message?: string;
   id?: string;
   error?: string;
@@ -196,6 +196,38 @@ export class SimpleApiClient {
               technicalDetails: parsed.technicalDetails 
             });
             // Don't close WebSocket - user can retry
+          } else if (parsed.type === 'compilation_working') {
+            // Pass compilation working messages through with full structure
+            onUpdate({
+              type: 'compilation_working',
+              message: parsed.message,
+              userMessage: parsed.userMessage,
+              technicalDetails: parsed.technicalDetails
+            });
+          } else if (parsed.type === 'compilation_fixing') {
+            // Pass compilation fixing messages through with full structure
+            onUpdate({
+              type: 'compilation_fixing',
+              message: parsed.message,
+              userMessage: parsed.userMessage,
+              technicalDetails: parsed.technicalDetails
+            });
+          } else if (parsed.type === 'compilation_retry') {
+            // Pass compilation retry messages through with full structure
+            onUpdate({
+              type: 'compilation_retry',
+              message: parsed.message,
+              userMessage: parsed.userMessage,
+              technicalDetails: parsed.technicalDetails
+            });
+          } else if (parsed.type === 'compilation_success') {
+            // Pass compilation success messages through with full structure
+            onUpdate({
+              type: 'compilation_success',
+              message: parsed.message,
+              userMessage: parsed.userMessage,
+              technicalDetails: parsed.technicalDetails
+            });
           } else if (parsed.type === 'connected') {
             // Connection established - log but don't show to user
             log('🔗 [WS] Connection confirmed:', parsed.message);

@@ -1,10 +1,10 @@
 import { RefObject } from 'react';
 import { Button } from '@/components/ui/button';
-import { Loader2 } from 'lucide-react';
+// import { Loader2 } from 'lucide-react';
 import MessageRenderer from '@/components/MessageRenderer';
 
 interface OutputPanelProps {
-  messages: string[];
+  messages: (string | object)[];
   modifying: boolean;
   creating: boolean;
   isCreating: boolean;
@@ -48,9 +48,9 @@ export default function OutputPanel({
           ))}
           {(modifying || creating) && (
             <div className="flex items-center gap-3 p-4 bg-neutral-50 border border-neutral-200 rounded-lg">
-              <Loader2 className="h-4 w-4 text-neutral-600 animate-spin" />
+              <div className="w-4 h-4 rounded-full border-2 border-neutral-400 border-t-transparent animate-spin"></div>
               <span className="text-neutral-700 text-sm font-medium">
-                {creating ? 'Building your prototype...' : 'Making your adjustments...'}
+                {creating ? 'Building prototype...' : 'Applying modifications...'}
               </span>
             </div>
           )}

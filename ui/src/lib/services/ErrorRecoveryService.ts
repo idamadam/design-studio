@@ -22,28 +22,61 @@ export class ErrorRecoveryService {
       };
     }
 
-    const messages: string[] = [];
+    const messages: (string | StreamEvent)[] = [];
     let result: ErrorRecoveryResult = {
       success: false,
       messages
     };
 
-    // Initial progress message
-    const initialMessage = `🔧 Attempting to fix the ${errorType} error...`;
+    // Initial progress message  
+    const initialMessage = `Analyzing ${errorType} error and applying fix...`;
     messages.push(initialMessage);
     onProgress?.(initialMessage);
+
+    // Message deduplication for error recovery
+    const seenMessages = new Set<string>();
 
     try {
       await apiClient.retryWithError(prototypeId, error, async (event: StreamEvent) => {
         if (event.type === 'output' && event.message) {
-          // Stream all output to UI
-          messages.push(event.message);
-          onProgress?.(event.message);
-        } 
+          // Filter out technical noise during error recovery
+          const message = event.message;
+          
+          if (message.includes('Starting Claude SDK') || 
+              message.includes('Claude SDK completed') ||
+              seenMessages.has(message)) {
+            return;
+          }
+          
+          seenMessages.add(message);
+          messages.push(message);
+          onProgress?.(message);
+        }
+        else if (event.type === 'compilation_working') {
+          // Friendly working state during auto-recovery
+          if (event.message) {
+            messages.push(event);
+            onProgress?.(event.message);
+          }
+        }
+        else if (event.type === 'compilation_fixing') {
+          // Auto-fixing in progress
+          if (event.message) {
+            messages.push(event);
+            onProgress?.(event.message);
+          }
+        }
+        else if (event.type === 'compilation_success') {
+          // Compilation succeeded after fix
+          if (event.message) {
+            messages.push(event);
+            onProgress?.(event.message);
+          }
+        }
         else if (event.type === 'complete') {
           // Success - error has been fixed
           // Backend has already compiled and saved to database before sending 'complete'
-          const successMessage = '✅ Fixed! Your prototype should work now.';
+          const successMessage = 'Error resolved successfully.';
           messages.push(successMessage);
           onProgress?.(successMessage);
           
@@ -53,7 +86,7 @@ export class ErrorRecoveryService {
           };
         } 
         else if (event.type === 'error' || event.type === 'failed') {
-          const errorMessage = `❌ Unable to auto-fix: ${event.message || event.error || 'Please try describing the change differently.'}`;
+          const errorMessage = `Unable to resolve automatically: ${event.message || event.error || 'Please try describing the change differently.'}`;
           messages.push(errorMessage);
           onProgress?.(errorMessage);
           
@@ -72,8 +105,8 @@ export class ErrorRecoveryService {
     } catch (error) {
       console.error('Failed to fix error:', error);
       const errorMessage = 'Fix attempt failed. Please try again.';
-      messages.push(`❌ ${errorMessage}`);
-      onProgress?.(`❌ ${errorMessage}`);
+      messages.push(errorMessage);
+      onProgress?.(errorMessage);
       
       return {
         success: false,

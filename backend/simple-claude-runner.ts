@@ -10,6 +10,14 @@ import type { SDKMessage } from '@anthropic-ai/claude-code';
 
 export class SimpleClaudeRunner {
   private tempRoot = '/tmp/design-studio';
+  
+  // Per-operation message tracking to prevent duplicates
+  private operationMessageState = new Map<string, {
+    seenMessages: Set<string>;
+    hasAutoFix: boolean;
+    hasBuildError: boolean;
+    hasCompilationWorking: boolean;
+  }>();
 
   private log(...args: any[]) {
     if (process.env.NODE_ENV !== 'test') {
@@ -90,6 +98,99 @@ export class SimpleClaudeRunner {
   }
 
   /**
+   * Initialize message tracking for a new operation
+   */
+  private initializeOperationMessageState(operationId: string): void {
+    this.operationMessageState.set(operationId, {
+      seenMessages: new Set<string>(),
+      hasAutoFix: false,
+      hasBuildError: false,
+      hasCompilationWorking: false
+    });
+  }
+
+  /**
+   * Clean up message tracking for completed operation
+   */
+  private cleanupOperationMessageState(operationId: string): void {
+    this.operationMessageState.delete(operationId);
+  }
+
+  /**
+   * Intelligent message filtering with per-operation tracking
+   * Prevents duplicate messages and reduces technical noise
+   */
+  private shouldStreamMessage(message: any, operationId: string): boolean {
+    // Always stream important message types
+    if (message.type === 'system' || message.type === 'result' || message.type === 'progress' || message.type === 'assistant') {
+      return true;
+    }
+
+    const operationState = this.operationMessageState.get(operationId);
+    if (!operationState) {
+      // If no state found, create it and allow message
+      this.initializeOperationMessageState(operationId);
+      return this.shouldStreamMessage(message, operationId);
+    }
+
+    // Stream user-facing output messages with smart deduplication
+    if (message.type === 'output') {
+      const content = message.message || message.content || '';
+      
+      // Normalize content for duplicate detection
+      const normalizedContent = content.toLowerCase().trim();
+      
+      // Check for exact duplicates first
+      if (operationState.seenMessages.has(normalizedContent)) {
+        return false;
+      }
+      
+      // Filter repetitive patterns
+      if (normalizedContent.includes('attempting to fix') && normalizedContent.includes('compilation')) {
+        if (operationState.hasAutoFix) {
+          return false;
+        }
+        operationState.hasAutoFix = true;
+      }
+      
+      // Filter duplicate build failures (including similar messages)
+      if (normalizedContent.includes('build failed') || normalizedContent.includes('could not resolve')) {
+        if (operationState.hasBuildError) {
+          return false;
+        }
+        operationState.hasBuildError = true;
+      }
+      
+      // Filter duplicate compilation working messages
+      if (normalizedContent.includes('compilation') && 
+          (normalizedContent.includes('working') || normalizedContent.includes('fixing'))) {
+        if (operationState.hasCompilationWorking) {
+          return false;
+        }
+        operationState.hasCompilationWorking = true;
+      }
+      
+      // Add to seen messages
+      operationState.seenMessages.add(normalizedContent);
+      return true;
+    }
+
+    // Allow tool usage but filter overly verbose ones
+    if (message.type === 'tool_use' || message.type === 'tool_result') {
+      // Allow important tool results, filter overly technical ones
+      return true;
+    }
+
+    // Stream text and other message types
+    if (message.type === 'text' || message.type === 'user') {
+      return true;
+    }
+
+    // Default: allow unknown message types (safer than blocking)
+    return true;
+  }
+
+  /**
    * Execute Claude SDK with consistent streaming, logging, and error handling
    * Abstracts the common pattern used across all Claude invocations
    */
@@ -106,7 +207,8 @@ export class SimpleClaudeRunner {
       abortController: AbortController,
       timeout?: NodeJS.Timeout,
       rawMessages: any[],
-      logPrefix: string
+      logPrefix: string,
+      operationId: string
     }
   ): Promise<{
     success: boolean,
@@ -167,10 +269,15 @@ export class SimpleClaudeRunner {
           }
         }
         
-        // Stream ALL messages to WebSocket (no filtering)
-        const wsData = JSON.stringify(message);
-        this.log(`🔌 [${context.logPrefix}] Sending to client:`, wsData.substring(0, 100) + (wsData.length > 100 ? '...' : ''));
-        ws.send(wsData);
+        // Smart message filtering - only send user-relevant messages
+        const shouldStreamMessage = this.shouldStreamMessage(message, context.operationId);
+        if (shouldStreamMessage) {
+          const wsData = JSON.stringify(message);
+          this.log(`🔌 [${context.logPrefix}] Sending to client:`, wsData.substring(0, 100) + (wsData.length > 100 ? '...' : ''));
+          ws.send(wsData);
+        } else {
+          this.log(`🔌 [${context.logPrefix}] Filtered message:`, message.type, message.subtype || '');
+        }
         
         // Break after result (success or failure)
         if (message.type === 'result') {
@@ -335,19 +442,30 @@ export class SimpleClaudeRunner {
       const compiledCSS = await this.compileTailwindCSS(files, ws);
       
       this.log('✅ [PreCompile] Pre-compilation completed successfully');
+      
+      // Send success message to user
+      if (ws) {
+        ws.send(JSON.stringify({
+          type: 'compilation_success',
+          message: 'Compilation successful'
+        }));
+      }
+      
       return { js: bundledJS, css: compiledCSS };
       
     } catch (error) {
       console.error('❌ [PreCompile] Pre-compilation failed:', error);
       
-      // Send compilation error through WebSocket if available
+      // Send user-friendly compilation status through WebSocket
       if (ws) {
         const phase = error instanceof Error && error.message.includes('CSS') ? 'css' : 'javascript';
         const userMessage = this.getHumanReadableError(error, phase);
         const technicalDetails = this.extractErrorDetails(error);
         
+        // Send friendly compilation working message instead of raw error
         ws.send(JSON.stringify({
-          type: 'compilation_error',
+          type: 'compilation_working',
+          message: `Resolving ${phase} compilation issue...`,
           userMessage,
           technicalDetails: {
             phase,
@@ -371,7 +489,8 @@ export class SimpleClaudeRunner {
     ws: WebSocket, 
     originalSystemPrompt: string,
     abortController: AbortController,
-    rawMessages: any[]
+    rawMessages: any[],
+    operationId?: string
   ): Promise<{js: string, css: string}> {
     let retryCount = 0;
     const maxRetries = 1;
@@ -415,7 +534,10 @@ Original request was: ${originalPrompt}`;
 
           try {
             // Start new Claude process to fix the error
-            ws.send(JSON.stringify({ type: 'output', message: `🔧 Attempting to fix ${errorPhase.toLowerCase()} compilation error...` }));
+            ws.send(JSON.stringify({ 
+              type: 'compilation_fixing', 
+              message: `Applying automatic ${errorPhase.toLowerCase()} fix...` 
+            }));
             
             // Execute Claude SDK with consistent streaming
             const result = await this.executeClaudeWithStreaming(
@@ -430,7 +552,8 @@ Original request was: ${originalPrompt}`;
               {
                 abortController,
                 rawMessages,
-                logPrefix: 'CompilationFix'
+                logPrefix: 'CompilationFix',
+                operationId: `${operationId || 'unknown'}-fix-${retryCount}`
               }
             );
             
@@ -439,7 +562,10 @@ Original request was: ${originalPrompt}`;
             
             // Collect updated files after Claude's fix
             allFiles = await this.collectAllFiles(tempDir);
-            ws.send(JSON.stringify({ type: 'output', message: `✅ Fix attempt completed, retrying compilation...` }));
+            ws.send(JSON.stringify({ 
+              type: 'compilation_retry', 
+              message: `Fix applied, verifying compilation...` 
+            }));
             
           } catch (claudeFixError) {
             this.log('❌ [PreCompileRetry] Claude fix attempt failed:', claudeFixError);
@@ -578,7 +704,8 @@ Original request was: ${originalPrompt}`;
         const technicalDetails = this.extractErrorDetails(error);
         
         ws.send(JSON.stringify({
-          type: 'compilation_error',
+          type: 'compilation_working',
+          message: 'Resolving component compilation issue...',
           userMessage,
           technicalDetails: {
             phase: 'javascript',
@@ -656,7 +783,8 @@ Original request was: ${originalPrompt}`;
         const technicalDetails = this.extractErrorDetails(error);
         
         ws.send(JSON.stringify({
-          type: 'compilation_error',
+          type: 'compilation_working',
+          message: 'Resolving styling compilation issue...',
           userMessage,
           technicalDetails: {
             phase: 'css',
@@ -712,6 +840,9 @@ Original request was: ${originalPrompt}`;
     let errorMessage = '';
     let errorType = '';
     let compilationStartTime: number | null = null;
+
+    // Initialize message tracking for this operation
+    this.initializeOperationMessageState(runId);
 
     const systemPrompt = `Create a React prototype for: "${idea}"
 
@@ -836,7 +967,8 @@ Create a comprehensive, feature-rich prototype that demonstrates the full potent
             abortController,
             timeout,
             rawMessages,
-            logPrefix: 'CreateWS'
+            logPrefix: 'CreateWS',
+            operationId: runId
           }
         );
 
@@ -870,7 +1002,7 @@ Create a comprehensive, feature-rich prototype that demonstrates the full potent
           // Pre-compile JavaScript and CSS with error recovery
           this.log('🔄 [WS] Starting pre-compilation with error recovery...');
           compilationStartTime = Date.now();
-          const compiled = await this.preCompileWithRetry(allFiles, tempDir, idea, ws, systemPrompt, abortController, rawMessages);
+          const compiled = await this.preCompileWithRetry(allFiles, tempDir, idea, ws, systemPrompt, abortController, rawMessages, runId);
           const compilationDuration = Date.now() - compilationStartTime;
           
           // Save to database with all files and compiled assets
@@ -905,6 +1037,34 @@ Create a comprehensive, feature-rich prototype that demonstrates the full potent
             compiledCssSize: compiled.css.length
           });
         } else {
+          // For failed Claude SDK execution, we should still throw to maintain expected behavior
+          if (errorType === 'timeout' || errorType === 'api_error') {
+            // Log failed run to database before throwing
+            await this.logRunData({
+              runId,
+              prototypeId: null,
+              versionId: null,
+              prompt: idea,
+              requestType: 'create',
+              systemPrompt,
+              rawMessages,
+              finalResponse: '',
+              generatedCode: '',
+              success: false,
+              inputTokens,
+              outputTokens,
+              totalCost: this.calculateCost(model, inputTokens, outputTokens),
+              userId,
+              sessionId,
+              provider,
+              model,
+              duration: Date.now() - startTime,
+              errorMessage,
+              errorType
+            });
+            throw new Error(errorMessage);
+          }
+          
           // Log failed run to database
           await this.logRunData({
             runId,
@@ -932,6 +1092,8 @@ Create a comprehensive, feature-rich prototype that demonstrates the full potent
         
         // Cleanup
         await fs.rm(tempDir, { recursive: true, force: true });
+        this.cleanupOperationMessageState(runId);
+        this.cleanupOperationMessageState(runId);
         
         return id;
       } catch (error: any) {
@@ -979,6 +1141,8 @@ Create a comprehensive, feature-rich prototype that demonstrates the full potent
 
         ws.send(JSON.stringify({ type: 'error', message: error.message }));
         await fs.rm(tempDir, { recursive: true, force: true });
+        this.cleanupOperationMessageState(runId);
+        this.cleanupOperationMessageState(runId);
         throw error;
       }
     } catch (error: any) {
@@ -986,6 +1150,7 @@ Create a comprehensive, feature-rich prototype that demonstrates the full potent
       this.log('❌ Unexpected error in runCreateWS:', error);
       ws.send(JSON.stringify({ type: 'error', message: error.message || 'Unexpected error' }));
       await fs.rm(tempDir, { recursive: true, force: true });
+      this.cleanupOperationMessageState(runId);
       throw error;
     }
   }
@@ -1054,6 +1219,9 @@ Create a comprehensive, feature-rich prototype that demonstrates the full potent
     let versionId: string | null = null;
     let parentVersionId: string | null = null;
     let compilationStartTime: number | null = null;
+
+    // Initialize message tracking for this operation
+    this.initializeOperationMessageState(runId);
 
     const systemPrompt = `MODIFICATION REQUEST: ${prompt}
 
@@ -1183,7 +1351,8 @@ The main component is App.tsx, but feel free to create supporting components to 
             abortController,
             timeout,
             rawMessages,
-            logPrefix: 'ModifyWS'
+            logPrefix: 'ModifyWS',
+            operationId: runId
           }
         );
 
@@ -1207,7 +1376,7 @@ The main component is App.tsx, but feel free to create supporting components to 
           // Pre-compile JavaScript and CSS with error recovery
           this.log('🔄 [WS] Starting pre-compilation with error recovery for modified prototype...');
           compilationStartTime = Date.now();
-          const compiled = await this.preCompileWithRetry(allFiles, tempDir, prompt, ws, systemPrompt, abortController, rawMessages);
+          const compiled = await this.preCompileWithRetry(allFiles, tempDir, prompt, ws, systemPrompt, abortController, rawMessages, runId);
           const compilationDuration = Date.now() - compilationStartTime;
           
           versionId = await this.addPrototypeVersion(prototypeId, prompt, allFiles, compiled);
@@ -1269,6 +1438,8 @@ The main component is App.tsx, but feel free to create supporting components to 
         }
         
         await fs.rm(tempDir, { recursive: true, force: true });
+        this.cleanupOperationMessageState(runId);
+        this.cleanupOperationMessageState(runId);
         return;
       } catch (error: any) {
         clearTimeout(timeout);
@@ -1309,6 +1480,7 @@ The main component is App.tsx, but feel free to create supporting components to 
         });
 
         await fs.rm(tempDir, { recursive: true, force: true });
+        this.cleanupOperationMessageState(runId);
       }
     } catch (error: any) {
       // Final catch for any other errors

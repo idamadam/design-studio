@@ -5,7 +5,7 @@ import { ModificationResult } from '@/lib/services/types/service-types';
 interface UsePrototypeModificationResult {
   // State
   isModifying: boolean;
-  messages: string[];
+  messages: (string | object)[];
   command: string;
   lastModificationResult: ModificationResult | null;
   
@@ -21,7 +21,7 @@ interface UsePrototypeModificationResult {
 
 export function usePrototypeModification(): UsePrototypeModificationResult {
   const [isModifying, setIsModifying] = useState(false);
-  const [messages, setMessages] = useState<string[]>([]);
+  const [messages, setMessages] = useState<(string | object)[]>([]);
   const [command, setCommand] = useState('');
   const [lastModificationResult, setLastModificationResult] = useState<ModificationResult | null>(null);
   

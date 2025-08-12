@@ -20,33 +20,78 @@ export class CreationService {
       };
     }
 
-    const messages: string[] = [];
+    const messages: (string | StreamEvent)[] = [];
     let result: CreationResult = {
       success: false,
       messages
     };
 
+    // Message deduplication
+    const seenMessages = new Set<string>();
+    let isInCompilationFlow = false;
+
     try {
       await apiClient.createPrototype(idea.trim(), async (event: StreamEvent) => {
         if (event.type === 'output' && event.message) {
-          // Collect messages for return value
-          messages.push(event.message);
-          // Stream progress to UI if callback provided
-          onProgress?.(event.message);
+          // Filter out repetitive technical messages during creation
+          const message = event.message;
+          
+          // Skip technical noise and duplicates
+          if (message.includes('Starting Claude SDK') || 
+              message.includes('Claude SDK completed') ||
+              message.includes('Pre-compilation completed') ||
+              message.includes('Progress updates in chat') ||
+              seenMessages.has(message)) {
+            return;
+          }
+          
+          seenMessages.add(message);
+          messages.push(message);
+          onProgress?.(message);
         }
         else if (event.type === 'error' && event.message) {
-          const errorMessage = `ERROR: ${event.message}`;
+          const errorMessage = `Error: ${event.message}`;
           messages.push(errorMessage);
           onProgress?.(errorMessage);
         }
-        else if (event.type === 'compilation_error') {
-          // Handle compilation errors during creation - show in chat
-          const errorMessage = `❌ Build failed: ${event.technicalDetails?.message || 'Compilation error'}`;
-          const suggestionMessage = `🔧 I can try to fix this automatically. Should I attempt a fix?`;
+        else if (event.type === 'compilation_working') {
+          // New friendly compilation working state during creation
+          isInCompilationFlow = true;
           
-          messages.push(errorMessage, suggestionMessage);
+          messages.push(event);
+          if (event.message) {
+            onProgress?.(event.message);
+          }
+        }
+        else if (event.type === 'compilation_fixing') {
+          // Auto-fixing during creation
+          if (isInCompilationFlow && event.message) {
+            messages.push(event);
+            onProgress?.(event.message);
+          }
+        }
+        else if (event.type === 'compilation_retry') {
+          // Retry after fix during creation
+          if (isInCompilationFlow && event.message) {
+            messages.push(event);
+            onProgress?.(event.message);
+          }
+        }
+        else if (event.type === 'compilation_success') {
+          // Compilation succeeded during creation
+          isInCompilationFlow = false;
+          
+          messages.push(event);
+          if (event.message) {
+            onProgress?.(event.message);
+          }
+        }
+        else if (event.type === 'compilation_error') {
+          // Handle legacy compilation errors during creation (fallback)
+          const errorMessage = `Build failed: ${event.technicalDetails?.message || 'Compilation error'}`;
+          
+          messages.push(errorMessage);
           onProgress?.(errorMessage);
-          onProgress?.(suggestionMessage);
           
           result = {
             success: false,
@@ -61,6 +106,7 @@ export class CreationService {
         else if (event.type === 'complete' && event.id) {
           // Backend has already compiled and saved to database before sending 'complete'
           // Success - prototype created successfully
+          isInCompilationFlow = false;
           result = {
             success: true,
             prototypeId: event.id,
@@ -68,7 +114,7 @@ export class CreationService {
           };
         }
         else if (event.type === 'failed') {
-          const errorMessage = `❌ Failed to create prototype: ${event.error || 'Unknown error'}`;
+          const errorMessage = `Failed to create prototype: ${event.error || 'Unknown error'}`;
           messages.push(errorMessage);
           onProgress?.(errorMessage);
           
@@ -86,7 +132,7 @@ export class CreationService {
       return result;
     } catch (error) {
       console.error('Failed to create prototype:', error);
-      const errorMessage = `❌ Error: ${error instanceof Error ? error.message : 'Failed to create prototype'}`;
+      const errorMessage = `Error: ${error instanceof Error ? error.message : 'Failed to create prototype'}`;
       messages.push(errorMessage);
       onProgress?.(errorMessage);
       
