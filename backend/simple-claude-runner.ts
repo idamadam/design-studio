@@ -2,22 +2,22 @@ import { WebSocket } from 'ws';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { randomUUID } from 'crypto';
-import { build } from 'esbuild';
-import postcss from 'postcss';
-import tailwindcss from 'tailwindcss';
-import autoprefixer from 'autoprefixer';
 import type { SDKMessage } from '@anthropic-ai/claude-code';
+import { CompilationService, ClaudeStreamingService } from './services';
+import type { RunData } from './types';
 
 export class SimpleClaudeRunner {
   private tempRoot = '/tmp/design-studio';
-  
-  // Per-operation message tracking to prevent duplicates
-  private operationMessageState = new Map<string, {
-    seenMessages: Set<string>;
-    hasAutoFix: boolean;
-    hasBuildError: boolean;
-    hasCompilationWorking: boolean;
-  }>();
+  private compilationService: CompilationService;
+  private claudeStreamingService: ClaudeStreamingService;
+
+  constructor(
+    compilationService?: CompilationService,
+    claudeStreamingService?: ClaudeStreamingService
+  ) {
+    this.compilationService = compilationService || new CompilationService();
+    this.claudeStreamingService = claudeStreamingService || new ClaudeStreamingService();
+  }
 
   private log(...args: any[]) {
     if (process.env.NODE_ENV !== 'test') {
@@ -45,34 +45,66 @@ export class SimpleClaudeRunner {
     return (inputTokens * rates.input) + (outputTokens * rates.output);
   }
 
-  private async logRunData(data: {
-    runId: string;
-    prototypeId: string | null;
-    versionId: string | null;
-    parentVersionId?: string | null;
-    prompt: string;
-    requestType: 'create' | 'modify';
-    systemPrompt: string;
-    rawMessages: SDKMessage[];
-    finalResponse: string;
-    generatedCode: string;
-    success: boolean;
-    inputTokens: number;
-    outputTokens: number;
-    totalCost: number;
-    userId?: string | null;
-    sessionId?: string | null;
-    provider?: string;
-    model?: string;
-    duration: number;
-    compilationDuration?: number;
-    errorMessage?: string;
-    errorType?: string;
-    generatedFilesCount?: number;
-    generatedFilesPaths?: string[];
-    compiledJsSize?: number;
-    compiledCssSize?: number;
-  }): Promise<void> {
+  private buildRunData(
+    context: {
+      runId: string;
+      prototypeId: string | null;
+      versionId: string | null;
+      prompt: string;
+      requestType: 'create' | 'modify';
+      systemPrompt: string;
+      rawMessages: any[];
+      startTime: number;
+      model: string;
+      inputTokens: number;
+      outputTokens: number;
+      provider: string;
+      userId?: string | null;
+      sessionId?: string | null;
+      parentVersionId?: string | null;
+    },
+    result: {
+      success: boolean;
+      finalResponse?: string;
+      generatedCode?: string;
+      compilationDuration?: number;
+      allFiles?: Record<string, string>;
+      compiled?: { js: string; css: string };
+      errorMessage?: string;
+      errorType?: string;
+    }
+  ): RunData {
+    return {
+      runId: context.runId,
+      prototypeId: context.prototypeId,
+      versionId: context.versionId,
+      parentVersionId: context.parentVersionId,
+      prompt: context.prompt,
+      requestType: context.requestType,
+      systemPrompt: context.systemPrompt,
+      rawMessages: context.rawMessages,
+      finalResponse: result.finalResponse || '',
+      generatedCode: result.generatedCode || '',
+      success: result.success,
+      inputTokens: context.inputTokens,
+      outputTokens: context.outputTokens,
+      totalCost: this.calculateCost(context.model, context.inputTokens, context.outputTokens),
+      userId: context.userId,
+      sessionId: context.sessionId,
+      provider: context.provider,
+      model: context.model,
+      duration: Date.now() - context.startTime,
+      compilationDuration: result.compilationDuration,
+      errorMessage: result.errorMessage,
+      errorType: result.errorType,
+      generatedFilesCount: result.allFiles ? Object.keys(result.allFiles).length : undefined,
+      generatedFilesPaths: result.allFiles ? Object.keys(result.allFiles) : undefined,
+      compiledJsSize: result.compiled?.js.length,
+      compiledCssSize: result.compiled?.css.length
+    };
+  }
+
+  private async logRunData(data: RunData): Promise<void> {
     try {
       const { SimpleDatabase } = await import('./simple-database');
       const db = new SimpleDatabase(); // Will use DB_PATH env var if set
@@ -88,234 +120,6 @@ export class SimpleClaudeRunner {
     } catch (error) {
       console.error('❌ [RunTracking] Failed to log run data:', error);
     }
-  }
-
-  private async getClaudeQuery() {
-    // Use Function constructor to prevent TypeScript from transforming the import
-    const importClaudeCode = new Function('return import("@anthropic-ai/claude-code")');
-    const { query } = await importClaudeCode();
-    return query;
-  }
-
-  /**
-   * Initialize message tracking for a new operation
-   */
-  private initializeOperationMessageState(operationId: string): void {
-    this.operationMessageState.set(operationId, {
-      seenMessages: new Set<string>(),
-      hasAutoFix: false,
-      hasBuildError: false,
-      hasCompilationWorking: false
-    });
-  }
-
-  /**
-   * Clean up message tracking for completed operation
-   */
-  private cleanupOperationMessageState(operationId: string): void {
-    this.operationMessageState.delete(operationId);
-  }
-
-  /**
-   * Intelligent message filtering with per-operation tracking
-   * Prevents duplicate messages and reduces technical noise
-   */
-  private shouldStreamMessage(message: any, operationId: string): boolean {
-    // Always stream important message types
-    if (message.type === 'system' || message.type === 'result' || message.type === 'progress' || message.type === 'assistant') {
-      return true;
-    }
-
-    const operationState = this.operationMessageState.get(operationId);
-    if (!operationState) {
-      // If no state found, create it and allow message
-      this.initializeOperationMessageState(operationId);
-      return this.shouldStreamMessage(message, operationId);
-    }
-
-    // Stream user-facing output messages with smart deduplication
-    if (message.type === 'output') {
-      const content = message.message || message.content || '';
-      
-      // Normalize content for duplicate detection
-      const normalizedContent = content.toLowerCase().trim();
-      
-      // Check for exact duplicates first
-      if (operationState.seenMessages.has(normalizedContent)) {
-        return false;
-      }
-      
-      // Filter repetitive patterns
-      if (normalizedContent.includes('attempting to fix') && normalizedContent.includes('compilation')) {
-        if (operationState.hasAutoFix) {
-          return false;
-        }
-        operationState.hasAutoFix = true;
-      }
-      
-      // Filter duplicate build failures (including similar messages)
-      if (normalizedContent.includes('build failed') || normalizedContent.includes('could not resolve')) {
-        if (operationState.hasBuildError) {
-          return false;
-        }
-        operationState.hasBuildError = true;
-      }
-      
-      // Filter duplicate compilation working messages
-      if (normalizedContent.includes('compilation') && 
-          (normalizedContent.includes('working') || normalizedContent.includes('fixing'))) {
-        if (operationState.hasCompilationWorking) {
-          return false;
-        }
-        operationState.hasCompilationWorking = true;
-      }
-      
-      // Add to seen messages
-      operationState.seenMessages.add(normalizedContent);
-      return true;
-    }
-
-    // Allow tool usage but filter overly verbose ones
-    if (message.type === 'tool_use' || message.type === 'tool_result') {
-      // Allow important tool results, filter overly technical ones
-      return true;
-    }
-
-    // Stream text and other message types
-    if (message.type === 'text' || message.type === 'user') {
-      return true;
-    }
-
-    // Default: allow unknown message types (safer than blocking)
-    return true;
-  }
-
-  /**
-   * Execute Claude SDK with consistent streaming, logging, and error handling
-   * Abstracts the common pattern used across all Claude invocations
-   */
-  private async executeClaudeWithStreaming(
-    prompt: string,
-    options: {
-      cwd: string,
-      permissionMode: string,
-      allowedTools: string[],
-      model: string
-    },
-    ws: WebSocket,
-    context: {
-      abortController: AbortController,
-      timeout?: NodeJS.Timeout,
-      rawMessages: any[],
-      logPrefix: string,
-      operationId: string
-    }
-  ): Promise<{
-    success: boolean,
-    inputTokens: number,
-    outputTokens: number,
-    model: string,
-    sessionId: string | null,
-    finalResponse: string,
-    errorMessage?: string,
-    errorType?: string
-  }> {
-    let success = false;
-    let inputTokens = 0;
-    let outputTokens = 0;
-    let model = '';
-    let sessionId: string | null = null;
-    let finalResponse = '';
-    let errorMessage = '';
-    let errorType = '';
-
-    try {
-      const query = await this.getClaudeQuery();
-      for await (const message of query({
-        prompt,
-        abortController: context.abortController,
-        options
-      })) {
-        if (context.timeout) {
-          clearTimeout(context.timeout);
-        }
-        
-        this.log(`📤 Claude SDK message (${context.logPrefix}):`, message.type);
-        
-        // Capture all messages for run tracking
-        context.rawMessages.push(message);
-        
-        // Extract session and model info from system message
-        if (message.type === 'system' && message.subtype === 'init') {
-          model = message.model;
-          sessionId = message.session_id;
-        }
-        
-        // Extract final usage and cost from result message
-        if (message.type === 'result') {
-          sessionId = message.session_id;
-          if (message.subtype === 'success') {
-            inputTokens = message.usage.input_tokens;
-            outputTokens = message.usage.output_tokens;
-            finalResponse = message.result;
-            success = true;
-          } else {
-            // Handle error result
-            success = false;
-            errorMessage = `SDK Error: ${message.subtype || 'unknown'}`;
-            errorType = message.subtype?.startsWith('error_') ? message.subtype.replace('error_', '') : 'unknown';
-            inputTokens = message.usage?.input_tokens || 0;
-            outputTokens = message.usage?.output_tokens || 0;
-          }
-        }
-        
-        // Smart message filtering - only send user-relevant messages
-        const shouldStreamMessage = this.shouldStreamMessage(message, context.operationId);
-        if (shouldStreamMessage) {
-          const wsData = JSON.stringify(message);
-          this.log(`🔌 [${context.logPrefix}] Sending to client:`, wsData.substring(0, 100) + (wsData.length > 100 ? '...' : ''));
-          ws.send(wsData);
-        } else {
-          this.log(`🔌 [${context.logPrefix}] Filtered message:`, message.type, message.subtype || '');
-        }
-        
-        // Break after result (success or failure)
-        if (message.type === 'result') {
-          break;
-        }
-      }
-    } catch (error) {
-      if (context.timeout) {
-        clearTimeout(context.timeout);
-      }
-      
-      success = false;
-      if (error instanceof Error) {
-        if (error.name === 'AbortError') {
-          errorMessage = 'Process aborted by timeout';
-          errorType = 'timeout';
-        } else {
-          errorMessage = error.message;
-          errorType = 'api_error';
-        }
-      } else {
-        errorMessage = 'Unknown error';
-        errorType = 'unknown';
-      }
-      
-      this.log(`❌ Claude SDK error (${context.logPrefix}):`, error);
-    }
-
-    return {
-      success,
-      inputTokens,
-      outputTokens,
-      model,
-      sessionId,
-      finalResponse,
-      errorMessage,
-      errorType
-    };
   }
 
   private async collectAllFiles(tempDir: string): Promise<Record<string, string>> {
@@ -357,129 +161,6 @@ export class SimpleClaudeRunner {
   }
 
   /**
-   * Convert technical errors to user-friendly messages
-   */
-  private getHumanReadableError(error: any, phase: 'javascript' | 'css' = 'javascript'): string {
-    const errorMsg = error.message || error.toString();
-    
-    // JavaScript/TypeScript errors
-    if (phase === 'javascript') {
-      if (errorMsg.includes('Cannot find module') || errorMsg.includes("Cannot resolve")) {
-        return 'A component dependency is missing';
-      }
-      if (errorMsg.includes('Unexpected token') || errorMsg.includes('Unexpected identifier')) {
-        return 'The component structure needs adjustment';
-      }
-      if (errorMsg.includes('is not defined') || errorMsg.includes('is not declared')) {
-        return 'A required element is missing';
-      }
-      if (errorMsg.includes('Missing semicolon') || errorMsg.includes('Declaration or statement expected')) {
-        return 'The code syntax needs a small fix';
-      }
-      if (errorMsg.includes('Cannot read') || errorMsg.includes('Cannot access')) {
-        return 'The component is trying to use something that isn\'t available';
-      }
-      return 'The component code needs adjustment';
-    }
-    
-    // CSS/Tailwind errors
-    if (phase === 'css') {
-      if (errorMsg.includes('Unknown at rule') || errorMsg.includes('Unknown property')) {
-        return 'The styling syntax needs correction';
-      }
-      if (errorMsg.includes('Invalid value') || errorMsg.includes('Expected')) {
-        return 'A style value needs adjustment';
-      }
-      return 'The component styling needs adjustment';
-    }
-    
-    return 'Your prototype needs a quick adjustment';
-  }
-
-  /**
-   * Extract detailed error information from various error types
-   */
-  private extractErrorDetails(error: any): { file?: string; line?: number; column?: number; text?: string } {
-    const details: any = {};
-    
-    // esbuild error format
-    if (error.errors && Array.isArray(error.errors) && error.errors.length > 0) {
-      const firstError = error.errors[0];
-      if (firstError.location) {
-        details.file = firstError.location.file;
-        details.line = firstError.location.line;
-        details.column = firstError.location.column;
-        details.text = firstError.text;
-      }
-      details.message = firstError.text || error.message;
-    }
-    // Standard error with stack
-    else if (error.stack) {
-      const stackLines = error.stack.split('\n');
-      const match = stackLines[1]?.match(/at.*\((.+):(\d+):(\d+)\)/);
-      if (match) {
-        details.file = match[1];
-        details.line = parseInt(match[2]);
-        details.column = parseInt(match[3]);
-      }
-    }
-    
-    return details;
-  }
-
-  /**
-   * Pre-compile prototype files to JavaScript bundle and CSS
-   * This runs immediately after Claude finishes and before saving to database
-   */
-  private async preCompilePrototype(files: Record<string, string>, ws?: WebSocket): Promise<{js: string, css: string}> {
-    this.log('📦 [PreCompile] Starting pre-compilation for prototype files...');
-    
-    try {
-      // Step 1: Bundle JavaScript with esbuild
-      const bundledJS = await this.bundleJavaScript(files, ws);
-      
-      // Step 2: Compile CSS with Tailwind
-      const compiledCSS = await this.compileTailwindCSS(files, ws);
-      
-      this.log('✅ [PreCompile] Pre-compilation completed successfully');
-      
-      // Send success message to user
-      if (ws) {
-        ws.send(JSON.stringify({
-          type: 'compilation_success',
-          message: 'Compilation successful'
-        }));
-      }
-      
-      return { js: bundledJS, css: compiledCSS };
-      
-    } catch (error) {
-      console.error('❌ [PreCompile] Pre-compilation failed:', error);
-      
-      // Send user-friendly compilation status through WebSocket
-      if (ws) {
-        const phase = error instanceof Error && error.message.includes('CSS') ? 'css' : 'javascript';
-        const userMessage = this.getHumanReadableError(error, phase);
-        const technicalDetails = this.extractErrorDetails(error);
-        
-        // Send friendly compilation working message instead of raw error
-        ws.send(JSON.stringify({
-          type: 'compilation_working',
-          message: `Resolving ${phase} compilation issue...`,
-          userMessage,
-          technicalDetails: {
-            phase,
-            message: error instanceof Error ? error.message : 'Unknown error',
-            ...technicalDetails
-          }
-        }));
-      }
-      
-      throw new Error(`Pre-compilation failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
-    }
-  }
-
-  /**
    * Pre-compile with automatic error recovery - gives Claude one chance to fix compilation errors
    */
   private async preCompileWithRetry(
@@ -498,7 +179,7 @@ export class SimpleClaudeRunner {
     while (retryCount <= maxRetries) {
       try {
         this.log(`📦 [PreCompileRetry] Compilation attempt ${retryCount + 1}/${maxRetries + 1}`);
-        return await this.preCompilePrototype(allFiles, ws);
+        return await this.compilationService.preCompilePrototype(allFiles, ws);
       } catch (compilationError) {
         this.log('❌ [PreCompileRetry] Compilation failed:', compilationError);
         
@@ -540,7 +221,7 @@ Original request was: ${originalPrompt}`;
             }));
             
             // Execute Claude SDK with consistent streaming
-            const result = await this.executeClaudeWithStreaming(
+            const result = await this.claudeStreamingService.executeClaudeWithStreaming(
               errorFixingSystemPrompt + '\n\n' + fixPrompt,
               {
                 cwd: tempDir,
@@ -584,223 +265,6 @@ Original request was: ${originalPrompt}`;
     throw new Error('Unexpected end of preCompileWithRetry');
   }
 
-  /**
-   * Bundle all prototype files into a single JavaScript module using esbuild
-   */
-  private async bundleJavaScript(files: Record<string, string>, ws?: WebSocket): Promise<string> {
-    this.log('🔧 [Bundle] Bundling JavaScript files...');
-    
-    // Create temporary directory for bundling
-    const tempBundleDir = path.join(this.tempRoot, 'bundle-' + randomUUID());
-    await fs.mkdir(tempBundleDir, { recursive: true });
-    
-    try {
-      // Write all prototype files to temp directory
-      for (const [fileName, sourceCode] of Object.entries(files)) {
-        const fullPath = path.join(tempBundleDir, fileName);
-        await fs.mkdir(path.dirname(fullPath), { recursive: true });
-        
-        await fs.writeFile(fullPath, sourceCode);
-      }
-      
-      // Find entry point (App.tsx or first .tsx file)
-      const entryPoint = files['App.tsx'] ? 'App.tsx' : 
-                        files['src/App.tsx'] ? 'src/App.tsx' :
-                        Object.keys(files).find(f => f.endsWith('.tsx')) || Object.keys(files)[0];
-      
-      if (!entryPoint) {
-        throw new Error('No entry point found in prototype files');
-      }
-      
-      this.log(`🎯 [Bundle] Using entry point: ${entryPoint}`);
-      
-      // Bundle with esbuild
-      const result = await build({
-        entryPoints: [path.join(tempBundleDir, entryPoint)],
-        bundle: true,
-        format: 'esm',
-        target: 'es2020',
-        jsx: 'automatic', // Use React 17+ automatic JSX transform (handles imports better)
-        jsxImportSource: 'react', // Explicitly set React as the JSX import source
-        
-        // Path resolution for components AND React consolidation
-        alias: {
-          '@/components/ui': path.join(process.cwd(), 'components/ui'),
-          '@/lib': path.join(process.cwd(), 'lib'),
-          // Ensure all React imports resolve to the same external instance
-          'react': 'react',
-          'react-dom': 'react-dom',
-        },
-        
-        // Keep all external dependencies external (will be loaded from CDN)
-        external: [
-          'react', 
-          'react-dom',
-          'react/jsx-runtime', // Needed for automatic JSX transform
-          'framer-motion',
-          'lucide-react',
-          'sonner',
-          // Radix UI components (explicit list instead of wildcard)
-          '@radix-ui/react-slot',
-          '@radix-ui/react-avatar',
-          '@radix-ui/react-checkbox',
-          '@radix-ui/react-dialog',
-          '@radix-ui/react-dropdown-menu',
-          '@radix-ui/react-popover',
-          '@radix-ui/react-tabs',
-          '@radix-ui/react-select',
-          '@radix-ui/react-label',
-          '@radix-ui/react-switch',
-          '@radix-ui/react-tooltip',
-          '@radix-ui/react-accordion',
-          '@radix-ui/react-alert-dialog',
-          '@radix-ui/react-aspect-ratio',
-          '@radix-ui/react-collapsible',
-          '@radix-ui/react-menubar',
-          '@radix-ui/react-navigation-menu',
-          '@radix-ui/react-progress',
-          '@radix-ui/react-radio-group',
-          '@radix-ui/react-scroll-area',
-          '@radix-ui/react-separator',
-          '@radix-ui/react-slider',
-          '@radix-ui/react-toggle',
-          '@radix-ui/react-toggle-group',
-          // Other dependencies
-          'class-variance-authority',
-          'clsx',
-          'tailwind-merge',
-          'date-fns',
-          'react-day-picker',
-          'react-hook-form',
-          'zod',
-          '@hookform/resolvers',
-          '@hookform/resolvers/zod',
-          '@tanstack/react-query',
-          'axios',
-          'recharts',
-          'react-hot-toast',
-          'cmdk',
-          'vaul',
-          '@faker-js/faker'
-        ],
-        
-        write: false,
-        metafile: true,
-      });
-      
-      if (!result.outputFiles || result.outputFiles.length === 0) {
-        throw new Error('esbuild produced no output files');
-      }
-      
-      const bundledCode = result.outputFiles[0].text;
-      this.log(`✅ [Bundle] Bundling completed: ${bundledCode.length} chars`);
-      
-      return bundledCode;
-      
-    } catch (error) {
-      // Enhanced error handling for bundling failures
-      if (ws) {
-        const userMessage = this.getHumanReadableError(error, 'javascript');
-        const technicalDetails = this.extractErrorDetails(error);
-        
-        ws.send(JSON.stringify({
-          type: 'compilation_working',
-          message: 'Resolving component compilation issue...',
-          userMessage,
-          technicalDetails: {
-            phase: 'javascript',
-            message: error instanceof Error ? error.message : 'Unknown error',
-            ...technicalDetails
-          }
-        }));
-      }
-      throw error;
-    } finally {
-      // Cleanup temp directory
-      await fs.rm(tempBundleDir, { recursive: true, force: true });
-    }
-  }
-
-  /**
-   * Compile Tailwind CSS from all source files
-   */
-  private async compileTailwindCSS(files: Record<string, string>, ws?: WebSocket): Promise<string> {
-    this.log('🎨 [CSS] Compiling Tailwind CSS...');
-    
-    try {
-      // Combine all source code for Tailwind content scanning
-      const allSourceCode = Object.values(files).join('\n');
-      
-      // Also include shadcn components for complete scanning
-      const shadcnComponentsDir = path.join(process.cwd(), 'components/ui');
-      const shadcnComponents: string[] = [];
-      
-      try {
-        const componentFiles = await fs.readdir(shadcnComponentsDir);
-        for (const file of componentFiles) {
-          if (file.endsWith('.tsx')) {
-            const componentPath = path.join(shadcnComponentsDir, file);
-            const componentCode = await fs.readFile(componentPath, 'utf-8');
-            shadcnComponents.push(componentCode);
-          }
-        }
-      } catch (error) {
-        console.warn('⚠️ [CSS] Could not read shadcn components:', error);
-      }
-      
-      const completeSourceCode = [allSourceCode, ...shadcnComponents].join('\n');
-      
-      // Create dynamic Tailwind config
-      const tailwindConfig = {
-        content: [
-          { raw: completeSourceCode, extension: 'tsx' }
-        ],
-        theme: {
-          extend: {},
-        },
-        plugins: [],
-      };
-      
-      // Process CSS with PostCSS + Tailwind
-      const css = '@tailwind base;\n@tailwind components;\n@tailwind utilities;';
-      
-      const result = await postcss([
-        tailwindcss(tailwindConfig),
-        autoprefixer,
-      ]).process(css, { from: undefined });
-      
-      this.log(`✅ [CSS] CSS compilation completed: ${result.css.length} chars`);
-      return result.css;
-      
-    } catch (error) {
-      if (process.env.NODE_ENV !== 'test') {
-        console.error('❌ [CSS] CSS compilation failed:', error);
-      }
-      
-      // Enhanced error handling for CSS compilation failures
-      if (ws) {
-        const userMessage = this.getHumanReadableError(error, 'css');
-        const technicalDetails = this.extractErrorDetails(error);
-        
-        ws.send(JSON.stringify({
-          type: 'compilation_working',
-          message: 'Resolving styling compilation issue...',
-          userMessage,
-          technicalDetails: {
-            phase: 'css',
-            message: error instanceof Error ? error.message : 'Unknown error',
-            ...technicalDetails
-          }
-        }));
-      }
-      
-      throw error;
-    }
-  }
-
-  // NOTE: SSE methods removed - prototype creation/modification now handled via WebSocket
-  // See runCreateWS() and runModifyWS() methods below
-
   private async savePrototype(id: string, title: string, code: string, description?: string, files?: Record<string, string>, compiled?: {js: string, css: string}): Promise<string> {
     const { SimpleDatabase } = await import('./simple-database');
     const db = new SimpleDatabase(); // Will use DB_PATH env var if set
@@ -842,7 +306,7 @@ Original request was: ${originalPrompt}`;
     let compilationStartTime: number | null = null;
 
     // Initialize message tracking for this operation
-    this.initializeOperationMessageState(runId);
+    this.claudeStreamingService.initializeOperationMessageState(runId);
 
     const systemPrompt = `Create a React prototype for: "${idea}"
 
@@ -954,7 +418,7 @@ Create a comprehensive, feature-rich prototype that demonstrates the full potent
 
       try {
         // Execute Claude SDK with streaming
-        const result = await this.executeClaudeWithStreaming(
+        const result = await this.claudeStreamingService.executeClaudeWithStreaming(
           systemPrompt,
           {
             cwd: tempDir,
@@ -1011,89 +475,46 @@ Create a comprehensive, feature-rich prototype that demonstrates the full potent
           ws.send(JSON.stringify({ type: 'complete', id }));
           
           // Log successful run to database
-          await this.logRunData({
-            runId,
-            prototypeId: id,
-            versionId: versionId,
-            prompt: idea,
-            requestType: 'create',
-            systemPrompt,
-            rawMessages,
+          const context = { runId, prototypeId: id, versionId, prompt: idea, requestType: 'create' as const, 
+                           systemPrompt, rawMessages, startTime, model, inputTokens, outputTokens, 
+                           provider, userId, sessionId };
+          await this.logRunData(this.buildRunData(context, {
+            success: true,
             finalResponse,
             generatedCode: mainCode,
-            success: true,
-            inputTokens,
-            outputTokens,
-            totalCost: this.calculateCost(model, inputTokens, outputTokens),
-            userId,
-            sessionId,
-            provider,
-            model,
-            duration: Date.now() - startTime,
             compilationDuration,
-            generatedFilesCount: Object.keys(allFiles).length,
-            generatedFilesPaths: Object.keys(allFiles),
-            compiledJsSize: compiled.js.length,
-            compiledCssSize: compiled.css.length
-          });
+            allFiles,
+            compiled
+          }));
         } else {
           // For failed Claude SDK execution, we should still throw to maintain expected behavior
           if (errorType === 'timeout' || errorType === 'api_error') {
             // Log failed run to database before throwing
-            await this.logRunData({
-              runId,
-              prototypeId: null,
-              versionId: null,
-              prompt: idea,
-              requestType: 'create',
-              systemPrompt,
-              rawMessages,
-              finalResponse: '',
-              generatedCode: '',
+            const failContext = { runId, prototypeId: null, versionId: null, prompt: idea, requestType: 'create' as const, 
+                                  systemPrompt, rawMessages, startTime, model, inputTokens, outputTokens, 
+                                  provider, userId, sessionId };
+            await this.logRunData(this.buildRunData(failContext, {
               success: false,
-              inputTokens,
-              outputTokens,
-              totalCost: this.calculateCost(model, inputTokens, outputTokens),
-              userId,
-              sessionId,
-              provider,
-              model,
-              duration: Date.now() - startTime,
               errorMessage,
               errorType
-            });
+            }));
             throw new Error(errorMessage);
           }
           
           // Log failed run to database
-          await this.logRunData({
-            runId,
-            prototypeId: null,
-            versionId: null,
-            prompt: idea,
-            requestType: 'create',
-            systemPrompt,
-            rawMessages,
-            finalResponse: '',
-            generatedCode: '',
+          const failContext2 = { runId, prototypeId: null, versionId: null, prompt: idea, requestType: 'create' as const, 
+                                 systemPrompt, rawMessages, startTime, model, inputTokens, outputTokens, 
+                                 provider, userId, sessionId };
+          await this.logRunData(this.buildRunData(failContext2, {
             success: false,
-            inputTokens,
-            outputTokens,
-            totalCost: this.calculateCost(model, inputTokens, outputTokens),
-            userId,
-            sessionId,
-            provider,
-            model,
-            duration: Date.now() - startTime,
             errorMessage,
             errorType
-          });
+          }));
         }
         
         // Cleanup
         await fs.rm(tempDir, { recursive: true, force: true });
-        this.cleanupOperationMessageState(runId);
-        this.cleanupOperationMessageState(runId);
+        this.claudeStreamingService.cleanupOperationMessageState(runId);
         
         return id;
       } catch (error: any) {
@@ -1116,33 +537,18 @@ Create a comprehensive, feature-rich prototype that demonstrates the full potent
         }
 
         // Single logging point for all errors
-        await this.logRunData({
-          runId,
-          prototypeId: null,
-          versionId: null,
-          prompt: idea,
-          requestType: 'create',
-          systemPrompt,
-          rawMessages,
-          finalResponse: '',
-          generatedCode: '',
+        const errorContext = { runId, prototypeId: null, versionId: null, prompt: idea, requestType: 'create' as const, 
+                               systemPrompt, rawMessages, startTime, model, inputTokens, outputTokens, 
+                               provider, userId, sessionId };
+        await this.logRunData(this.buildRunData(errorContext, {
           success: false,
-          inputTokens,
-          outputTokens,
-          totalCost: this.calculateCost(model, inputTokens, outputTokens),
-          userId,
-          sessionId,
-          provider,
-          model,
-          duration: Date.now() - startTime,
           errorMessage,
           errorType
-        });
+        }));
 
         ws.send(JSON.stringify({ type: 'error', message: error.message }));
         await fs.rm(tempDir, { recursive: true, force: true });
-        this.cleanupOperationMessageState(runId);
-        this.cleanupOperationMessageState(runId);
+        this.claudeStreamingService.cleanupOperationMessageState(runId);
         throw error;
       }
     } catch (error: any) {
@@ -1150,7 +556,7 @@ Create a comprehensive, feature-rich prototype that demonstrates the full potent
       this.log('❌ Unexpected error in runCreateWS:', error);
       ws.send(JSON.stringify({ type: 'error', message: error.message || 'Unexpected error' }));
       await fs.rm(tempDir, { recursive: true, force: true });
-      this.cleanupOperationMessageState(runId);
+      this.claudeStreamingService.cleanupOperationMessageState(runId);
       throw error;
     }
   }
@@ -1221,7 +627,7 @@ Create a comprehensive, feature-rich prototype that demonstrates the full potent
     let compilationStartTime: number | null = null;
 
     // Initialize message tracking for this operation
-    this.initializeOperationMessageState(runId);
+    this.claudeStreamingService.initializeOperationMessageState(runId);
 
     const systemPrompt = `MODIFICATION REQUEST: ${prompt}
 
@@ -1338,7 +744,7 @@ The main component is App.tsx, but feel free to create supporting components to 
 
       try {
         // Execute Claude SDK with streaming
-        const result = await this.executeClaudeWithStreaming(
+        const result = await this.claudeStreamingService.executeClaudeWithStreaming(
           systemPrompt,
           {
             cwd: tempDir,
@@ -1384,62 +790,31 @@ The main component is App.tsx, but feel free to create supporting components to 
           ws.send(JSON.stringify({ type: 'complete', id: prototypeId }));
           
           // Log successful run to database
-          await this.logRunData({
-            runId,
-            prototypeId,
-            versionId,
-            parentVersionId,
-            prompt,
-            requestType: 'modify',
-            systemPrompt,
-            rawMessages,
+          const modifyContext = { runId, prototypeId, versionId, prompt, requestType: 'modify' as const, 
+                                  systemPrompt, rawMessages, startTime, model, inputTokens, outputTokens, 
+                                  provider, userId, sessionId, parentVersionId };
+          await this.logRunData(this.buildRunData(modifyContext, {
+            success: true,
             finalResponse,
             generatedCode: allFiles['App.tsx'] || '',
-            success: true,
-            inputTokens,
-            outputTokens,
-            totalCost: this.calculateCost(model, inputTokens, outputTokens),
-            userId,
-            sessionId,
-            provider,
-            model,
-            duration: Date.now() - startTime,
             compilationDuration,
-            generatedFilesCount: Object.keys(allFiles).length,
-            generatedFilesPaths: Object.keys(allFiles),
-            compiledJsSize: compiled.js.length,
-            compiledCssSize: compiled.css.length
-          });
+            allFiles,
+            compiled
+          }));
         } else {
           // Log failed run to database
-          await this.logRunData({
-            runId,
-            prototypeId,
-            versionId: null,
-            parentVersionId,
-            prompt,
-            requestType: 'modify',
-            systemPrompt,
-            rawMessages,
-            finalResponse: '',
-            generatedCode: '',
+          const modifyFailContext = { runId, prototypeId, versionId: null, prompt, requestType: 'modify' as const, 
+                                     systemPrompt, rawMessages, startTime, model, inputTokens, outputTokens, 
+                                     provider, userId, sessionId, parentVersionId };
+          await this.logRunData(this.buildRunData(modifyFailContext, {
             success: false,
-            inputTokens,
-            outputTokens,
-            totalCost: this.calculateCost(model, inputTokens, outputTokens),
-            userId,
-            sessionId,
-            provider,
-            model,
-            duration: Date.now() - startTime,
             errorMessage,
             errorType
-          });
+          }));
         }
         
         await fs.rm(tempDir, { recursive: true, force: true });
-        this.cleanupOperationMessageState(runId);
-        this.cleanupOperationMessageState(runId);
+        this.claudeStreamingService.cleanupOperationMessageState(runId);
         return;
       } catch (error: any) {
         clearTimeout(timeout);
@@ -1455,58 +830,28 @@ The main component is App.tsx, but feel free to create supporting components to 
         }
 
         // Log failed run to database
-        await this.logRunData({
-          runId,
-          prototypeId,
-          versionId: null,
-          parentVersionId,
-          prompt,
-          requestType: 'modify',
-          systemPrompt,
-          rawMessages,
-          finalResponse: '',
-          generatedCode: '',
+        const modifyErrorContext = { runId, prototypeId, versionId: null, prompt, requestType: 'modify' as const, 
+                                    systemPrompt, rawMessages, startTime, model, inputTokens, outputTokens, 
+                                    provider, userId, sessionId, parentVersionId };
+        await this.logRunData(this.buildRunData(modifyErrorContext, {
           success: false,
-          inputTokens,
-          outputTokens,
-          totalCost: this.calculateCost(model, inputTokens, outputTokens),
-          userId,
-          sessionId,
-          provider,
-          model,
-          duration: Date.now() - startTime,
           errorMessage,
           errorType
-        });
+        }));
 
         await fs.rm(tempDir, { recursive: true, force: true });
-        this.cleanupOperationMessageState(runId);
+        this.claudeStreamingService.cleanupOperationMessageState(runId);
       }
     } catch (error: any) {
       // Final catch for any other errors
-      await this.logRunData({
-        runId,
-        prototypeId,
-        versionId: null,
-        parentVersionId,
-        prompt,
-        requestType: 'modify',
-        systemPrompt,
-        rawMessages,
-        finalResponse: '',
-        generatedCode: '',
+      const finalErrorContext = { runId, prototypeId, versionId: null, prompt, requestType: 'modify' as const, 
+                                 systemPrompt, rawMessages, startTime, model, inputTokens, outputTokens, 
+                                 provider, userId, sessionId, parentVersionId };
+      await this.logRunData(this.buildRunData(finalErrorContext, {
         success: false,
-        inputTokens,
-        outputTokens,
-        totalCost: this.calculateCost(model, inputTokens, outputTokens),
-        userId,
-        sessionId,
-        provider,
-        model,
-        duration: Date.now() - startTime,
         errorMessage: error.message,
         errorType: 'unexpected_error'
-      });
+      }));
 
       ws.send(JSON.stringify({ type: 'error', message: error.message }));
       await fs.rm(tempDir, { recursive: true, force: true });
