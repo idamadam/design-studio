@@ -188,30 +188,34 @@ function AuthenticatedPrototypePage() {
     
     if (!prototypeId) return;
     
-    await modify(prototypeId as string, command, (result) => {
+    await modify(prototypeId as string, command, async (result) => {
       if (result.success) {
-        // Clear errors on successful modification
+        // Backend has already compiled and saved to database
+        // Handle all UI updates immediately
+        
+        // 1. Clear errors and UI state
         setRuntimeError(null);
         setLastError(null);
         setLastErrorType(null);
         
-        // Update prototype data
-        if (result.updatedPrototype) {
-          setPrototype(result.updatedPrototype as PrototypeData);
-        }
-        
-        // Reload the prototype iframe
+        // 2. Reload iframe immediately (compilation is already complete)
         if (reloadPrototype) {
           try {
-            reloadPrototype();
+            await reloadPrototype();
             console.log('Prototype iframe reloaded successfully');
           } catch (error) {
             console.error('Failed to reload prototype iframe:', error);
           }
         }
         
-        // Trigger version dropdown refresh
-        setVersionRefreshTrigger(prev => prev + 1);
+        // 3. Fetch fresh prototype data and update version dropdown
+        try {
+          const updatedPrototype = await apiClient.getPrototype(prototypeId as string);
+          setPrototype(updatedPrototype);
+          setVersionRefreshTrigger(prev => prev + 1);
+        } catch (error) {
+          console.error('Failed to fetch updated prototype data:', error);
+        }
       } else if (result.error?.type === 'compilation') {
         // Store compilation error for potential fixing
         setLastError(result.error.technicalDetails || null);
@@ -322,30 +326,34 @@ function AuthenticatedPrototypePage() {
       setRuntimeError({ fixing: true });
     }
     
-    await attemptFix(prototypeId as string, lastError, lastErrorType, (result) => {
+    await attemptFix(prototypeId as string, lastError, lastErrorType, async (result) => {
       if (result.success) {
-        // Clear all error states
+        // Backend has already compiled and saved to database
+        // Handle all UI updates immediately
+        
+        // 1. Clear all error states
         setRuntimeError(null);
         setLastError(null);
         setLastErrorType(null);
         
-        // Update prototype data
-        if (result.updatedPrototype) {
-          setPrototype(result.updatedPrototype as PrototypeData);
-        }
-        
-        // Reload the prototype iframe
+        // 2. Reload iframe immediately (compilation is already complete)
         if (reloadPrototype) {
           try {
-            reloadPrototype();
+            await reloadPrototype();
             console.log('Prototype iframe reloaded after fix');
           } catch (error) {
             console.error('Failed to reload prototype iframe after fix:', error);
           }
         }
         
-        // Trigger version dropdown refresh
-        setVersionRefreshTrigger(prev => prev + 1);
+        // 3. Fetch fresh prototype data and update version dropdown
+        try {
+          const updatedPrototype = await apiClient.getPrototype(prototypeId as string);
+          setPrototype(updatedPrototype);
+          setVersionRefreshTrigger(prev => prev + 1);
+        } catch (error) {
+          console.error('Failed to fetch updated prototype data after fix:', error);
+        }
         
       } else if (result.error && lastErrorType === 'runtime') {
         // For runtime errors, also show in overlay for immediate visual feedback

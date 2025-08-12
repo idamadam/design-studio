@@ -60,29 +60,12 @@ export class PrototypeService {
           };
         } 
         else if (event.type === 'complete') {
-          try {
-            // Small delay to ensure database transaction is committed
-            await new Promise(resolve => setTimeout(resolve, 500));
-            
-            // Reload the prototype to get fresh data
-            const updatedPrototype = await apiClient.getPrototype(prototypeId);
-            
-            result = {
-              success: true,
-              updatedPrototype,
-              messages: [...messages]
-            };
-          } catch (error) {
-            console.error('Failed to reload prototype after modification:', error);
-            result = {
-              success: false,
-              error: {
-                type: 'unknown',
-                message: 'Modification succeeded but failed to reload prototype data'
-              },
-              messages: [...messages]
-            };
-          }
+          // Backend has already compiled and saved to database before sending 'complete'
+          // No delay or additional database calls needed
+          result = {
+            success: true,
+            messages: [...messages]
+          };
         } 
         else if (event.type === 'failed') {
           const errorMessage = `❌ Failed to modify prototype: ${event.error || 'Unknown error'}`;

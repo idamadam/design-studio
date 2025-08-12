@@ -42,37 +42,15 @@ export class ErrorRecoveryService {
         } 
         else if (event.type === 'complete') {
           // Success - error has been fixed
+          // Backend has already compiled and saved to database before sending 'complete'
           const successMessage = '✅ Fixed! Your prototype should work now.';
           messages.push(successMessage);
           onProgress?.(successMessage);
           
-          try {
-            // Small delay to ensure database transaction is committed
-            await new Promise(resolve => setTimeout(resolve, 500));
-            
-            // Reload the prototype to get fresh data
-            const updatedPrototype = await apiClient.getPrototype(prototypeId);
-            
-            result = {
-              success: true,
-              updatedPrototype,
-              messages: [...messages]
-            };
-          } catch (reloadError) {
-            console.error('Failed to reload prototype after fix:', reloadError);
-            const errorMessage = 'Fix succeeded but failed to reload prototype data';
-            messages.push(`⚠️ ${errorMessage}`);
-            onProgress?.(`⚠️ ${errorMessage}`);
-            
-            result = {
-              success: false,
-              error: {
-                message: errorMessage,
-                canRetry: true
-              },
-              messages: [...messages]
-            };
-          }
+          result = {
+            success: true,
+            messages: [...messages]
+          };
         } 
         else if (event.type === 'error' || event.type === 'failed') {
           const errorMessage = `❌ Unable to auto-fix: ${event.message || event.error || 'Please try describing the change differently.'}`;
