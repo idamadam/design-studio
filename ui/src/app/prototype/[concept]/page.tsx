@@ -9,6 +9,7 @@ import PrototypeIframe from '@/components/PrototypeIframe';
 import { ViewportSize } from '@/components/ViewportControls';
 import HistoricalContextCard from '@/components/HistoricalContextCard';
 import { toast } from 'sonner';
+import { usePrototypeModification, useErrorRecovery } from '@/hooks';
 
 import UnauthenticatedPrototypePage from '@/components/prototype-page/UnauthenticatedPrototypePage';
 import PrototypeErrorDisplay from '@/components/prototype-page/PrototypeErrorDisplay';
@@ -26,11 +27,36 @@ function AuthenticatedPrototypePage() {
   const searchParams = useSearchParams();
   const { isAuthReady } = useAuthReady();
   const [prototype, setPrototype] = useState<PrototypeData | null>(null);
-  const [command, setCommand] = useState('');
-  const [modifying, setModifying] = useState(false);
-  const [messages, setMessages] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  
+  // Use the new modification hook for prototype modifications
+  const {
+    modify,
+    isModifying: hookModifying,
+    messages: hookMessages,
+    command,
+    setCommand,
+    clearMessages,
+    textareaRef,
+    messagesEndRef
+  } = usePrototypeModification();
+  
+  // Use the error recovery hook
+  const {
+    attemptFix,
+    isRecovering,
+    recoveryMessages
+  } = useErrorRecovery();
+  
+  // Temporary legacy state for unmigrated features (creation only)
+  const [legacyMessages, setLegacyMessages] = useState<string[]>([]);
+  
+  // Unified state getters that combine hook and legacy state
+  const messages = hookMessages.length > 0 ? hookMessages : 
+                   recoveryMessages.length > 0 ? recoveryMessages : 
+                   legacyMessages;
+  const modifying = hookModifying || isRecovering;
   
   // Creation mode state
   const isCreating = prototypeId === 'creating';
@@ -43,8 +69,6 @@ function AuthenticatedPrototypePage() {
     }
     return 'desktop';
   });
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
   const [reloadPrototype, setReloadPrototype] = useState<(() => Promise<void>) | null>(null);
   const [versionRefreshTrigger, setVersionRefreshTrigger] = useState(0);
   
@@ -97,19 +121,19 @@ function AuthenticatedPrototypePage() {
     }
 
     setCreating(true);
-    setMessages([]);
+    setLegacyMessages([]);
 
     try {
       await apiClient.createPrototype(creationIdea, (event: StreamEvent) => {
         if (event.type === 'output' && event.message) {
-          setMessages(prev => [...prev, event.message!]);
+          setLegacyMessages(prev => [...prev, event.message!]);
         } else if (event.type === 'error' && event.message) {
-          setMessages(prev => [...prev, `ERROR: ${event.message}`]);
+          setLegacyMessages(prev => [...prev, `ERROR: ${event.message}`]);
         } else if (event.type === 'compilation_error') {
           // Handle compilation errors during creation - show in chat
           setLastError(event as unknown as Record<string, unknown>); // Store for potential fixing
           setLastErrorType('compilation');
-          setMessages(prev => [
+          setLegacyMessages(prev => [
             ...prev, 
             `❌ Build failed: ${event.technicalDetails?.message || 'Compilation error'}`,
             `🔧 I can try to fix this automatically. Should I attempt a fix?`
@@ -121,13 +145,13 @@ function AuthenticatedPrototypePage() {
           setLastErrorType(null);
           router.replace(`/prototype/${event.id}`);
         } else if (event.type === 'failed') {
-          setMessages(prev => [...prev, `❌ Failed to create prototype: ${event.error || 'Unknown error'}`]);
+          setLegacyMessages(prev => [...prev, `❌ Failed to create prototype: ${event.error || 'Unknown error'}`]);
           setCreating(false);
         }
       });
     } catch (error) {
       console.error('Failed to create prototype:', error);
-      setMessages(prev => [...prev, `❌ Error: ${error instanceof Error ? error.message : 'Failed to create prototype'}`]);
+      setLegacyMessages(prev => [...prev, `❌ Error: ${error instanceof Error ? error.message : 'Failed to create prototype'}`]);
       setCreating(false);
     }
   }, [creationIdea, router]);
@@ -157,80 +181,48 @@ function AuthenticatedPrototypePage() {
     if (messagesEndRef.current && (messages.length > 0 || modifying)) {
       messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
     }
-  }, [messages.length, modifying]);
+  }, [messages.length, modifying, messagesEndRef]);
 
   const handleModify = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!command.trim() || modifying || !prototypeId) {
-      return;
-    }
-
-      setModifying(true);
-
-    try {
-      await apiClient.modifyPrototype(prototypeId as string, command.trim(), async (event: StreamEvent) => {
-        if (event.type === 'output' && event.message) {
-          // Show status messages
-          setMessages(prev => [...prev, event.message!]);
-        } else if (event.type === 'error' && event.message) {
-          setMessages(prev => [...prev, `ERROR: ${event.message}`]);
-        } else if (event.type === 'compilation_error') {
-          // Handle compilation errors during modification - show in chat
-          setLastError(event as unknown as Record<string, unknown>); // Store for potential fixing
-          setLastErrorType('compilation');
-          setMessages(prev => [
-            ...prev, 
-            `❌ Build failed: ${event.technicalDetails?.message || 'Compilation error'}`,
-            `🔧 I can try to fix this automatically. Would you like me to attempt a fix?`
-          ]);
-          setModifying(false);
-        } else if (event.type === 'complete') {
-          try {
-            // Clear errors on successful modification
-            setRuntimeError(null);
-            setLastError(null);
-            setLastErrorType(null);
-            
-            // Small delay to ensure database transaction is committed
-            await new Promise(resolve => setTimeout(resolve, 500));
-            
-            // Reload the prototype to get fresh data
-            const updatedPrototype = await apiClient.getPrototype(prototypeId as string);
-            setPrototype(updatedPrototype);
-            
-            // Reload the prototype iframe
-            if (reloadPrototype) {
-              try {
-                await reloadPrototype();
-                console.log('Prototype iframe reloaded successfully');
-              } catch (error) {
-                console.error('Failed to reload prototype iframe:', error);
-              }
-            }
-            
-          } catch (error) {
-            console.error('Failed to reload prototype:', error);
-          }
-          
-          // Trigger version dropdown refresh
-          setVersionRefreshTrigger(prev => prev + 1);
-          
-          setCommand(''); // Clear command on success
-        } else if (event.type === 'failed') {
-          setMessages(prev => [...prev, `❌ Failed to modify prototype: ${event.error || 'Unknown error'}`]);
+    if (!prototypeId) return;
+    
+    await modify(prototypeId as string, command, (result) => {
+      if (result.success) {
+        // Clear errors on successful modification
+        setRuntimeError(null);
+        setLastError(null);
+        setLastErrorType(null);
+        
+        // Update prototype data
+        if (result.updatedPrototype) {
+          setPrototype(result.updatedPrototype as PrototypeData);
         }
-      });
-    } catch (error) {
-      console.error('Failed to modify prototype:', error);
-      setMessages(prev => [...prev, `❌ Error: ${error instanceof Error ? error.message : 'Failed to modify prototype'}`]);
-    } finally {
-      setModifying(false);
-    }
+        
+        // Reload the prototype iframe
+        if (reloadPrototype) {
+          try {
+            reloadPrototype();
+            console.log('Prototype iframe reloaded successfully');
+          } catch (error) {
+            console.error('Failed to reload prototype iframe:', error);
+          }
+        }
+        
+        // Trigger version dropdown refresh
+        setVersionRefreshTrigger(prev => prev + 1);
+      } else if (result.error?.type === 'compilation') {
+        // Store compilation error for potential fixing
+        setLastError(result.error.technicalDetails || null);
+        setLastErrorType('compilation');
+      }
+    });
   };
 
   const handleCloseOutput = () => {
-    setMessages([]);
+    clearMessages(); // Clear hook messages
+    setLegacyMessages([]); // Clear legacy messages
     setCommand('');
   };
 
@@ -323,85 +315,46 @@ function AuthenticatedPrototypePage() {
 
   // Handle fix requests for compilation or runtime errors
   const handleFixRequest = async () => {
-    if (!lastError || !prototypeId) return;
-    
-    setModifying(true);
+    if (!lastError || !prototypeId || !lastErrorType) return;
     
     // For runtime errors, show simple "fixing" state in overlay
     if (lastErrorType === 'runtime') {
       setRuntimeError({ fixing: true });
     }
     
-    // ALL streaming output goes to chat regardless of error type
-    setMessages(prev => [...prev, `🔧 Attempting to fix the ${lastErrorType} error...`]);
-    
-    try {
-      await apiClient.retryWithError(prototypeId as string, lastError, (event: StreamEvent) => {
-        if (event.type === 'output' && event.message) {
-          // Unified: ALL streaming output goes to chat
-          setMessages(prev => [...prev, event.message!]);
-        } else if (event.type === 'complete') {
-          // Clear all error states
-          setRuntimeError(null);
-          setLastError(null);
-          setLastErrorType(null);
-          
-          // Add success message to chat for all error types
-          setMessages(prev => [...prev, '✅ Fixed! Your prototype should work now.']);
-          
-          // Reload the prototype after fix (same as regular modification flow)
-          setTimeout(async () => {
-            try {
-              // Small delay to ensure database transaction is committed
-              await new Promise(resolve => setTimeout(resolve, 500));
-              
-              // Reload the prototype to get fresh data
-              const updatedPrototype = await apiClient.getPrototype(prototypeId as string);
-              setPrototype(updatedPrototype);
-              
-              // Reload the prototype iframe
-              if (reloadPrototype) {
-                try {
-                  await reloadPrototype();
-                  console.log('Prototype iframe reloaded after fix');
-                } catch (error) {
-                  console.error('Failed to reload prototype iframe after fix:', error);
-                }
-              }
-              
-              // Trigger version dropdown refresh
-              setVersionRefreshTrigger(prev => prev + 1);
-              
-            } catch (error) {
-              console.error('Failed to reload prototype after fix:', error);
-            }
-          }, 0);
-        } else if (event.type === 'error' || event.type === 'failed') {
-          const errorMessage = `❌ Unable to auto-fix: ${event.message || event.error || 'Please try describing the change differently.'}`;
-          
-          // Add error to chat for all error types
-          setMessages(prev => [...prev, errorMessage]);
-          
-          // For runtime errors, also show in overlay for immediate visual feedback
-          if (lastErrorType === 'runtime') {
-            setRuntimeError({ error: true, message: errorMessage.replace('❌ ', '') });
+    await attemptFix(prototypeId as string, lastError, lastErrorType, (result) => {
+      if (result.success) {
+        // Clear all error states
+        setRuntimeError(null);
+        setLastError(null);
+        setLastErrorType(null);
+        
+        // Update prototype data
+        if (result.updatedPrototype) {
+          setPrototype(result.updatedPrototype as PrototypeData);
+        }
+        
+        // Reload the prototype iframe
+        if (reloadPrototype) {
+          try {
+            reloadPrototype();
+            console.log('Prototype iframe reloaded after fix');
+          } catch (error) {
+            console.error('Failed to reload prototype iframe after fix:', error);
           }
         }
-      });
-    } catch (error) {
-      console.error('Failed to fix error:', error);
-      const errorMessage = 'Fix attempt failed. Please try again.';
-      
-      // Add to chat for all error types
-      setMessages(prev => [...prev, `❌ ${errorMessage}`]);
-      
-      // For runtime errors, also show in overlay
-      if (lastErrorType === 'runtime') {
-        setRuntimeError({ error: true, message: errorMessage });
+        
+        // Trigger version dropdown refresh
+        setVersionRefreshTrigger(prev => prev + 1);
+        
+      } else if (result.error && lastErrorType === 'runtime') {
+        // For runtime errors, also show in overlay for immediate visual feedback
+        setRuntimeError({ 
+          error: true, 
+          message: result.error.message.replace('❌ ', '') 
+        });
       }
-    } finally {
-      setModifying(false);
-    }
+    });
   };
 
   const returnToCurrent = async () => {
