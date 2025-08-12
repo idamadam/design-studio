@@ -7,13 +7,15 @@ interface RuntimeErrorDisplayProps {
   modifying: boolean;
   onFixRequest: () => void;
   onDismiss: () => void;
+  isHistoricalVersion?: boolean;
 }
 
 export default function RuntimeErrorDisplay({ 
   runtimeError, 
   modifying, 
   onFixRequest,
-  onDismiss
+  onDismiss,
+  isHistoricalVersion = false
 }: RuntimeErrorDisplayProps) {
   return (
     <div className="w-full h-full flex items-center justify-center">
@@ -39,7 +41,7 @@ export default function RuntimeErrorDisplay({
         <div className="text-center space-y-4">
           <h2 className="text-xl font-semibold text-neutral-900">
             {runtimeError.fixing 
-              ? 'Fixing this up...' 
+              ? 'Working...' 
               : runtimeError.error === true 
                 ? "Couldn't fix this automatically"
                 : 'Something went wrong'
@@ -58,7 +60,7 @@ export default function RuntimeErrorDisplay({
           </div>
         </div>
 
-        {!runtimeError.fixing && runtimeError.error !== true && (
+        {!runtimeError.fixing && runtimeError.error !== true && !isHistoricalVersion && (
           <div className="flex justify-center space-x-3">
             <button
               onClick={onFixRequest}

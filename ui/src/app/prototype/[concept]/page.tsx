@@ -337,6 +337,7 @@ function AuthenticatedPrototypePage() {
                 modifying={modifying}
                 onFixRequest={handleFixRequest}
                 onDismiss={() => setRuntimeError(null)}
+                isHistoricalVersion={isInHistoryMode}
               />
             ) : (
               <PrototypeIframe 
