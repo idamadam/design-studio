@@ -212,6 +212,67 @@ CREATE TABLE prototype_versions (
 - **Execution**: Direct CLI spawning with streaming output
 - **Context**: Full project files provided to Claude
 
+## Frontend Architecture
+
+### Service-Driven Design
+
+The frontend separates business logic into domain services for optimal maintainability:
+
+**Domain Services Layer** (`ui/src/lib/services/` - 463 lines):
+1. **PrototypeService** (114 lines): Handles prototype modifications via WebSocket streaming
+2. **CreationService** (109 lines): Manages new prototype creation workflows  
+3. **ErrorRecoveryService** (95 lines): Provides automated error fixing capabilities
+4. **VersionHistoryService** (140 lines): Handles version navigation and metadata
+
+**React Integration Layer** (`ui/src/hooks/` - 456 lines):
+Custom hooks bridge services to React components:
+- Handle state management and lifecycle
+- Provide streaming progress updates
+- Manage UI feedback and error states
+- Enable clean component composition
+
+**Component Architecture**:
+- **Small Components**: Single responsibility, focused functionality
+- **Direct Hook Usage**: No prop drilling, components access data directly
+- **Clean Separation**: UI concerns separate from business logic
+
+### Architecture Benefits
+
+**Before Refactoring**:
+- Main component: 522 lines (monolithic)
+- Complex nested callbacks and state management
+- Mixed business logic and UI concerns
+- Difficult to test and maintain
+
+**After Refactoring**:
+- Main component: 409 lines (22% reduction)
+- 4 domain services: 463 lines (business logic extracted)
+- 4 custom hooks: 456 lines (state management layer) 
+- Clean architecture with separated concerns
+- Highly testable and maintainable
+
+**Total Architecture**:
+- **1,328 lines** properly organized across layers
+- **Clean separation** of business logic, state management, and UI
+- **Excellent maintainability** and developer experience
+- **Production-ready** patterns suitable for large-scale applications
+
+### Data Flow Architecture
+
+```
+User Interaction → Custom Hook → Domain Service → API Client → WebSocket/HTTP
+                              ↓
+Component Re-render ← React State ← Service Result ← Streaming Response
+```
+
+This architecture ensures:
+- **Testability**: Services can be unit tested without React
+- **Reusability**: Services work across multiple components  
+- **Performance**: Targeted re-renders with focused state management
+- **Developer Experience**: Clear patterns and separation of concerns
+
+For detailed development patterns and examples, see [frontend-architecture.md](frontend-architecture.md).
+
 ## Future Architecture Considerations
 
 ### Scalability

@@ -23,6 +23,22 @@ Frontend (Next.js) ↔ Backend (Express + WebSocket) ↔ Pre-compiler (esbuild +
 
 For details, see [how-it-works.md](how-it-works.md).
 
+## Frontend Architecture
+
+The UI uses a modern **Domain Services + Focused Components** architecture:
+
+- **Domain Services** (`ui/src/lib/services/`): Handle business logic (prototype operations, streaming, error recovery)
+- **React Hooks** (`ui/src/hooks/`): Bridge services to React state management  
+- **Focused Components** (`ui/src/components/`): Small, single-purpose UI components
+
+Key directories:
+- `ui/src/lib/services/` - Domain business logic (463 lines across 4 services)
+- `ui/src/hooks/` - React state management hooks (456 lines across 4 hooks)
+- `ui/src/components/` - UI components and pages
+- `ui/src/app/prototype/[concept]/page.tsx` - Main component (409 lines, 22% reduced)
+
+This architecture provides excellent maintainability, testability, and developer experience. For detailed patterns and development guide, see [frontend-architecture.md](frontend-architecture.md).
+
 ## Project Structure
 
 ```

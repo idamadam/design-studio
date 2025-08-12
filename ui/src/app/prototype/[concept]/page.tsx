@@ -1,15 +1,14 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { SignedIn, SignedOut } from '@clerk/nextjs';
-import { apiClient, PrototypeData, StreamEvent, VersionMetadata, HistoryMetadata } from '@/lib/simple-api-client';
+import { apiClient, PrototypeData, VersionMetadata } from '@/lib/simple-api-client';
 import { useAuthReady } from '@/components/AuthenticatedApiProvider';
 import PrototypeIframe from '@/components/PrototypeIframe';
 import { ViewportSize } from '@/components/ViewportControls';
 import HistoricalContextCard from '@/components/HistoricalContextCard';
-import { toast } from 'sonner';
-import { usePrototypeModification, useErrorRecovery } from '@/hooks';
+import { usePrototypeModification, useErrorRecovery, usePrototypeCreation, useVersionHistory } from '@/hooks';
 
 import UnauthenticatedPrototypePage from '@/components/prototype-page/UnauthenticatedPrototypePage';
 import PrototypeErrorDisplay from '@/components/prototype-page/PrototypeErrorDisplay';
@@ -49,19 +48,35 @@ function AuthenticatedPrototypePage() {
     recoveryMessages
   } = useErrorRecovery();
   
-  // Temporary legacy state for unmigrated features (creation only)
-  const [legacyMessages, setLegacyMessages] = useState<string[]>([]);
+  // Use the new creation hook
+  const {
+    isCreating: hookCreating,
+    messages: creationMessages,
+    createPrototype
+  } = usePrototypeCreation();
   
-  // Unified state getters that combine hook and legacy state
+  // Use the version history hook
+  const {
+    isInHistoryMode,
+    viewingVersionId,
+    viewingVersionData,
+    isLoading: versionSwitching,
+    historyMetadata: historyMetadataForCard,
+    liveMessage,
+    switchToVersion,
+    returnToCurrent
+  } = useVersionHistory();
+  
+  // Unified state getters that combine hook states
   const messages = hookMessages.length > 0 ? hookMessages : 
                    recoveryMessages.length > 0 ? recoveryMessages : 
-                   legacyMessages;
+                   creationMessages;
   const modifying = hookModifying || isRecovering;
   
   // Creation mode state
   const isCreating = prototypeId === 'creating';
   const creationIdea = searchParams.get('idea') || '';
-  const [creating, setCreating] = useState(isCreating);
+  const creating = hookCreating;
   const [viewport, setViewport] = useState<ViewportSize>(() => {
     if (typeof window !== 'undefined') {
       const saved = localStorage.getItem('prototype-viewport');
@@ -72,33 +87,17 @@ function AuthenticatedPrototypePage() {
   const [reloadPrototype, setReloadPrototype] = useState<(() => Promise<void>) | null>(null);
   const [versionRefreshTrigger, setVersionRefreshTrigger] = useState(0);
   
-  // History mode state
-  const [isInHistoryMode, setIsInHistoryMode] = useState(false);
-  const [viewingVersionId, setViewingVersionId] = useState<string | null>(null);
-  const [viewingVersionData, setViewingVersionData] = useState<VersionMetadata | null>(null);
-  const [versionSwitching, setVersionSwitching] = useState(false);
-  const [historyMetadataForCard, setHistoryMetadataForCard] = useState<HistoryMetadata | null>(null);
-  
-  // Toast notifications using Sonner
-  
-  // Live region for screen reader announcements
-  const [liveMessage, setLiveMessage] = useState('');
-  
   // Runtime error handling - integrated into chat flow
   
   // Track last error for fix functionality (compilation or runtime)
   const [lastError, setLastError] = useState<Record<string, unknown> | null>(null);
   const [lastErrorType, setLastErrorType] = useState<'compilation' | 'runtime' | null>(null);
-  
-  // Debouncing for version switching
-  const lastSwitchTime = useRef(0);
 
   // Callback when prototype iframe is ready
   const handlePrototypeReady = useCallback((reloadFunc: () => Promise<void>) => {
     console.log('PrototypeIframe ready, reload function received:', typeof reloadFunc);
     setReloadPrototype(() => reloadFunc);
   }, []);
-  const creationStartedRef = useRef(false);
 
   const loadPrototype = useCallback(async () => {
     try {
@@ -120,41 +119,19 @@ function AuthenticatedPrototypePage() {
       return;
     }
 
-    setCreating(true);
-    setLegacyMessages([]);
-
-    try {
-      await apiClient.createPrototype(creationIdea, (event: StreamEvent) => {
-        if (event.type === 'output' && event.message) {
-          setLegacyMessages(prev => [...prev, event.message!]);
-        } else if (event.type === 'error' && event.message) {
-          setLegacyMessages(prev => [...prev, `ERROR: ${event.message}`]);
-        } else if (event.type === 'compilation_error') {
-          // Handle compilation errors during creation - show in chat
-          setLastError(event as unknown as Record<string, unknown>); // Store for potential fixing
-          setLastErrorType('compilation');
-          setLegacyMessages(prev => [
-            ...prev, 
-            `❌ Build failed: ${event.technicalDetails?.message || 'Compilation error'}`,
-            `🔧 I can try to fix this automatically. Should I attempt a fix?`
-          ]);
-          setCreating(false);
-        } else if (event.type === 'complete' && event.id) {
-          // Clear errors and navigate to the actual prototype page
-          setLastError(null);
-          setLastErrorType(null);
-          router.replace(`/prototype/${event.id}`);
-        } else if (event.type === 'failed') {
-          setLegacyMessages(prev => [...prev, `❌ Failed to create prototype: ${event.error || 'Unknown error'}`]);
-          setCreating(false);
-        }
-      });
-    } catch (error) {
-      console.error('Failed to create prototype:', error);
-      setLegacyMessages(prev => [...prev, `❌ Error: ${error instanceof Error ? error.message : 'Failed to create prototype'}`]);
-      setCreating(false);
-    }
-  }, [creationIdea, router]);
+    await createPrototype(creationIdea, (result) => {
+      if (result.success && result.prototypeId) {
+        // Clear errors and navigate to the actual prototype page
+        setLastError(null);
+        setLastErrorType(null);
+        router.replace(`/prototype/${result.prototypeId}`);
+      } else if (result.error && result.error.type === 'compilation') {
+        // Handle compilation errors during creation - store for potential fixing
+        setLastError(result.error.technicalDetails || null);
+        setLastErrorType('compilation');
+      }
+    });
+  }, [creationIdea, router, createPrototype]);
 
   useEffect(() => {
     // Wait for authentication to be ready before making API calls
@@ -162,8 +139,7 @@ function AuthenticatedPrototypePage() {
     
     if (prototypeId && !isCreating) {
       loadPrototype();
-    } else if (isCreating && !creationStartedRef.current) {
-      creationStartedRef.current = true;
+    } else if (isCreating) {
       setLoading(false);
       startCreation();
     }
@@ -226,83 +202,15 @@ function AuthenticatedPrototypePage() {
 
   const handleCloseOutput = () => {
     clearMessages(); // Clear hook messages
-    setLegacyMessages([]); // Clear legacy messages
     setCommand('');
   };
 
   const handleVersionSwitch = async (versionId: string, versionMetadata?: VersionMetadata) => {
-
-    // Debounce rapid clicking (500ms minimum between switches)
-    const now = Date.now();
-    if (now - lastSwitchTime.current < 500) {
-      return;
-    }
-    lastSwitchTime.current = now;
-
     // Clear runtime errors when switching versions
     setRuntimeError(null);
-    setVersionSwitching(true);
     
-    try {
-      // If switching to current version, exit history mode
-      if (prototype && versionId === prototype.current_version_id) {
-        await returnToCurrent();
-        return;
-      }
-
-      // Validate that version exists (optional check)
-      try {
-        await apiClient.getPrototypeFiles(versionId);
-      } catch {
-        throw new Error('Version data is not available');
-      }
-
-      // Set history mode state - PrototypeIframe will handle the data loading
-      setIsInHistoryMode(true);
-      setViewingVersionId(versionId);
-      setViewingVersionData(versionMetadata || {
-        id: versionId,
-        version_number: 0, // Will be updated when metadata loads
-        prompt: 'Loading...',
-        created_at: new Date().toISOString(),
-        is_current: false
-      });
-
-      // Load history metadata for the context card
-      if (!historyMetadataForCard) {
-        try {
-          const metadata = await apiClient.getPrototypeHistoryMetadata(prototypeId as string);
-          setHistoryMetadataForCard(metadata);
-        } catch (error) {
-          console.error('Failed to load history metadata for context card:', error);
-          // Don't show toast for this as it's not critical and happens in background
-        }
-      }
-
-      // Show success message and announce to screen readers
-      const versionNumber = versionMetadata?.version_number || 'historical';
-      toast.success(`Switched to version ${versionNumber}`);
-      setLiveMessage(`Switched to version ${versionNumber}. Now viewing historical version.`);
-      setTimeout(() => setLiveMessage(''), 3000);
-
-    } catch (error) {
-      console.error('Failed to switch to version:', error);
-      
-      // Show user-friendly error message based on error type
-      if (error instanceof Error) {
-        if (error.message.includes('not found') || error.message.includes('not available')) {
-          toast.error('This version is no longer available.');
-        } else if (error.message.includes('Failed to fetch')) {
-          toast.error('Unable to load version. Please check your connection and try again.');
-        } else {
-          toast.error('Failed to load version. Please try again.');
-        }
-      } else {
-        toast.error('An unexpected error occurred. Please try again.');
-      }
-    } finally {
-      setVersionSwitching(false);
-    }
+    // Use the hook method to switch to version
+    await switchToVersion(prototypeId as string, versionId, prototype, versionMetadata);
   };
 
   // Runtime error state for central viewer display
@@ -365,32 +273,12 @@ function AuthenticatedPrototypePage() {
     });
   };
 
-  const returnToCurrent = async () => {
-    if (!prototype) {
-      return;
-    }
-
+  const handleReturnToCurrent = async () => {
     // Clear runtime errors when returning to current version
     setRuntimeError(null);
-    setVersionSwitching(true);
-
-    try {
-      // Exit history mode - PrototypeIframe will handle loading current version
-      setIsInHistoryMode(false);
-      setViewingVersionId(null);
-      setViewingVersionData(null);
-
-      // Show success message and announce to screen readers
-      toast.success('Returned to current version');
-      setLiveMessage('Returned to current version. Now viewing the latest version.');
-      setTimeout(() => setLiveMessage(''), 3000);
-
-    } catch (error) {
-      console.error('Failed to return to current version:', error);
-      toast.error('Failed to return to current version. Please refresh the page.');
-    } finally {
-      setVersionSwitching(false);
-    }
+    
+    // Use the hook method to return to current version
+    await returnToCurrent(prototype);
   };
 
 
@@ -418,7 +306,7 @@ function AuthenticatedPrototypePage() {
           viewingVersionData={viewingVersionData}
           prototype={prototype}
           versionSwitching={versionSwitching}
-          onReturnToCurrent={returnToCurrent}
+          onReturnToCurrent={handleReturnToCurrent}
         />
       )}
       
@@ -468,7 +356,7 @@ function AuthenticatedPrototypePage() {
             viewingVersionData={viewingVersionData}
             historyMetadata={historyMetadataForCard || undefined}
             totalVersions={prototype?.version_count || 1}
-            onReturnToCurrent={returnToCurrent}
+            onReturnToCurrent={handleReturnToCurrent}
             onVersionSelect={(versionId, versionMetadata) => {
               handleVersionSwitch(versionId, versionMetadata);
             }}

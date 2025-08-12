@@ -197,7 +197,18 @@ The consistent folder structure and naming conventions make it easy for LLMs to 
 - `backend/auth-middleware.ts` - Clerk JWT authentication with robust error handling
 - `backend/eslint.config.mjs` - Enhanced ESLint with proper unused variable handling
 
-**Frontend:**
+**Frontend (Domain Services Architecture):**
+- `ui/src/lib/services/` - 🎯 **DOMAIN SERVICES** - Business logic layer (463 lines)
+  - `PrototypeService.ts` - Prototype modification operations with streaming
+  - `CreationService.ts` - New prototype creation workflows  
+  - `ErrorRecoveryService.ts` - Automated error recovery
+  - `VersionHistoryService.ts` - Version navigation and metadata
+- `ui/src/hooks/` - React hooks bridging services to UI state (456 lines)
+  - `usePrototypeModification.ts` - Modification state management
+  - `usePrototypeCreation.ts` - Creation workflow state
+  - `useErrorRecovery.ts` - Error recovery state and feedback
+  - `useVersionHistory.ts` - Version navigation state
+- `ui/src/app/prototype/[concept]/page.tsx` - Main component (409 lines, 22% reduced)
 - `ui/src/lib/simple-api-client.ts` - WebSocket and HTTP API client with authentication
 - `ui/src/components/AuthenticatedApiProvider.tsx` - Auth-aware API setup and token management
 - `ui/src/components/PrototypeIframe.tsx` - ESM prototype rendering
@@ -239,6 +250,38 @@ The consistent folder structure and naming conventions make it easy for LLMs to 
 - WebSocket streaming for real-time feedback
 - Automatic versioning with compiled assets
 - Workspace isolation per request
+
+## 🏗️ Domain Services Architecture
+
+The frontend uses a clean **Domain Services + Focused Components** architecture for optimal maintainability and developer experience:
+
+### Service Layer (463 lines)
+- **PrototypeService** (114 lines) - Prototype modification operations with streaming
+- **CreationService** (109 lines) - New prototype creation with real-time progress
+- **ErrorRecoveryService** (95 lines) - Automated compilation/runtime error fixing  
+- **VersionHistoryService** (140 lines) - Version navigation and metadata management
+
+### React Hooks Layer (456 lines)
+- **usePrototypeModification** (105 lines) - Modification state + streaming integration
+- **usePrototypeCreation** (107 lines) - Creation workflow state management
+- **useErrorRecovery** (99 lines) - Error recovery state and user feedback
+- **useVersionHistory** (145 lines) - Version navigation and history mode state
+
+### Component Layer
+- **Focused Components** - Small, single-purpose React components using hooks directly
+- **Minimal Props** - Eliminated prop drilling through direct hook usage
+- **Clean Separation** - UI logic separate from business logic
+
+**Benefits:**
+- **Maintainability**: Clear separation of concerns, easier to understand and modify
+- **Testability**: Domain services can be unit tested independently of React
+- **Reusability**: Services and hooks can be used across multiple components
+- **Developer Experience**: Smaller focused components, faster development cycles
+
+**Architecture Achievement:**
+- **Main Component**: Reduced from 522 to 409 lines (22% reduction)
+- **Total Architecture**: 1,328 lines properly organized across clean layers
+- **Zero Coupling**: Business logic completely separated from UI concerns
 
 ## 🧪 Testing Principles
 
