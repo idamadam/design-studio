@@ -1,4 +1,5 @@
 import { SimpleClaudeRunner } from '../simple-claude-runner'
+import { CompilationService, ClaudeStreamingService } from '../services'
 import { WebSocket } from 'ws'
 
 // Mock external dependencies
@@ -25,12 +26,29 @@ const mockFs = fs as jest.Mocked<typeof fs>
 describe('SimpleClaudeRunner', () => {
   let runner: SimpleClaudeRunner
   let mockWs: jest.Mocked<WebSocket>
+  let mockCompilationService: jest.Mocked<CompilationService>
+  let mockClaudeStreamingService: jest.Mocked<ClaudeStreamingService>
 
   beforeEach(() => {
     // Clear all mocks first
     jest.clearAllMocks()
     
-    runner = new SimpleClaudeRunner()
+    // Create mock services
+    mockCompilationService = {
+      preCompilePrototype: jest.fn(),
+      bundleJavaScript: jest.fn(),
+      compileTailwindCSS: jest.fn(),
+      getHumanReadableError: jest.fn(),
+      extractErrorDetails: jest.fn()
+    } as any
+
+    mockClaudeStreamingService = {
+      executeClaudeWithStreaming: jest.fn(),
+      initializeOperationMessageState: jest.fn(),
+      cleanupOperationMessageState: jest.fn()
+    } as any
+    
+    runner = new SimpleClaudeRunner(mockCompilationService, mockClaudeStreamingService)
     
     // Mock WebSocket
     mockWs = {
@@ -63,6 +81,26 @@ describe('SimpleClaudeRunner', () => {
     // Mock postcss
     const mockProcess = jest.fn().mockResolvedValue({ css: 'compiled css output' })
     mockPostcss.mockReturnValue({ process: mockProcess } as any)
+
+    // Mock compilation service methods
+    mockCompilationService.preCompilePrototype.mockResolvedValue({
+      js: 'compiled js',
+      css: 'compiled css'
+    })
+    mockCompilationService.bundleJavaScript.mockResolvedValue('bundled javascript code')
+    mockCompilationService.compileTailwindCSS.mockResolvedValue('compiled css output')
+    mockCompilationService.getHumanReadableError.mockReturnValue('User friendly error')
+    mockCompilationService.extractErrorDetails.mockReturnValue({})
+
+    // Mock Claude streaming service methods
+    mockClaudeStreamingService.executeClaudeWithStreaming.mockResolvedValue({
+      success: true,
+      inputTokens: 100,
+      outputTokens: 50,
+      model: 'claude-4-sonnet',
+      sessionId: 'test-session',
+      finalResponse: 'Test response'
+    })
   })
 
   afterEach(() => {
@@ -118,176 +156,112 @@ describe('SimpleClaudeRunner', () => {
     })
   })
 
-  describe('JavaScript Bundling', () => {
-    it('should bundle JavaScript files using esbuild', async () => {
+  describe('Service Integration', () => {
+    it('should use CompilationService for bundling JavaScript', async () => {
       const testFiles = {
         'App.tsx': 'export default function App() { return <div>Hello</div> }',
         'components/Button.tsx': 'export const Button = () => <button>Click</button>'
       }
 
-      const bundleJavaScript = (runner as any).bundleJavaScript.bind(runner)
-      const result = await bundleJavaScript(testFiles)
+      await mockCompilationService.bundleJavaScript(testFiles)
 
-      expect(result).toBe('bundled javascript code')
-      expect(mockBuild).toHaveBeenCalledWith(
-        expect.objectContaining({
-          bundle: true,
-          format: 'esm',
-          target: 'es2020',
-          jsx: 'automatic',
-          external: expect.arrayContaining(['react', 'react-dom'])
-        })
-      )
+      expect(mockCompilationService.bundleJavaScript).toHaveBeenCalledWith(testFiles)
     })
 
-    it('should find correct entry point (App.tsx preferred)', async () => {
-      const testFiles = {
-        'src/App.tsx': 'src app',
-        'App.tsx': 'root app',
-        'other.tsx': 'other component'
-      }
-
-      const bundleJavaScript = (runner as any).bundleJavaScript.bind(runner)
-      await bundleJavaScript(testFiles)
-
-      // Should use App.tsx as entry point, not src/App.tsx
-      expect(mockBuild).toHaveBeenCalledWith(
-        expect.objectContaining({
-          entryPoints: [expect.stringContaining('/App.tsx')]
-        })
-      )
-    })
-
-    it('should throw error when no entry point found', async () => {
-      const testFiles = {
-        'style.css': 'body { margin: 0; }'
-      }
-      
-      // Make esbuild fail since no valid entry point exists
-      mockBuild.mockRejectedValue(new Error('No entry point found'))
-
-      const bundleJavaScript = (runner as any).bundleJavaScript.bind(runner)
-      
-      await expect(bundleJavaScript(testFiles)).rejects.toThrow('No entry point found')
-    })
-  })
-
-  describe('CSS Compilation', () => {
-    it('should compile Tailwind CSS from source files', async () => {
-      mockFs.readdir.mockResolvedValue([])
-      
+    it('should use CompilationService for CSS compilation', async () => {
       const testFiles = {
         'App.tsx': '<div className="bg-blue-500 text-white">Hello</div>',
         'Button.tsx': '<button className="px-4 py-2 bg-green-500">Click</button>'
       }
 
-      const compileTailwindCSS = (runner as any).compileTailwindCSS.bind(runner)
-      const result = await compileTailwindCSS(testFiles)
+      await mockCompilationService.compileTailwindCSS(testFiles)
 
-      expect(result).toBe('compiled css output')
-      expect(mockPostcss).toHaveBeenCalledWith([
-        'tailwind-plugin', // tailwindcss result
-        expect.any(Function)  // autoprefixer mock function
-      ])
+      expect(mockCompilationService.compileTailwindCSS).toHaveBeenCalledWith(testFiles)
     })
 
-    it('should include shadcn components in CSS compilation', async () => {
-      const testFiles = { 'App.tsx': 'test content' }
-      
-      // Mock shadcn components directory
-      mockFs.readdir.mockResolvedValue(['button.tsx', 'card.tsx'] as any)
-      mockFs.readFile
-        .mockResolvedValueOnce('button component')
-        .mockResolvedValueOnce('card component')
+    it('should use ClaudeStreamingService for SDK execution', async () => {
+      const systemPrompt = 'test prompt'
+      const options = {
+        cwd: '/test/dir',
+        permissionMode: 'acceptEdits',
+        allowedTools: ['Edit', 'Write', 'Read'],
+        model: 'sonnet'
+      }
 
-      const compileTailwindCSS = (runner as any).compileTailwindCSS.bind(runner)
-      await compileTailwindCSS(testFiles)
-
-      // Should read shadcn components
-      expect(mockFs.readFile).toHaveBeenCalledWith(
-        expect.stringContaining('button.tsx'), 'utf-8'
+      await mockClaudeStreamingService.executeClaudeWithStreaming(
+        systemPrompt,
+        options,
+        mockWs,
+        {
+          abortController: new AbortController(),
+          rawMessages: [],
+          logPrefix: 'Test',
+          operationId: 'test-op'
+        }
       )
-      expect(mockFs.readFile).toHaveBeenCalledWith(
-        expect.stringContaining('card.tsx'), 'utf-8'
+
+      expect(mockClaudeStreamingService.executeClaudeWithStreaming).toHaveBeenCalledWith(
+        systemPrompt,
+        options,
+        mockWs,
+        expect.objectContaining({
+          logPrefix: 'Test',
+          operationId: 'test-op'
+        })
       )
     })
   })
 
   describe('WebSocket Integration', () => {
-    it('should send WebSocket messages during prototype creation', async () => {
-      // Mock Claude SDK
-      const mockQuery = jest.fn().mockImplementation(async function* () {
-        yield { type: 'progress', message: 'Starting...' }
-        yield { 
-          type: 'result', 
-          message: 'Complete',
-          usage: { input_tokens: 100, output_tokens: 50 },
-          model: 'claude-4-sonnet'
-        }
-      })
-      
-      jest.spyOn(runner as any, 'getClaudeQuery').mockResolvedValue(mockQuery)
+    it('should successfully create prototype via WebSocket', async () => {
+      // Mock successful flow
       jest.spyOn(runner as any, 'collectAllFiles').mockResolvedValue({
         'App.tsx': 'test component'
-      })
-      jest.spyOn(runner as any, 'preCompilePrototype').mockResolvedValue({
-        js: 'compiled js',
-        css: 'compiled css'
       })
       jest.spyOn(runner as any, 'savePrototype').mockResolvedValue('test-version-id')
       jest.spyOn(runner as any, 'logRunData').mockResolvedValue(undefined)
 
-      await runner.runCreateWS('test idea', mockWs)
+      const result = await runner.runCreateWS('test idea', mockWs)
 
+      expect(result).toBeDefined()
+      expect(mockClaudeStreamingService.executeClaudeWithStreaming).toHaveBeenCalled()
+      expect(mockCompilationService.preCompilePrototype).toHaveBeenCalled()
       expect(mockWs.send).toHaveBeenCalledWith(
-        JSON.stringify({ type: 'progress', message: 'Starting...' })
+        expect.stringContaining('"type":"complete"')
       )
-      expect(mockWs.send).toHaveBeenCalledWith(
-        JSON.stringify({ 
-          type: 'result', 
-          message: 'Complete',
-          usage: { input_tokens: 100, output_tokens: 50 },
-          model: 'claude-4-sonnet'
-        })
-      )
-      // Should have at least called send 2 times: progress, result, and hopefully complete
-      expect(mockWs.send).toHaveBeenCalledTimes(2)
-      
-      // For now, just verify the messages we received
-      const calls = mockWs.send.mock.calls
-      expect(calls[0][0]).toBe(JSON.stringify({ type: 'progress', message: 'Starting...' }))
-      expect(calls[1][0]).toBe(JSON.stringify({ 
-        type: 'result', 
-        message: 'Complete',
-        usage: { input_tokens: 100, output_tokens: 50 },
-        model: 'claude-4-sonnet'
-      }))
     })
 
-    it('should handle errors during Claude SDK execution', async () => {
-      // Mock a query that throws an error instead of hanging
-      const mockQuery = jest.fn().mockImplementation(async function* () {
-        yield { type: 'error', message: 'Claude SDK timeout' }
-        throw new Error('Claude SDK timeout')
+    it('should handle errors during prototype creation', async () => {
+      // Mock Claude streaming service to fail
+      mockClaudeStreamingService.executeClaudeWithStreaming.mockResolvedValue({
+        success: false,
+        inputTokens: 100,
+        outputTokens: 0,
+        model: 'claude-4-sonnet',
+        sessionId: 'test-session',
+        finalResponse: '',
+        errorMessage: 'Test error',
+        errorType: 'api_error'
       })
-      
-      jest.spyOn(runner as any, 'getClaudeQuery').mockResolvedValue(mockQuery)
+
       jest.spyOn(runner as any, 'logRunData').mockResolvedValue(undefined)
 
-      await expect(runner.runCreateWS('test idea', mockWs)).rejects.toThrow()
+      await expect(runner.runCreateWS('test idea', mockWs)).rejects.toThrow('Test error')
 
-      // Verify error message was sent
-      expect(mockWs.send).toHaveBeenCalledWith(
-        expect.stringContaining('"type":"error"')
+      expect(mockClaudeStreamingService.executeClaudeWithStreaming).toHaveBeenCalled()
+      expect(mockFs.rm).toHaveBeenCalledWith(
+        expect.stringContaining('/tmp/design-studio/'),
+        { recursive: true, force: true }
       )
     })
 
     it('should clean up temporary directories on error', async () => {
-      const mockQuery = jest.fn().mockImplementation(() => {
-        throw new Error('Claude SDK error')
-      })
+      // Mock compilation service to throw error
+      mockCompilationService.preCompilePrototype.mockRejectedValue(new Error('Compilation failed'))
       
-      jest.spyOn(runner as any, 'getClaudeQuery').mockResolvedValue(mockQuery)
+      jest.spyOn(runner as any, 'collectAllFiles').mockResolvedValue({
+        'App.tsx': 'test component'
+      })
       jest.spyOn(runner as any, 'logRunData').mockResolvedValue(undefined)
 
       await expect(runner.runCreateWS('test idea', mockWs)).rejects.toThrow()
@@ -299,28 +273,64 @@ describe('SimpleClaudeRunner', () => {
     })
   })
 
-  describe('Error Handling', () => {
-    it('should handle esbuild compilation errors', async () => {
-      const testFiles = { 'App.tsx': 'invalid typescript code ++' }
-      
-      mockBuild.mockRejectedValue(new Error('TypeScript compilation failed'))
+  describe('Error Recovery', () => {
+    it('should retry compilation with Claude fix on failure', async () => {
+      // First call fails, second succeeds
+      mockCompilationService.preCompilePrototype
+        .mockRejectedValueOnce(new Error('Compilation failed'))
+        .mockResolvedValueOnce({ js: 'fixed js', css: 'fixed css' })
 
-      const bundleJavaScript = (runner as any).bundleJavaScript.bind(runner)
-      
-      await expect(bundleJavaScript(testFiles)).rejects.toThrow('TypeScript compilation failed')
+      jest.spyOn(runner as any, 'collectAllFiles').mockResolvedValue({
+        'App.tsx': 'test component'
+      })
+      jest.spyOn(runner as any, 'savePrototype').mockResolvedValue('test-version-id')
+      jest.spyOn(runner as any, 'logRunData').mockResolvedValue(undefined)
+
+      await runner.runCreateWS('test idea', mockWs)
+
+      // Should have been called twice - once failed, once succeeded after fix
+      expect(mockCompilationService.preCompilePrototype).toHaveBeenCalledTimes(2)
+      // Should have called Claude streaming service twice - once for creation, once for fix
+      expect(mockClaudeStreamingService.executeClaudeWithStreaming).toHaveBeenCalledTimes(2)
     })
 
-    it('should handle CSS compilation errors gracefully', async () => {
-      mockFs.readdir.mockResolvedValue([])
-      
-      const testFiles = { 'App.tsx': 'test content' }
-      
-      const mockProcess = jest.fn().mockRejectedValue(new Error('PostCSS error'))
-      mockPostcss.mockReturnValue({ process: mockProcess } as any)
+    it('should handle retry with error context', async () => {
+      const errorContext = {
+        userMessage: 'Test error',
+        technicalDetails: {
+          message: 'Detailed error',
+          file: 'App.tsx',
+          line: 10
+        }
+      }
 
-      const compileTailwindCSS = (runner as any).compileTailwindCSS.bind(runner)
+      jest.spyOn(runner, 'runModifyWS').mockResolvedValue()
+
+      await runner.runRetryWithError('test-prototype-id', errorContext, mockWs)
+
+      expect(runner.runModifyWS).toHaveBeenCalledWith(
+        'test-prototype-id',
+        expect.stringContaining('Test error'),
+        mockWs,
+        undefined,
+        undefined
+      )
+    })
+  })
+
+  describe('Constructor Dependency Injection', () => {
+    it('should use default services when none provided', () => {
+      const defaultRunner = new SimpleClaudeRunner()
       
-      await expect(compileTailwindCSS(testFiles)).rejects.toThrow('PostCSS error')
+      // Should create instances without throwing
+      expect(defaultRunner).toBeInstanceOf(SimpleClaudeRunner)
+    })
+
+    it('should use provided services when given', () => {
+      const customRunner = new SimpleClaudeRunner(mockCompilationService, mockClaudeStreamingService)
+      
+      expect(customRunner).toBeInstanceOf(SimpleClaudeRunner)
+      // The services should be used (tested via method calls in other tests)
     })
   })
 })

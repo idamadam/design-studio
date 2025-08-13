@@ -10,7 +10,7 @@ interface PrototypeIframeProps {
   viewingVersionId?: string | null;
   viewport?: ViewportSize;
   onReady?: (reload: () => Promise<void>) => void;
-  onRuntimeError?: (errorMessage: string, suggestedFix?: string) => void;
+  onRuntimeError?: (errorInfo: Record<string, unknown>) => void;
 }
 
 export default function PrototypeIframe({ 
@@ -179,45 +179,29 @@ export default function PrototypeIframe({
 
       console.error('[PrototypeIframe] Runtime Error:', errorInfo);
 
-      // Create user-friendly error message
-      let friendlyMessage = '';
-      let suggestedFix = '';
-
-      if (errorInfo.type === 'javascript-error') {
-        const errorMsg = errorInfo.message;
-        
-        if (errorMsg.includes("doesn't provide an export named")) {
-          const match = errorMsg.match(/doesn't provide an export named[:\s]*['"]?([^'"]*)['"]?/i);
-          const exportName = match?.[1] || 'unknown';
-          friendlyMessage = `Import Error: '${exportName}' is not a valid export.`;
-          
-          if (exportName === 'Help') {
-            suggestedFix = `Replace "{ Help }" with "{ HelpCircle }" or "{ Info }" from 'lucide-react'`;
-          } else if (exportName.match(/^[A-Z]/)) {
-            suggestedFix = `Check the correct name for '${exportName}' in the documentation`;
-          } else {
-            suggestedFix = `Verify that '${exportName}' is exported from the module`;
-          }
-        } else if (errorMsg.includes('Cannot resolve module')) {
-          friendlyMessage = `Module Error: Unable to find the imported module.`;
-          suggestedFix = 'Check that the module name is spelled correctly';
-        } else {
-          friendlyMessage = `JavaScript Error: ${errorMsg}`;
-          suggestedFix = 'Review the code and check for syntax errors';
+      // Pass both raw message for display AND technical context for model fixes
+      const errorForParent = {
+        ...errorInfo, // Raw error info including message
+        technicalDetails: {
+          phase: 'runtime',
+          message: errorInfo.message,
+          file: errorInfo.file,
+          line: errorInfo.line,
+          stack: errorInfo.stack,
+          type: errorInfo.type
         }
-      } else if (errorInfo.type === 'promise-rejection') {
-        friendlyMessage = `Promise Error: ${errorInfo.message}`;
-        suggestedFix = 'Check for missing await keywords or add error handling';
+      };
+
+      if (onRuntimeError) {
+        onRuntimeError(errorForParent);
       }
 
-      if (onRuntimeError && friendlyMessage) {
-        onRuntimeError(friendlyMessage, suggestedFix);
-      }
-
-      if (friendlyMessage) {
-        setError(friendlyMessage);
+      // Also show error locally in the iframe (optional - can remove if not needed)
+      const errorMessage = String(errorInfo.message || 'Runtime error').substring(0, 80);
+      if (errorMessage) {
+        setError(errorMessage);
         setTimeout(() => {
-          setError(prev => prev === friendlyMessage ? null : prev);
+          setError(prev => prev === errorMessage ? null : prev);
         }, 30000);
       }
     };

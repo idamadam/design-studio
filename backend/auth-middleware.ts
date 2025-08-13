@@ -81,11 +81,12 @@ export const requireAuth = async (req: Request, res: Response, next: NextFunctio
       console.log(`✅ [${timestamp}] Authenticated user: ${userId} - ${req.method} ${req.path}`);
 
       next();
-    } catch (tokenError: any) {
-      console.warn(`🔒 Token verification failed:`, tokenError.message);
+    } catch (tokenError: unknown) {
+      const errorMessage = tokenError instanceof Error ? tokenError.message : 'Unknown error';
+      console.warn(`🔒 Token verification failed:`, errorMessage);
       
       // Handle specific token validation errors
-      if (tokenError.message?.includes('expired')) {
+      if (errorMessage?.includes('expired')) {
         res.status(401).json({ 
           error: 'Token expired',
           message: 'Your session has expired. Please sign in again.'
@@ -93,7 +94,7 @@ export const requireAuth = async (req: Request, res: Response, next: NextFunctio
         return;
       }
       
-      if (tokenError.message?.includes('invalid')) {
+      if (errorMessage?.includes('invalid')) {
         res.status(401).json({ 
           error: 'Invalid token',
           message: 'Invalid authentication token provided.'
@@ -109,7 +110,7 @@ export const requireAuth = async (req: Request, res: Response, next: NextFunctio
       return;
     }
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('🚨 Authentication middleware error:', error);
     res.status(500).json({ 
       error: 'Authentication service error',

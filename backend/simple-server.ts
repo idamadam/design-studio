@@ -184,6 +184,9 @@ wss.on('connection', (ws, req) => {
         await claude.runCreateWS(message.idea, ws, userId, sessionId);
       } else if (message.type === 'modify_prototype') {
         await claude.runModifyWS(message.prototypeId, message.prompt, ws, userId, sessionId);
+      } else if (message.type === 'retry_with_error') {
+        // Handle retry with error context for intelligent fixes
+        await claude.runRetryWithError(message.prototypeId, message.errorContext, ws, userId, sessionId);
       }
     } catch (error) {
       console.error('❌ WebSocket message error:', error);

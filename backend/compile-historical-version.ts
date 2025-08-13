@@ -250,7 +250,7 @@ class HistoricalCompiler {
     console.log(`✅ [Database] Version ${versionId} updated with compiled assets`);
   }
 
-  async findMissingVersions(): Promise<any[]> {
+  async findMissingVersions(): Promise<Array<{id: string, prototype_id: string}>> {
     console.log('🔍 [Search] Looking for versions missing compiled assets...');
     
     const missingVersions = this.db.getMissingCompiledVersions();

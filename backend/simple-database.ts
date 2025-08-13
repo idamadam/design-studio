@@ -2,6 +2,7 @@ import Database from 'better-sqlite3';
 import { randomUUID } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
+import type { RunData } from './types';
 
 export class SimpleDatabase {
   private db: Database.Database;
@@ -300,34 +301,7 @@ export class SimpleDatabase {
     return stmt.all();
   }
 
-  async saveRunData(runData: {
-    runId: string;
-    prototypeId: string | null;
-    versionId: string | null;
-    parentVersionId?: string | null;
-    prompt: string;
-    requestType: 'create' | 'modify';
-    systemPrompt: string;
-    rawMessages: any[];
-    finalResponse: string;
-    generatedCode: string;
-    success: boolean;
-    inputTokens: number;
-    outputTokens: number;
-    totalCost: number;
-    userId?: string | null;
-    sessionId?: string | null;
-    provider?: string;
-    model?: string;
-    duration: number;
-    compilationDuration?: number;
-    errorMessage?: string;
-    errorType?: string;
-    generatedFilesCount?: number;
-    generatedFilesPaths?: string[];
-    compiledJsSize?: number;
-    compiledCssSize?: number;
-  }): Promise<void> {
+  async saveRunData(runData: RunData): Promise<void> {
     const stmt = this.db.prepare(`
       INSERT INTO llm_runs (
         run_id, prototype_id, version_id, parent_version_id,
