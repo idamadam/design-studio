@@ -18,19 +18,6 @@ export default function PrototypeHeaderTitle({
 }: PrototypeHeaderTitleProps) {
   return (
     <div className="flex items-center space-x-4 min-w-0 flex-1">
-      {/* Back Button */}
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={() => router.push('/studio')}
-        className="flex items-center space-x-2 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 px-4 py-2 rounded-lg transition-colors flex-shrink-0"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        <span className="text-sm font-medium">Gallery</span>
-      </Button>
-      
-      <div className="h-5 w-px bg-neutral-300 flex-shrink-0" />
-      
       {/* Title */}
       <div className="flex flex-col min-w-0">
         <h1 className="text-2xl font-bold text-neutral-900 leading-tight truncate">
