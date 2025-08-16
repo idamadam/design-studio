@@ -83,11 +83,6 @@ export default function ViewportControls({ onViewportChange, initialViewport = '
           </Button>
         );
       })}
-      
-      {/* Current Viewport Indicator */}
-      <div className="ml-2 text-xs text-neutral-500 font-mono">
-        {viewportConfig[activeViewport].dimensions}
-      </div>
     </div>
   );
 }
