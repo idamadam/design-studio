@@ -2,6 +2,8 @@ import { RefObject } from 'react';
 import { Button } from '@/components/ui/button';
 // import { Loader2 } from 'lucide-react';
 import MessageRenderer from '@/components/MessageRenderer';
+import TodoList from '@/components/TodoList';
+import { TodoProvider, useTodoContext } from '@/contexts/TodoContext';
 
 interface OutputPanelProps {
   messages: (string | object)[];
@@ -12,7 +14,8 @@ interface OutputPanelProps {
   messagesEndRef: RefObject<HTMLDivElement | null>;
 }
 
-export default function OutputPanel({
+// Internal component that uses the TodoContext
+function OutputPanelContent({
   messages,
   modifying,
   creating,
@@ -20,6 +23,13 @@ export default function OutputPanel({
   handleCloseOutput,
   messagesEndRef
 }: OutputPanelProps) {
+  const { hasTodos, todos, lastUpdated, isRecentlyUpdated, clearTodos } = useTodoContext();
+
+  const handleClear = () => {
+    clearTodos();
+    handleCloseOutput();
+  };
+
   return (
     <div className="flex-1 flex flex-col min-h-0 overflow-hidden pb-32">
       {/* Clear button - only show when there are messages and not active */}
@@ -28,7 +38,7 @@ export default function OutputPanel({
           <Button
             variant="ghost"  
             size="sm"
-            onClick={handleCloseOutput}
+            onClick={handleClear}
             className="text-neutral-500 hover:text-neutral-700 hover:bg-neutral-100 h-7 px-3 rounded text-xs"
           >
             Clear
@@ -55,6 +65,22 @@ export default function OutputPanel({
           <div ref={messagesEndRef} />
         </div>
       </div>
+
+      {/* Conditional TodoList - positioned at bottom of messages */}
+      {hasTodos && (
+        <div className="flex-shrink-0 px-2 pt-4 pb-2 animate-in slide-in-from-bottom duration-500 ease-out">
+          <TodoList todos={todos} lastUpdated={lastUpdated} isRecentlyUpdated={isRecentlyUpdated} />
+        </div>
+      )}
     </div>
+  );
+}
+
+// Main component wrapped with TodoProvider
+export default function OutputPanel(props: OutputPanelProps) {
+  return (
+    <TodoProvider>
+      <OutputPanelContent {...props} />
+    </TodoProvider>
   );
 }

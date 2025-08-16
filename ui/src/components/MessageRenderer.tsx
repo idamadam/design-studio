@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
-import { CheckCircle, AlertCircle, ChevronDown, ChevronRight, Copy } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { CheckCircle, AlertCircle, ChevronDown, ChevronRight, Copy, ListTodo } from 'lucide-react';
 import { Button } from './ui/button';
-import TodoList from './TodoList';
+import { useTodoContext } from '@/contexts/TodoContext';
 
 interface MessageContent {
   type: string;
@@ -56,24 +56,61 @@ interface MessageRendererProps {
 
 export default function MessageRenderer({ rawMessage }: MessageRendererProps) {
   const [showTechnicalDetails, setShowTechnicalDetails] = useState(false);
+  const { updateTodos, hasTodos } = useTodoContext();
   
-  // Try to parse as JSON first to handle structured messages
-  let parsedMessage: AssistantMessage | CompilationMessage | unknown;
-  let isJsonMessage = false;
-  
-  try {
-    // Handle case where rawMessage might already be an object
-    if (typeof rawMessage === 'object' && rawMessage !== null) {
-      parsedMessage = rawMessage;
-      isJsonMessage = true;
-    } else {
-      parsedMessage = JSON.parse(rawMessage);
-      isJsonMessage = true;
+  // Stable parsing using useMemo
+  const { parsedMessage, isJsonMessage } = useMemo(() => {
+    try {
+      // Handle case where rawMessage might already be an object
+      if (typeof rawMessage === 'object' && rawMessage !== null) {
+        return { parsedMessage: rawMessage, isJsonMessage: true };
+      } else {
+        return { parsedMessage: JSON.parse(rawMessage), isJsonMessage: true };
+      }
+    } catch {
+      // Not JSON, handle as string
+      return { parsedMessage: null, isJsonMessage: false };
     }
-  } catch {
-    // Not JSON, handle as string
-    isJsonMessage = false;
-  }
+  }, [rawMessage]);
+
+  // Extract todos data using useMemo for stability
+  const todosFromMessage = useMemo(() => {
+    if (!isJsonMessage || !parsedMessage || typeof parsedMessage !== 'object' || !('type' in parsedMessage)) {
+      return null;
+    }
+
+    const assistantMessage = parsedMessage as AssistantMessage;
+    if (assistantMessage.type === 'assistant' && assistantMessage.message) {
+      const content = assistantMessage.message.content || [];
+      const toolUses = content.filter((item) => item.type === 'tool_use');
+      const todoWriteTools = toolUses.filter((tool) => tool.name === 'TodoWrite');
+      
+      if (todoWriteTools.length > 0) {
+        const latestTodoTool = todoWriteTools[todoWriteTools.length - 1];
+        const todos = (latestTodoTool.input?.todos || []) as Array<{
+          id: string;
+          content: string;
+          status: 'pending' | 'in_progress' | 'completed';
+          priority: 'high' | 'medium' | 'low';
+        }>;
+
+        return {
+          todos,
+          completedCount: todos.filter(todo => todo.status === 'completed').length,
+          inProgressCount: todos.filter(todo => todo.status === 'in_progress').length,
+          totalCount: todos.length,
+        };
+      }
+    }
+    return null;
+  }, [isJsonMessage, parsedMessage]);
+
+  // Update todos only once when message changes and contains todos
+  useEffect(() => {
+    if (todosFromMessage) {
+      updateTodos(todosFromMessage.todos);
+    }
+  }, [todosFromMessage, updateTodos]);
 
   // Handle our custom compilation message types first (if JSON was parsed)
   if (isJsonMessage && parsedMessage && typeof parsedMessage === 'object' && 'type' in parsedMessage) {
@@ -432,23 +469,28 @@ export default function MessageRenderer({ rawMessage }: MessageRendererProps) {
             </div>
           )}
           
-          {/* Render TodoWrite tools as TodoList components */}
-          {/* TODO: Future enhancement - implement TodoProvider context to merge todo updates across messages */}
-          {todoWriteTools.length > 0 && (
-            <div className="space-y-3">
-              {todoWriteTools.map((tool, index) => {
-                const todos = (tool.input?.todos || []) as Array<{
-                  id: string;
-                  content: string;
-                  status: 'pending' | 'in_progress' | 'completed';
-                  priority: 'high' | 'medium' | 'low';
-                }>;
-                return (
-                  <div key={`todo-${tool.tool_use_id || index}`}>
-                    <TodoList todos={todos} />
+          {/* Handle TodoWrite tools with simplified notifications */}
+          {todoWriteTools.length > 0 && todosFromMessage && (
+            <div className="mb-4 animate-in fade-in-0 duration-300">
+              <div className="max-w-3xl bg-blue-50 border border-blue-200 rounded-xl px-4 py-3 border-l-4 border-l-blue-500">
+                <div className="flex items-center gap-3">
+                  <ListTodo className="h-4 w-4 text-blue-600 flex-shrink-0" />
+                  <div className="flex-1">
+                    {!hasTodos ? (
+                      <div className="text-sm text-blue-900 font-medium">
+                        📋 Task list created
+                      </div>
+                    ) : (
+                      <div className="text-sm text-blue-900 font-medium">
+                        ✓ Tasks updated
+                      </div>
+                    )}
+                    <div className="text-xs text-blue-700 mt-1">
+                      View progress below
+                    </div>
                   </div>
-                );
-              })}
+                </div>
+              </div>
             </div>
           )}
           

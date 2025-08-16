@@ -26,11 +26,6 @@ export default function InputPanel({
   modifying,
   textareaRef
 }: InputPanelProps) {
-  // Don't show input panel when creating
-  if (isCreating) {
-    return null;
-  }
-
   return (
     <div className="absolute bottom-0 left-0 right-0 p-4">
       <div className="bg-white rounded-xl border border-neutral-200">
@@ -66,7 +61,7 @@ export default function InputPanel({
               {/* Send button integrated into textarea */}
               <Button
                 type="submit"
-                disabled={modifying || !command.trim()}
+                disabled={isCreating || modifying || !command.trim()}
                 className="absolute right-2 bottom-2 h-8 w-8 p-0 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 disabled:bg-neutral-300 rounded-md transition-colors text-white"
               >
                 {modifying ? (
