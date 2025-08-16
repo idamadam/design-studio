@@ -1,7 +1,6 @@
 'use client';
 
 import { RefObject } from 'react';
-import CommandPanelHeader from './command-panel/CommandPanelHeader';
 import OutputPanel from './command-panel/OutputPanel';
 import InputPanel from './command-panel/InputPanel';
 
@@ -37,15 +36,9 @@ export default function CommandPanel({
   messagesEndRef
 }: CommandPanelProps) {
   return (
-    <div className="w-96 bg-neutral-50/50 flex flex-col h-full">
-      <CommandPanelHeader
-        messages={messages}
-        modifying={modifying}
-        creating={creating}
-        isCreating={isCreating}
-      />
-
-      <div className="flex-1 flex flex-col h-0">
+    <div className="w-96 bg-white flex flex-col h-full">
+      {/* Unified chat container */}
+      <div className="flex-1 flex flex-col min-h-0 bg-neutral-50">
         <OutputPanel
           messages={messages}
           modifying={modifying}
@@ -64,7 +57,6 @@ export default function CommandPanel({
           lastError={lastError}
           lastErrorType={lastErrorType}
           modifying={modifying}
-          messages={messages}
           textareaRef={textareaRef}
         />
       </div>

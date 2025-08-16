@@ -299,7 +299,7 @@ function AuthenticatedPrototypePage() {
   }
 
   return (
-    <div className="h-screen bg-white flex flex-col">
+    <div className="bg-white flex flex-col" style={{ height: 'calc(100vh - 4rem)' }}>
       {/* History Mode Header Strip */}
       {isInHistoryMode && viewingVersionData && (
         <HistoryModeHeader
@@ -326,31 +326,6 @@ function AuthenticatedPrototypePage() {
 
       {/* Main Content - Seamless chrome layout */}
       <div className="flex-1 flex bg-neutral-50/50 h-0">
-        {/* Prototype Preview - Natural integration */}
-        <div className="flex-1 overflow-auto relative">
-          <div className="h-full min-h-[600px] flex items-center justify-center p-8">
-            {isCreating ? (
-              <CreatingPlaceholder creationIdea={creationIdea} />
-            ) : runtimeError ? (
-              <RuntimeErrorDisplay 
-                runtimeError={runtimeError}
-                modifying={modifying}
-                onFixRequest={handleFixRequest}
-                onDismiss={() => setRuntimeError(null)}
-                isHistoricalVersion={isInHistoryMode}
-              />
-            ) : (
-              <PrototypeIframe 
-                prototypeId={prototypeId as string}
-                viewingVersionId={viewingVersionId}
-                viewport={viewport}
-                onReady={handlePrototypeReady}
-                onRuntimeError={handleRuntimeError}
-              />
-            )}
-          </div>
-        </div>
-
         {/* Command Panel / Historical Context Card */}
         {isInHistoryMode && viewingVersionData ? (
           <HistoricalContextCard
@@ -380,6 +355,31 @@ function AuthenticatedPrototypePage() {
             messagesEndRef={messagesEndRef}
           />
         )}
+
+        {/* Prototype Preview - Natural integration */}
+        <div className="flex-1 overflow-auto relative">
+          <div className="h-full min-h-[600px] flex items-center justify-center p-8">
+            {isCreating ? (
+              <CreatingPlaceholder creationIdea={creationIdea} />
+            ) : runtimeError ? (
+              <RuntimeErrorDisplay 
+                runtimeError={runtimeError}
+                modifying={modifying}
+                onFixRequest={handleFixRequest}
+                onDismiss={() => setRuntimeError(null)}
+                isHistoricalVersion={isInHistoryMode}
+              />
+            ) : (
+              <PrototypeIframe 
+                prototypeId={prototypeId as string}
+                viewingVersionId={viewingVersionId}
+                viewport={viewport}
+                onReady={handlePrototypeReady}
+                onRuntimeError={handleRuntimeError}
+              />
+            )}
+          </div>
+        </div>
       </div>
       
       {/* Live region for screen reader announcements */}

@@ -42,7 +42,17 @@ export function usePrototypeModification(): UsePrototypeModificationResult {
     }
     
     setIsModifying(true);
-    setMessages([]); // Clear previous messages
+    
+    // Add user message first
+    const userMessage = {
+      type: 'user_command',
+      command: commandText,
+      timestamp: new Date().toISOString()
+    };
+    setMessages([userMessage]); // Start with user message
+    
+    // Clear command immediately after sending
+    setCommand('');
     
     try {
       const result = await prototypeService.modify(
@@ -55,11 +65,6 @@ export function usePrototypeModification(): UsePrototypeModificationResult {
       );
       
       setLastModificationResult(result);
-      
-      if (result.success) {
-        // Clear command on success
-        setCommand('');
-      }
       
       // Call completion callback if provided
       onComplete?.(result);

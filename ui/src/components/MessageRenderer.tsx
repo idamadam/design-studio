@@ -79,6 +79,23 @@ export default function MessageRenderer({ rawMessage }: MessageRendererProps) {
   if (isJsonMessage && parsedMessage && typeof parsedMessage === 'object' && 'type' in parsedMessage) {
     const messageType = (parsedMessage as { type: string }).type;
     
+    // Handle user command messages
+    if (messageType === 'user_command') {
+      const userMessage = parsedMessage as { type: string; command: string; timestamp: string };
+      
+      return (
+        <div className="mb-3 animate-in fade-in-0 duration-300">
+          <div className="flex justify-end">
+            <div className="max-w-[80%] bg-neutral-900 text-white rounded-2xl px-4 py-3">
+              <div className="text-sm leading-relaxed">
+                {userMessage.command}
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+    
     // Check if it's a compilation message
     if (messageType === 'compilation_working' || messageType === 'compilation_fixing' || 
         messageType === 'compilation_retry' || messageType === 'compilation_success') {
