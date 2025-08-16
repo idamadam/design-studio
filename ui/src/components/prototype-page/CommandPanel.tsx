@@ -36,9 +36,9 @@ export default function CommandPanel({
   messagesEndRef
 }: CommandPanelProps) {
   return (
-    <div className="w-96 bg-white flex flex-col h-full">
+    <div className="w-96 flex flex-col h-full">
       {/* Unified chat container */}
-      <div className="flex-1 flex flex-col min-h-0 bg-neutral-50">
+      <div className="flex-1 flex flex-col min-h-0 p-4 relative">
         <OutputPanel
           messages={messages}
           modifying={modifying}

@@ -21,7 +21,7 @@ export default function OutputPanel({
   messagesEndRef
 }: OutputPanelProps) {
   return (
-    <div className="flex-1 flex flex-col p-4 min-h-0 overflow-hidden">
+    <div className="flex-1 flex flex-col min-h-0 overflow-hidden pb-32">
       {/* Clear button - only show when there are messages and not active */}
       {!modifying && !creating && messages.length > 0 && !isCreating && (
         <div className="flex justify-end mb-3 flex-shrink-0">
