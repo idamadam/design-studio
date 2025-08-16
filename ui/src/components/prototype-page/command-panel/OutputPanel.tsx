@@ -23,7 +23,7 @@ function OutputPanelContent({
   handleCloseOutput,
   messagesEndRef
 }: OutputPanelProps) {
-  const { hasTodos, todos, lastUpdated, isRecentlyUpdated, clearTodos } = useTodoContext();
+  const { hasTodos, todos, clearTodos } = useTodoContext();
 
   const handleClear = () => {
     clearTodos();
@@ -51,7 +51,7 @@ function OutputPanelContent({
         <div className="space-y-3">
           {messages.map((message, index) => (
             <div key={index}>
-              <MessageRenderer rawMessage={message} />
+              <MessageRenderer rawMessage={message} isLastMessage={index === messages.length - 1} />
             </div>
           ))}
           {(modifying || creating) && (
@@ -69,7 +69,7 @@ function OutputPanelContent({
       {/* Conditional TodoList - positioned at bottom of messages */}
       {hasTodos && (
         <div className="flex-shrink-0 px-2 pt-4 pb-2 animate-in slide-in-from-bottom duration-500 ease-out">
-          <TodoList todos={todos} lastUpdated={lastUpdated} isRecentlyUpdated={isRecentlyUpdated} />
+          <TodoList todos={todos} />
         </div>
       )}
     </div>

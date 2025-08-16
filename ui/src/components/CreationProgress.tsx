@@ -135,13 +135,13 @@ export default function CreationProgress({ output, creating, onReset }: Creation
           {/* Claude Messages */}
           <div className="bg-neutral-50 rounded-lg p-4">
             <div className="space-y-3">
-              {output.split('\n').filter(line => line.trim().length > 0).map((line, index) => (
+              {output.split('\n').filter(line => line.trim().length > 0).map((line, index, array) => (
                 <div 
                   key={index} 
                   className="animate-in fade-in-0 slide-in-from-bottom-1 duration-200"
                   style={{ animationDelay: `${index * 50}ms` }}
                 >
-                  <MessageRenderer rawMessage={line} />
+                  <MessageRenderer rawMessage={line} isLastMessage={index === array.length - 1} />
                 </div>
               ))}
               {creating && (
