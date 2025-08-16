@@ -314,7 +314,6 @@ function AuthenticatedPrototypePage() {
       <PrototypeHeader
         router={router}
         isCreating={isCreating}
-        creationIdea={creationIdea}
         prototype={prototype}
         prototypeId={prototypeId}
         viewport={viewport}

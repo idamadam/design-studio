@@ -6,14 +6,12 @@ import { AppRouterInstance } from 'next/dist/shared/lib/app-router-context.share
 interface PrototypeHeaderTitleProps {
   router: AppRouterInstance;
   isCreating: boolean;
-  creationIdea: string;
   prototype: PrototypeData | null;
 }
 
 export default function PrototypeHeaderTitle({
   router,
   isCreating,
-  creationIdea,
   prototype
 }: PrototypeHeaderTitleProps) {
   return (
@@ -23,11 +21,7 @@ export default function PrototypeHeaderTitle({
         <h1 className="text-2xl font-bold text-neutral-900 leading-tight truncate">
           {isCreating ? 'Creating Prototype...' : prototype?.title}
         </h1>
-        {isCreating ? (
-          <p className="text-base text-neutral-600 mt-1 leading-relaxed truncate font-light">
-            {creationIdea}
-          </p>
-        ) : prototype?.description && (
+        {!isCreating && prototype?.description && (
           <p className="text-base text-neutral-600 mt-1 leading-relaxed truncate font-light">
             {prototype.description}
           </p>

@@ -9,7 +9,6 @@ import { AppRouterInstance } from 'next/dist/shared/lib/app-router-context.share
 interface PrototypeHeaderProps {
   router: AppRouterInstance;
   isCreating: boolean;
-  creationIdea: string;
   prototype: PrototypeData | null;
   prototypeId: string | string[] | undefined;
   viewport: ViewportSize;
@@ -22,7 +21,6 @@ interface PrototypeHeaderProps {
 export default function PrototypeHeader({
   router,
   isCreating,
-  creationIdea,
   prototype,
   prototypeId,
   viewport,
@@ -38,7 +36,6 @@ export default function PrototypeHeader({
           <PrototypeHeaderTitle
             router={router}
             isCreating={isCreating}
-            creationIdea={creationIdea}
             prototype={prototype}
           />
 
