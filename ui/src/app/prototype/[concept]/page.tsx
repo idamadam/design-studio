@@ -312,7 +312,6 @@ function AuthenticatedPrototypePage() {
       
       {/* Header - Seamless chrome style */}
       <PrototypeHeader
-        router={router}
         isCreating={isCreating}
         prototype={prototype}
         prototypeId={prototypeId}

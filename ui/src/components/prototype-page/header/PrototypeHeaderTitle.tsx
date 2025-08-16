@@ -1,16 +1,11 @@
-import { Button } from '@/components/ui/button';
-import { ArrowLeft } from 'lucide-react';
 import { PrototypeData } from '@/lib/simple-api-client';
-import { AppRouterInstance } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 
 interface PrototypeHeaderTitleProps {
-  router: AppRouterInstance;
   isCreating: boolean;
   prototype: PrototypeData | null;
 }
 
 export default function PrototypeHeaderTitle({
-  router,
   isCreating,
   prototype
 }: PrototypeHeaderTitleProps) {

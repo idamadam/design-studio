@@ -4,10 +4,8 @@ import PrototypeHeaderTitle from './header/PrototypeHeaderTitle';
 import PrototypeHeaderControls from './header/PrototypeHeaderControls';
 import { PrototypeData, VersionMetadata } from '@/lib/simple-api-client';
 import { ViewportSize } from '@/components/ViewportControls';
-import { AppRouterInstance } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 
 interface PrototypeHeaderProps {
-  router: AppRouterInstance;
   isCreating: boolean;
   prototype: PrototypeData | null;
   prototypeId: string | string[] | undefined;
@@ -19,7 +17,6 @@ interface PrototypeHeaderProps {
 }
 
 export default function PrototypeHeader({
-  router,
   isCreating,
   prototype,
   prototypeId,
@@ -34,7 +31,6 @@ export default function PrototypeHeader({
       <div className="w-full px-8 py-4">
         <div className="flex items-center justify-between">
           <PrototypeHeaderTitle
-            router={router}
             isCreating={isCreating}
             prototype={prototype}
           />
