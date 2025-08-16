@@ -358,7 +358,7 @@ function AuthenticatedPrototypePage() {
 
         {/* Prototype Preview - Natural integration */}
         <div className="flex-1 overflow-auto relative">
-          <div className="h-full min-h-[600px] flex items-center justify-center p-8">
+          <div className="h-full min-h-[600px] flex items-center justify-center p-4">
             {isCreating ? (
               <CreatingPlaceholder creationIdea={creationIdea} />
             ) : runtimeError ? (
