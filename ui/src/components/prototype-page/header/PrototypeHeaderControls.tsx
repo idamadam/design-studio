@@ -47,14 +47,6 @@ export default function PrototypeHeaderControls({
               onViewportChange={setViewport}
               currentViewport={viewport}
             />
-            <div className="h-4 w-px bg-neutral-300" />
-            <div className="text-sm text-neutral-600 font-medium">
-              Updated {new Date(prototype!.updated_at).toLocaleDateString('en-US', {
-                month: 'short',
-                day: 'numeric',
-                year: 'numeric'
-              })}
-            </div>
           </div>
         </>
       )}
