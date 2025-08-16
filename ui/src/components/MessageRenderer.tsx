@@ -93,13 +93,7 @@ export default function MessageRenderer({ rawMessage, isLastMessage = false }: M
 
   // Handle string messages first
   if (!isJsonMessage && typeof rawMessage === 'string') {
-    // Check if it's a working message
-    const isWorking = rawMessage.includes('Resolving') || 
-                     rawMessage.includes('Applying automatic') ||
-                     rawMessage.includes('Analyzing') ||
-                     rawMessage.includes('Fix applied, verifying');
-    
-    return <SystemMessage message={rawMessage} isWorking={isWorking} />;
+    return <SystemMessage message={rawMessage} isLastMessage={isLastMessage} />;
   }
 
   // Handle JSON messages
@@ -127,16 +121,15 @@ export default function MessageRenderer({ rawMessage, isLastMessage = false }: M
     if (messageType.startsWith('compilation_')) {
       const typedMessage = parsedMessage as Record<string, unknown>;
       const message = (typedMessage.userMessage as string) || (typedMessage.message as string) || 'Processing...';
-      const isWorking = messageType !== 'compilation_success';
       
-      return <SystemMessage message={message} isWorking={isWorking} />;
+      return <SystemMessage message={message} isLastMessage={isLastMessage} />;
     }
 
     const assistantMessage = parsedMessage as AssistantMessage;
 
     // System initialization message
     if (assistantMessage.type === 'system' && assistantMessage.subtype === 'init') {
-      return <SystemMessage message="Ready to assist" />;
+      return <SystemMessage message="Ready to assist" isLastMessage={isLastMessage} />;
     }
 
     // Assistant message
@@ -163,7 +156,7 @@ export default function MessageRenderer({ rawMessage, isLastMessage = false }: M
                   <SystemMessage 
                     key={index}
                     message={getToolLabelWithFile(tool.name || 'Unknown', tool.input)}
-                    isWorking={isLastMessage && index === toolUses.length - 1}
+                    isLastMessage={isLastMessage}
                   />
                 ))}
               </div>
@@ -183,13 +176,13 @@ export default function MessageRenderer({ rawMessage, isLastMessage = false }: M
       const isSuccess = !assistantMessage.is_error;
       const message = isSuccess ? 'Changes applied' : 'Unable to complete request';
       
-      return <SystemMessage message={message} />;
+      return <SystemMessage message={message} isLastMessage={isLastMessage} />;
     }
 
     // Fallback for unknown message types
-    return <SystemMessage message="Unexpected message format" />;
+    return <SystemMessage message="Unexpected message format" isLastMessage={isLastMessage} />;
   }
   
   // Final fallback
-  return <SystemMessage message={typeof rawMessage === 'string' ? rawMessage : JSON.stringify(rawMessage)} />;
+  return <SystemMessage message={typeof rawMessage === 'string' ? rawMessage : JSON.stringify(rawMessage)} isLastMessage={isLastMessage} />;
 }

@@ -34,7 +34,7 @@ function simplifyTaskName(task: string): string {
     return 'testing changes';
   
   // Truncate long tasks
-  return task.length > 40 ? task.substring(0, 40) + '...' : task;
+  return task;
 }
 
 function getTodoWriteMessage(input?: Record<string, unknown>): string {

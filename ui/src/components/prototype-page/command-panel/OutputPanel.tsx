@@ -51,7 +51,7 @@ function OutputPanelContent({
         <div className="space-y-3">
           {messages.map((message, index) => (
             <div key={index}>
-              <MessageRenderer rawMessage={message} isLastMessage={index === messages.length - 1} />
+              <MessageRenderer rawMessage={message} isLastMessage={index === messages.length - 1 && !modifying && !creating} />
             </div>
           ))}
           {(modifying || creating) && (
