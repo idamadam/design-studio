@@ -1,6 +1,8 @@
 import { Button } from '@/components/ui/button';
 import { formatDistanceToNow } from 'date-fns';
 import { CheckCircle, XCircle } from 'lucide-react';
+import UserMessage from '@/components/messages/UserMessage';
+import AssistantMessage from '@/components/messages/AssistantMessage';
 
 interface VersionMarkerProps {
   versionNumber: number;
@@ -62,24 +64,14 @@ export default function VersionMarker({
   return (
     <div className="space-y-4 mb-6">
       {/* User Message - Right Aligned */}
-      <div className="flex justify-end">
-        <div className="max-w-3xl">
-          <div className="bg-neutral-900 text-white rounded-lg px-4 py-3 shadow-sm">
-            <div className="text-sm leading-relaxed">{prompt}</div>
-          </div>
-        </div>
-      </div>
+      <UserMessage>
+        {prompt}
+      </UserMessage>
 
       {/* AI Response - Left Aligned */}
-      <div className="flex justify-start">
-        <div className="max-w-4xl">
-          <div className="bg-white border border-neutral-200 rounded-lg px-4 py-3 shadow-sm">
-            <div className="text-sm text-neutral-800 leading-relaxed whitespace-pre-wrap">
-              {getResponseContent()}
-            </div>
-          </div>
-        </div>
-      </div>
+      <AssistantMessage>
+        {getResponseContent()}
+      </AssistantMessage>
 
       {/* Version Marker Separator */}
       <div className="border-t border-neutral-200 pt-4 pb-2">

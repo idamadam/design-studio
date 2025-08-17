@@ -4,6 +4,8 @@ import React, { useEffect, useMemo } from 'react';
 import { useTodoContext } from '@/contexts/TodoContext';
 import SystemMessage from './SystemMessage';
 import { getToolLabelWithFile } from '@/lib/tool-labels';
+import UserMessage from './messages/UserMessage';
+import AssistantMessage from './messages/AssistantMessage';
 
 interface MessageContent {
   type: string;
@@ -106,13 +108,9 @@ export default function MessageRenderer({ rawMessage, isLastMessage = false }: M
       
       return (
         <div className="mb-3 animate-in fade-in-0 duration-300">
-          <div className="flex justify-end">
-            <div className="max-w-[80%] bg-neutral-900 text-white rounded-2xl px-4 py-3">
-              <div className="text-sm leading-relaxed">
-                {userMessage.command}
-              </div>
-            </div>
-          </div>
+          <UserMessage maxWidth="max-w-[80%]">
+            {userMessage.command}
+          </UserMessage>
         </div>
       );
     }
@@ -142,11 +140,9 @@ export default function MessageRenderer({ rawMessage, isLastMessage = false }: M
         <div className="mb-4 animate-in fade-in-0 duration-300">
           <div className="space-y-3">
             {textContent && (
-              <div className="max-w-4xl bg-white rounded-2xl px-5 py-4 border border-neutral-100">
-                <div className="text-sm text-neutral-800 leading-relaxed whitespace-pre-wrap">
-                  {textContent}
-                </div>
-              </div>
+              <AssistantMessage className="border-neutral-100">
+                {textContent}
+              </AssistantMessage>
             )}
             
             {/* Show simplified tool usage with file-aware labels */}
