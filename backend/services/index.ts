@@ -1,2 +1,3 @@
 export { CompilationService } from './compilation-service';
 export { ClaudeStreamingService } from './claude-streaming-service';
+export { ContextManager } from './context-manager';

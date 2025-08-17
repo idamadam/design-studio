@@ -119,6 +119,7 @@ export class SimpleDatabase {
       CREATE INDEX IF NOT EXISTS idx_llm_runs_prototype ON llm_runs(prototype_id);
       CREATE INDEX IF NOT EXISTS idx_llm_runs_success ON llm_runs(success);
       CREATE INDEX IF NOT EXISTS idx_llm_runs_created ON llm_runs(created_at);
+      CREATE INDEX IF NOT EXISTS idx_llm_runs_prototype_version ON llm_runs(prototype_id, version_id, created_at DESC);
     `);
 
     // Continue with triggers
@@ -391,6 +392,66 @@ export class SimpleDatabase {
       ORDER BY total_cost DESC
     `);
     return stmt.all(days);
+  }
+
+  // Context management methods for ADR-011
+  async getVersionCount(prototypeId: string): Promise<number> {
+    const result = await this.db.prepare(`
+      SELECT COUNT(DISTINCT version_id) as count 
+      FROM llm_runs 
+      WHERE prototype_id = ? AND success = 1 AND version_id IS NOT NULL
+    `).get(prototypeId) as any;
+    
+    return result?.count || 0;
+  }
+  
+  async getFirstRun(prototypeId: string): Promise<{
+    version_number: number;
+    prompt: string;
+    success: boolean;
+    final_response: string;
+  } | null> {
+    const result = await this.db.prepare(`
+      SELECT 
+        lr.prompt, 
+        lr.success, 
+        lr.final_response,
+        ROW_NUMBER() OVER (ORDER BY pf.created_at ASC) as version_number
+      FROM llm_runs lr
+      JOIN prototype_files pf ON lr.version_id = pf.id
+      WHERE lr.prototype_id = ? AND lr.success = 1 AND lr.version_id IS NOT NULL
+      ORDER BY pf.created_at ASC
+      LIMIT 1
+    `).get(prototypeId) as any;
+    
+    return result || null;
+  }
+  
+  async getRecentRunsForContext(prototypeId: string, limit: number): Promise<Array<{
+    version_number: number;
+    prompt: string;
+    success: boolean;
+    final_response: string;
+  }>> {
+    const results = await this.db.prepare(`
+      WITH versioned_runs AS (
+        SELECT 
+          lr.prompt, 
+          lr.success, 
+          lr.final_response,
+          pf.created_at,
+          ROW_NUMBER() OVER (ORDER BY pf.created_at ASC) as version_number
+        FROM llm_runs lr
+        JOIN prototype_files pf ON lr.version_id = pf.id
+        WHERE lr.prototype_id = ? AND lr.success = 1 AND lr.version_id IS NOT NULL
+      )
+      SELECT version_number, prompt, success, final_response 
+      FROM versioned_runs
+      ORDER BY created_at DESC
+      LIMIT ?
+    `).all(prototypeId, limit) as any[];
+    
+    return results || [];
   }
 
   close(): void {

@@ -5,6 +5,8 @@
  * Any changes to prompt content should be done intentionally in separate commits.
  */
 
+import type { ContextData } from '../services/context-manager';
+
 /**
  * System prompt for creating new React prototypes
  */
@@ -104,8 +106,8 @@ Create a comprehensive, feature-rich prototype that demonstrates the full potent
 /**
  * System prompt for modifying existing React prototypes
  */
-export function buildModifyPrototypeSystemPrompt(prompt: string): string {
-  return `MODIFICATION REQUEST: ${prompt}
+export function buildModifyPrototypeSystemPrompt(prompt: string, context?: ContextData): string {
+  let systemPrompt = `MODIFICATION REQUEST: ${prompt}
 
 ROLE: You are an expert UX designer from a world-class product company (think Linear, Figma, Stripe, or Airbnb) who also happens to be an exceptional prototype developer. You have deep expertise in:
 - User experience design and product thinking
@@ -174,6 +176,49 @@ IMPORT PATTERNS:
 - Use relative imports for your own code, but @/ alias for shadcn/ui components
 
 The main component is App.tsx, but feel free to create supporting components to build a rich, engaging experience.`;
+
+  // Add context if available
+  if (context) {
+    systemPrompt += buildContextSection(context);
+  }
+
+  return systemPrompt;
+}
+
+/**
+ * Builds context section for prototype evolution history
+ */
+function buildContextSection(context: ContextData): string {
+  let evolutionText = '\n\nPROTOTYPE EVOLUTION CONTEXT:\n';
+  
+  // Always show the origin
+  if (context.originRun) {
+    evolutionText += `Version ${context.originRun.version_number}: ${context.originRun.prompt}\n`;
+    evolutionText += `Result: ${context.originRun.success ? 'Success' : 'Failed'}\n`;
+    evolutionText += `Summary: ${context.originRun.final_response}\n`;
+  }
+  
+  // Show gap if there are versions between origin and recent
+  const recentVersionStart = context.recentRuns[context.recentRuns.length - 1]?.version_number || 1;
+  const gapCount = recentVersionStart - 2; // -1 for origin, -1 for inclusive
+  
+  if (gapCount > 0) {
+    evolutionText += `\n... [${gapCount} versions not shown] ...\n\n`;
+  } else if (context.recentRuns.length > 0) {
+    evolutionText += '\n---\n\n';
+  }
+  
+  // Add recent runs (reverse chronological - newest first)
+  const recentText = context.recentRuns
+    .map(run => `Version ${run.version_number}: ${run.prompt}\n` +
+                 `Result: ${run.success ? 'Success' : 'Failed'}\n` +
+                 `Summary: ${run.final_response}`)
+    .join('\n\n---\n\n');
+  
+  evolutionText += recentText;
+  evolutionText += '\n\nNow: [new user request]\n';
+  
+  return evolutionText;
 }
 
 /**

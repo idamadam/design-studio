@@ -3,7 +3,7 @@ import * as fs from 'fs/promises';
 import * as path from 'path';
 import { randomUUID } from 'crypto';
 import type { SDKMessage } from '@anthropic-ai/claude-code';
-import { CompilationService, ClaudeStreamingService } from './services';
+import { CompilationService, ClaudeStreamingService, ContextManager } from './services';
 import type { RunData } from './types';
 import {
   buildCreatePrototypeSystemPrompt,
@@ -17,6 +17,7 @@ export class SimpleClaudeRunner {
   private tempRoot = '/tmp/design-studio';
   private compilationService: CompilationService;
   private claudeStreamingService: ClaudeStreamingService;
+  private contextManager: ContextManager;
 
   constructor(
     compilationService?: CompilationService,
@@ -24,6 +25,7 @@ export class SimpleClaudeRunner {
   ) {
     this.compilationService = compilationService || new CompilationService();
     this.claudeStreamingService = claudeStreamingService || new ClaudeStreamingService();
+    this.contextManager = new ContextManager();
   }
 
   private log(...args: any[]) {
@@ -501,7 +503,9 @@ export class SimpleClaudeRunner {
     // Initialize message tracking for this operation
     this.claudeStreamingService.initializeOperationMessageState(runId);
 
-    const systemPrompt = buildModifyPrototypeSystemPrompt(prompt);
+    // Get context for better continuity
+    const context = await this.contextManager.getContextData(prototypeId);
+    const systemPrompt = buildModifyPrototypeSystemPrompt(prompt, context || undefined);
 
     try {
       // Get existing prototype from database
