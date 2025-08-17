@@ -65,7 +65,6 @@ export default function VersionMarker({
       <div className="flex justify-end">
         <div className="max-w-3xl">
           <div className="bg-neutral-900 text-white rounded-lg px-4 py-3 shadow-sm">
-            <div className="text-sm font-medium mb-1 text-neutral-300">User:</div>
             <div className="text-sm leading-relaxed">{prompt}</div>
           </div>
         </div>
@@ -75,7 +74,6 @@ export default function VersionMarker({
       <div className="flex justify-start">
         <div className="max-w-4xl">
           <div className="bg-white border border-neutral-200 rounded-lg px-4 py-3 shadow-sm">
-            <div className="text-sm font-medium mb-2 text-neutral-700">Assistant:</div>
             <div className="text-sm text-neutral-800 leading-relaxed whitespace-pre-wrap">
               {getResponseContent()}
             </div>

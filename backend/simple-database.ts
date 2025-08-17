@@ -188,7 +188,7 @@ export class SimpleDatabase {
     }
   }
 
-  async savePrototype(id: string, title: string, code: string, description?: string, files?: Record<string, string>, compiled?: {js: string, css: string}, finalResponse?: string): Promise<string> {
+  async savePrototype(id: string, title: string, code: string, description?: string, files?: Record<string, string>, compiled?: {js: string, css: string}, finalResponse?: string, prompt?: string): Promise<string> {
     // Convert single code to files format if no files provided
     const finalFiles = files || { 'App.tsx': code };
     const versionId = randomUUID();
@@ -203,7 +203,7 @@ export class SimpleDatabase {
     this.db.prepare(`
       INSERT INTO prototype_files (id, prototype_id, prompt, files_json, compiled_js, compiled_css, final_response, compilation_timestamp, created_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-    `).run(versionId, id, 'Initial version', JSON.stringify(finalFiles), compiled?.js || null, compiled?.css || null, finalResponse || null);
+    `).run(versionId, id, prompt || 'Initial version', JSON.stringify(finalFiles), compiled?.js || null, compiled?.css || null, finalResponse || null);
     
     // Step 3: Update current_version_id now that the version exists
     this.db.prepare(`

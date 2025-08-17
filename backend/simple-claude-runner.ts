@@ -264,10 +264,10 @@ export class SimpleClaudeRunner {
     throw new Error('Unexpected end of preCompileWithRetry');
   }
 
-  private async savePrototype(id: string, title: string, code: string, description?: string, files?: Record<string, string>, compiled?: {js: string, css: string}, finalResponse?: string): Promise<string> {
+  private async savePrototype(id: string, title: string, code: string, description?: string, files?: Record<string, string>, compiled?: {js: string, css: string}, finalResponse?: string, prompt?: string): Promise<string> {
     const { SimpleDatabase } = await import('./simple-database');
     const db = new SimpleDatabase(); // Will use DB_PATH env var if set
-    return await db.savePrototype(id, title, code, description, files, compiled, finalResponse);
+    return await db.savePrototype(id, title, code, description, files, compiled, finalResponse, prompt);
   }
 
   private async getPrototype(id: string): Promise<any> {
@@ -382,7 +382,7 @@ export class SimpleClaudeRunner {
           const compilationDuration = Date.now() - compilationStartTime;
           
           // Save to database with all files and compiled assets
-          const versionId = await this.savePrototype(id, idea, mainCode, undefined, allFiles, compiled, finalResponse);
+          const versionId = await this.savePrototype(id, idea, mainCode, undefined, allFiles, compiled, finalResponse, idea);
           
           ws.send(JSON.stringify({ type: 'complete', id }));
           
