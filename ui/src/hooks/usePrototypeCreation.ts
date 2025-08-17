@@ -74,6 +74,7 @@ export function usePrototypeCreation() {
         // Success - clear errors and store prototype ID
         setError(null);
         setPrototypeId(result.prototypeId);
+        setIsCreating(false); // Clear creating state on success
         onComplete?.({ success: true, prototypeId: result.prototypeId });
       } else if (result.error) {
         // Handle various error types

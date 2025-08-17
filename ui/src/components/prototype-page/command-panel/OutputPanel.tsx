@@ -1,11 +1,15 @@
-import { RefObject, useState, useEffect } from 'react';
+import { RefObject, useState, useEffect, useImperativeHandle, forwardRef, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 // import { Loader2 } from 'lucide-react';
 import MessageRenderer from '@/components/MessageRenderer';
 import TodoList from '@/components/TodoList';
-import { TodoProvider, useTodoContext } from '@/contexts/TodoContext';
+import { useTodoContext } from '@/contexts/TodoContext';
 import VersionMarker from '@/components/prototype-page/conversation/VersionMarker';
 import { apiClient, ConversationVersion } from '@/lib/simple-api-client';
+
+export interface OutputPanelRef {
+  refreshHistory: () => Promise<void>;
+}
 
 interface OutputPanelProps {
   messages: (string | object)[];
@@ -19,7 +23,7 @@ interface OutputPanelProps {
 }
 
 // Internal component that uses the TodoContext
-function OutputPanelContent({
+const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
   messages,
   modifying,
   creating,
@@ -28,37 +32,43 @@ function OutputPanelContent({
   messagesEndRef,
   prototypeId,
   onVersionSwitch
-}: OutputPanelProps) {
+}, ref) => {
   const { hasTodos, todos, clearTodos } = useTodoContext();
   const [conversationHistory, setConversationHistory] = useState<ConversationVersion[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
 
+  // Extract history loading logic into a reusable function
+  const loadHistory = useCallback(async () => {
+    if (!prototypeId) return;
+    
+    setHistoryLoading(true);
+    setHistoryError(null);
+    try {
+      const historyData = await apiClient.getConversationHistory(prototypeId);
+      setConversationHistory(historyData.versions);
+      
+      // Auto-scroll to bottom after history loads
+      setTimeout(() => {
+        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+      }, 100);
+    } catch (error) {
+      console.error('Failed to load conversation history:', error);
+      setHistoryError('Failed to load conversation history');
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, [prototypeId, messagesEndRef]);
+
+  // Expose refreshHistory via ref
+  useImperativeHandle(ref, () => ({
+    refreshHistory: loadHistory
+  }), [loadHistory]);
+
   // Load conversation history on mount
   useEffect(() => {
-    if (!prototypeId) return;
-
-    const loadHistory = async () => {
-      setHistoryLoading(true);
-      setHistoryError(null);
-      try {
-        const historyData = await apiClient.getConversationHistory(prototypeId);
-        setConversationHistory(historyData.versions);
-        
-        // Auto-scroll to bottom after history loads
-        setTimeout(() => {
-          messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-        }, 100);
-      } catch (error) {
-        console.error('Failed to load conversation history:', error);
-        setHistoryError('Failed to load conversation history');
-      } finally {
-        setHistoryLoading(false);
-      }
-    };
-
     loadHistory();
-  }, [prototypeId, messagesEndRef]);
+  }, [loadHistory]);
 
   const handleClear = () => {
     clearTodos();
@@ -151,13 +161,15 @@ function OutputPanelContent({
       )}
     </div>
   );
-}
+});
 
-// Main component wrapped with TodoProvider
-export default function OutputPanel(props: OutputPanelProps) {
-  return (
-    <TodoProvider>
-      <OutputPanelContent {...props} />
-    </TodoProvider>
-  );
-}
+OutputPanelContent.displayName = 'OutputPanelContent';
+
+// Main component - now uses TodoProvider from parent
+const OutputPanel = forwardRef<OutputPanelRef, OutputPanelProps>((props, ref) => {
+  return <OutputPanelContent ref={ref} {...props} />;
+});
+
+OutputPanel.displayName = 'OutputPanel';
+
+export default OutputPanel;

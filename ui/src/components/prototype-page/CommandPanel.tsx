@@ -1,7 +1,7 @@
 'use client';
 
-import { RefObject, memo } from 'react';
-import OutputPanel from './command-panel/OutputPanel';
+import { RefObject, memo, forwardRef } from 'react';
+import OutputPanel, { OutputPanelRef } from './command-panel/OutputPanel';
 import InputPanel from './command-panel/InputPanel';
 
 interface CommandPanelProps {
@@ -22,7 +22,7 @@ interface CommandPanelProps {
   onVersionSwitch?: (versionId: string) => void;
 }
 
-function CommandPanel({
+const CommandPanel = forwardRef<OutputPanelRef, CommandPanelProps>(({
   messages,
   modifying,
   creating,
@@ -38,12 +38,13 @@ function CommandPanel({
   messagesEndRef,
   prototypeId,
   onVersionSwitch
-}: CommandPanelProps) {
+}, ref) => {
   return (
     <div className="w-96 flex flex-col h-full">
       {/* Unified chat container */}
       <div className="flex-1 flex flex-col min-h-0 p-4 relative">
         <OutputPanel
+          ref={ref}
           messages={messages}
           modifying={modifying}
           creating={creating}
@@ -68,6 +69,8 @@ function CommandPanel({
       </div>
     </div>
   );
-}
+});
+
+CommandPanel.displayName = 'CommandPanel';
 
 export default memo(CommandPanel);

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { SignedIn, SignedOut } from '@clerk/nextjs';
 import { apiClient, PrototypeData, VersionMetadata } from '@/lib/simple-api-client';
@@ -18,6 +18,9 @@ import RuntimeErrorDisplay from '@/components/prototype-page/RuntimeErrorDisplay
 import HistoryModeHeader from '@/components/prototype-page/HistoryModeHeader';
 import PrototypeHeader from '@/components/prototype-page/PrototypeHeader';
 import CommandPanel from '@/components/prototype-page/CommandPanel';
+import SuccessIndicator from '@/components/prototype-page/SuccessIndicator';
+import { useTodoContext, TodoProvider } from '@/contexts/TodoContext';
+import { OutputPanelRef } from '@/components/prototype-page/command-panel/OutputPanel';
 
 // Authenticated Prototype Page Component
 function AuthenticatedPrototypePage() {
@@ -28,6 +31,14 @@ function AuthenticatedPrototypePage() {
   const [prototype, setPrototype] = useState<PrototypeData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  
+  // Success state management
+  const [showingSuccess, setShowingSuccess] = useState(false);
+  const [successMessage, setSuccessMessage] = useState<string>('');
+  
+  // Refs for component communication
+  const outputPanelRef = useRef<OutputPanelRef>(null);
+  const { clearTodos } = useTodoContext();
   
   // Use the new modification hook for prototype modifications
   const {
@@ -52,7 +63,8 @@ function AuthenticatedPrototypePage() {
   const {
     isCreating: hookCreating,
     messages: creationMessages,
-    createPrototype
+    createPrototype,
+    clearMessages: clearCreationMessages
   } = usePrototypeCreation();
   
   // Use the version history hook
@@ -132,17 +144,19 @@ function AuthenticatedPrototypePage() {
 
     await createPrototype(creationIdea, async (result) => {
       if (result.success && result.prototypeId) {
-        // Clear errors and smoothly transition to the new prototype
+        // 1. Show success state immediately
+        setSuccessMessage('Prototype created successfully');
+        setShowingSuccess(true);
+        
+        // 2. Clear errors immediately
         setLastError(null);
         setLastErrorType(null);
         
-        // Update URL without navigation
+        // 3. Update URL and prototype state immediately
         window.history.replaceState(null, '', `/prototype/${result.prototypeId}`);
-        
-        // Set the actual prototype ID to exit creation mode
         setActualPrototypeId(result.prototypeId);
         
-        // Load the new prototype data
+        // 4. Load the new prototype data and refresh iframe
         try {
           const newPrototype = await apiClient.getPrototype(result.prototypeId);
           setPrototype(newPrototype);
@@ -154,13 +168,31 @@ function AuthenticatedPrototypePage() {
           // Fallback to navigation if smooth transition fails
           router.replace(`/prototype/${result.prototypeId}`);
         }
+        
+        // 5. After 1.5 seconds: clear messages, todos, refresh history
+        setTimeout(async () => {
+          setShowingSuccess(false);
+          clearCreationMessages(); // Clear creation messages
+          clearTodos(); // Clear todo list
+          
+          // Refresh conversation history to show initial version
+          if (outputPanelRef.current) {
+            await outputPanelRef.current.refreshHistory();
+          }
+          
+          // Focus command input for next interaction
+          if (textareaRef.current) {
+            textareaRef.current.focus();
+          }
+        }, 1500);
+        
       } else if (result.error && result.error.type === 'compilation') {
         // Handle compilation errors during creation - store for potential fixing
         setLastError(result.error.technicalDetails || null);
         setLastErrorType('compilation');
       }
     });
-  }, [creationIdea, router, createPrototype]);
+  }, [creationIdea, router, createPrototype, clearCreationMessages, clearTodos, textareaRef]);
 
   useEffect(() => {
     // Wait for authentication to be ready before making API calls
@@ -196,19 +228,23 @@ function AuthenticatedPrototypePage() {
     await modify(effectivePrototypeId, command, async (result) => {
       if (result.success) {
         // Backend has already compiled and saved to database
-        // Handle all UI updates immediately
+        // Handle all UI updates with smooth transition
         
-        // 1. Clear errors and UI state
+        // 1. Show success state immediately
+        setSuccessMessage('Changes saved successfully');
+        setShowingSuccess(true);
+        
+        // 2. Clear errors immediately
         setRuntimeError(null);
         setLastError(null);
         setLastErrorType(null);
         
-        // 2. Fetch fresh prototype data and update version dropdown
+        // 3. Fetch fresh prototype data and update iframe immediately
         try {
           const updatedPrototype = await apiClient.getPrototype(effectivePrototypeId);
           setPrototype(updatedPrototype);
           
-          // 3. Trigger smooth iframe refresh (compilation is already complete)
+          // Trigger smooth iframe refresh (compilation is already complete)
           setIframeRefreshKey(prev => prev + 1);
           console.log('Prototype iframe refreshed smoothly');
         } catch (error) {
@@ -218,6 +254,24 @@ function AuthenticatedPrototypePage() {
             await reloadPrototype();
           }
         }
+        
+        // 4. After 1.5 seconds: clear messages, todos, refresh history
+        setTimeout(async () => {
+          setShowingSuccess(false);
+          clearMessages(); // Clear streaming messages
+          clearTodos(); // Clear todo list
+          
+          // Refresh conversation history to show new version
+          if (outputPanelRef.current) {
+            await outputPanelRef.current.refreshHistory();
+          }
+          
+          // Focus command input for next interaction
+          if (textareaRef.current) {
+            textareaRef.current.focus();
+          }
+        }, 1500);
+        
       } else if (result.error?.type === 'compilation') {
         // Store compilation error for potential fixing
         setLastError(result.error.technicalDetails || null);
@@ -358,27 +412,37 @@ function AuthenticatedPrototypePage() {
             isReturning={versionSwitching}
           />
         ) : (
-          <CommandPanel
-            messages={messages}
-            modifying={modifying}
-            creating={creating}
-            isCreating={isCreating}
-            command={command}
-            setCommand={setCommand}
-            handleModify={handleModify}
-            handleCloseOutput={handleCloseOutput}
-            handleFixRequest={handleFixRequest}
-            lastError={lastError}
-            lastErrorType={lastErrorType}
-            textareaRef={textareaRef}
-            messagesEndRef={messagesEndRef}
-            prototypeId={effectivePrototypeId || null}
-            onVersionSwitch={(versionId: string) => {
-              if (effectivePrototypeId) {
-                switchToVersion(effectivePrototypeId, versionId, prototype);
-              }
-            }}
-          />
+          <div className="flex flex-col h-full">
+            {/* Success indicator */}
+            {showingSuccess && (
+              <div className="flex-shrink-0 p-4 pb-0">
+                <SuccessIndicator message={successMessage} />
+              </div>
+            )}
+            
+            <CommandPanel
+              ref={outputPanelRef}
+              messages={messages}
+              modifying={modifying}
+              creating={creating}
+              isCreating={isCreating}
+              command={command}
+              setCommand={setCommand}
+              handleModify={handleModify}
+              handleCloseOutput={handleCloseOutput}
+              handleFixRequest={handleFixRequest}
+              lastError={lastError}
+              lastErrorType={lastErrorType}
+              textareaRef={textareaRef}
+              messagesEndRef={messagesEndRef}
+              prototypeId={effectivePrototypeId || null}
+              onVersionSwitch={(versionId: string) => {
+                if (effectivePrototypeId) {
+                  switchToVersion(effectivePrototypeId, versionId, prototype);
+                }
+              }}
+            />
+          </div>
         )}
 
         {/* Prototype Preview - Natural integration */}
@@ -414,7 +478,7 @@ function AuthenticatedPrototypePage() {
         aria-atomic="true"
         className="sr-only"
       >
-        {liveMessage}
+        {showingSuccess ? successMessage : liveMessage}
       </div>
     </div>
   );
@@ -430,7 +494,9 @@ export default function PrototypePage() {
         <UnauthenticatedPrototypePage router={router} />
       </SignedOut>
       <SignedIn>
-        <AuthenticatedPrototypePage />
+        <TodoProvider>
+          <AuthenticatedPrototypePage />
+        </TodoProvider>
       </SignedIn>
     </>
   );
