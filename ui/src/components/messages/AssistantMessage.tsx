@@ -1,18 +1,27 @@
 import { ReactNode } from 'react';
 import ReactMarkdown from 'react-markdown';
+import { Button } from '@/components/ui/button';
+
+interface VersionInfo {
+  versionNumber: number;
+  isCurrent: boolean;
+  onViewVersion: () => void;
+}
 
 interface AssistantMessageProps {
   children: ReactNode;
   className?: string;
   maxWidth?: 'default' | 'wide';
   enableMarkdown?: boolean;
+  versionInfo?: VersionInfo;
 }
 
 export default function AssistantMessage({ 
   children, 
   className = '', 
   maxWidth = 'wide',
-  enableMarkdown = true
+  enableMarkdown = true,
+  versionInfo
 }: AssistantMessageProps) {
   const maxWidthClass = maxWidth === 'wide' ? 'max-w-4xl' : 'max-w-3xl';
   
@@ -60,6 +69,20 @@ export default function AssistantMessage({
       <div className={maxWidthClass}>
         <div className={`bg-white border border-neutral-200 rounded-2xl px-5 py-4 shadow-sm ${className}`}>
           {renderContent()}
+          
+          {/* Version Button - only show for non-current versions */}
+          {versionInfo && !versionInfo.isCurrent && (
+            <div className="mt-4 pt-3 border-t border-neutral-100">
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={versionInfo.onViewVersion}
+                className="text-xs px-3 py-1.5 h-auto border-neutral-300 hover:bg-neutral-50 text-neutral-600"
+              >
+                View Version {versionInfo.versionNumber}
+              </Button>
+            </div>
+          )}
         </div>
       </div>
     </div>

@@ -112,9 +112,7 @@ function OutputPanelContent({
               versionNumber={version.version_number}
               prompt={version.prompt}
               finalResponse={version.final_response}
-              createdAt={version.created_at}
               isCurrent={version.is_current}
-              success={version.success}
               hasFallback={!version.final_response}
               onViewVersion={() => handleVersionSwitch(version.id)}
             />

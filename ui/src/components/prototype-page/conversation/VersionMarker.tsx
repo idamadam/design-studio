@@ -1,6 +1,3 @@
-import { Button } from '@/components/ui/button';
-import { formatDistanceToNow } from 'date-fns';
-import { CheckCircle, XCircle } from 'lucide-react';
 import UserMessage from '@/components/messages/UserMessage';
 import AssistantMessage from '@/components/messages/AssistantMessage';
 
@@ -8,9 +5,7 @@ interface VersionMarkerProps {
   versionNumber: number;
   prompt: string;
   finalResponse: string | null;
-  createdAt: string;
   isCurrent: boolean;
-  success: boolean;
   onViewVersion: () => void;
   hasFallback?: boolean;
 }
@@ -19,36 +14,10 @@ export default function VersionMarker({
   versionNumber,
   prompt,
   finalResponse,
-  createdAt,
   isCurrent,
-  success,
   onViewVersion,
   hasFallback = false
 }: VersionMarkerProps) {
-  const formatTime = (timestamp: string) => {
-    try {
-      const date = new Date(timestamp);
-      return formatDistanceToNow(date, { addSuffix: true });
-    } catch {
-      return 'Unknown time';
-    }
-  };
-
-  const getStatusIcon = () => {
-    if (success) {
-      return <CheckCircle className="w-4 h-4 text-green-600" />;
-    } else {
-      return <XCircle className="w-4 h-4 text-red-600" />;
-    }
-  };
-
-  const getStatusText = () => {
-    if (hasFallback) {
-      return 'Legacy version';
-    }
-    return success ? 'Success' : 'Failed';
-  };
-
   const getResponseContent = () => {
     if (finalResponse) {
       return finalResponse;
@@ -68,41 +37,16 @@ export default function VersionMarker({
         {prompt}
       </UserMessage>
 
-      {/* AI Response - Left Aligned */}
-      <AssistantMessage>
+      {/* AI Response - Left Aligned with integrated version info */}
+      <AssistantMessage
+        versionInfo={{
+          versionNumber,
+          isCurrent,
+          onViewVersion
+        }}
+      >
         {getResponseContent()}
       </AssistantMessage>
-
-      {/* Version Marker Separator */}
-      <div className="border-t border-neutral-200 pt-4 pb-2">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-3 text-sm text-neutral-600">
-            <div className="flex items-center space-x-2">
-              {getStatusIcon()}
-              <span className="font-medium">
-                Version {versionNumber} {isCurrent && '(Current)'}
-              </span>
-              <span>•</span>
-              <span>{formatTime(createdAt)}</span>
-              <span>•</span>
-              <span className={success ? 'text-green-600' : 'text-red-600'}>
-                {getStatusText()}
-              </span>
-            </div>
-          </div>
-          
-          {!isCurrent && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={onViewVersion}
-              className="text-xs px-3 py-1 h-7 border-neutral-300 hover:bg-neutral-50"
-            >
-              View this version
-            </Button>
-          )}
-        </div>
-      </div>
     </div>
   );
 }
