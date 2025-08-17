@@ -511,48 +511,37 @@ interface ContextData {
 
 ---
 
-### Phase 3: UI Message Persistence ⬜
+### Phase 3: Database-Driven Conversation History ⬜
 **Status**: ⬜ Not Started  
-**Effort**: 2 hours  
+**Effort**: 3 hours  
 **Dependencies**: None (can run parallel to Phase 1-2)  
 **Risk**: Low
 
-**Tasks:**
-- [ ] Update OutputPanel.tsx to persist messages across modifications (1 hour)
-- [ ] Handle message accumulation in component state (30 mins)
-- [ ] Add scroll management for long conversation histories (30 mins)
-
-**Success Criteria:**
-- Messages persist across modification cycles
-- Smooth scrolling experience maintained
-- Memory efficient for 50+ versions
-- No UI lag with long histories
-
----
-
-### Phase 4: Version Markers & Navigation ⬜
-**Status**: ⬜ Not Started  
-**Effort**: 3.5 hours  
-**Dependencies**: Phase 3 complete  
-**Risk**: Medium
+**Approach**: Load version history from database and display as conversation UI.
 
 **Tasks:**
-- [ ] Create VersionMarker.tsx component (1.5 hours)
-- [ ] Integrate version markers into message stream (1 hour)
-- [ ] Add click-to-view historical version functionality (1 hour)
+- [ ] Add `final_response` column to `prototype_files` table (30 mins)
+- [ ] Update save methods to store `final_response` with each version (30 mins)
+- [ ] Create API endpoint to fetch version history with summaries (30 mins)
+- [ ] Create VersionMarker.tsx component for display (1 hour)
+- [ ] Update OutputPanel.tsx to show: database history + current streaming messages (30 mins)
 
 **Success Criteria:**
-- Clear visual version boundaries in conversation
+- Version history loads from database on page load
+- Each version shows as a conversation marker with `final_response` summary
+- Current streaming messages appear temporarily during modifications
 - Click navigation to historical versions works
-- History mode indicator functions correctly
-- Visual design matches application aesthetic
+- Simple database-driven approach
+- Works across page refreshes automatically
+
+**Key Insight**: The database already contains all the conversation history we need via `final_response` summaries. No need to persist UI state - just load from database and display!
 
 ---
 
-### Phase 5: Testing & Production Readiness ⬜
+### Phase 4: Testing & Production Readiness ⬜
 **Status**: ⬜ Not Started  
 **Effort**: 2.5 hours  
-**Dependencies**: All previous phases complete  
+**Dependencies**: Phase 3 complete  
 **Risk**: Low
 
 **Tasks:**
@@ -570,10 +559,10 @@ interface ContextData {
 
 ## Implementation Status Tracking
 
-**Current Phase**: Phase 3 (UI Message Persistence) - Ready to Start  
+**Current Phase**: Phase 3 (Database-Driven Conversation History) - Ready to Start  
 **Overall Progress**: 🟢 Phase 1 Complete, 🟢 Phase 2 Complete  
-**Estimated Completion**: 11 total hours across all phases (2 hours saved)  
-**Next Milestone**: UI Message Persistence
+**Estimated Completion**: 8.5 total hours across all phases (4.5 hours saved via simplified approach)  
+**Next Milestone**: Database-Driven Conversation History
 
 **Completed:**
 - ✅ Technical design and architecture
@@ -587,16 +576,15 @@ interface ContextData {
 - ✅ Enhanced context quality monitoring with breakdown and warnings
 
 **Ready for Next Phase:**
-- ⬜ UI Message Persistence (Phase 3)
+- ⬜ Database-Driven Conversation History (Phase 3)
 
 **Blocked/Risks:**
 - None currently identified
 
 **Phase Dependencies:**
 - Phases 1-2 (Backend) can run independently 
-- Phase 3 (UI persistence) can run parallel to backend work
+- Phase 3 (Database-driven conversation history) can run parallel to backend work
 - Phase 4 requires Phase 3 completion
-- Phase 5 requires all previous phases
 
 This phased approach allows for:
 - **Early validation** of backend context system
