@@ -342,12 +342,8 @@ function AuthenticatedPrototypePage() {
       <PrototypeHeader
         isCreating={isCreating}
         prototype={prototype}
-        prototypeId={effectivePrototypeId || prototypeId}
         viewport={viewport}
         setViewport={setViewport}
-        versionRefreshTrigger={versionRefreshTrigger}
-        viewingVersionId={viewingVersionId}
-        handleVersionSwitch={handleVersionSwitch}
       />
 
       {/* Main Content - Seamless chrome layout */}
@@ -379,6 +375,12 @@ function AuthenticatedPrototypePage() {
             lastErrorType={lastErrorType}
             textareaRef={textareaRef}
             messagesEndRef={messagesEndRef}
+            prototypeId={effectivePrototypeId || null}
+            onVersionSwitch={(versionId: string) => {
+              if (effectivePrototypeId) {
+                switchToVersion(effectivePrototypeId, versionId, prototype);
+              }
+            }}
           />
         )}
 

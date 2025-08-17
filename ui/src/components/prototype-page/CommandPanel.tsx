@@ -18,6 +18,8 @@ interface CommandPanelProps {
   lastErrorType: 'compilation' | 'runtime' | null;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
   messagesEndRef: RefObject<HTMLDivElement | null>;
+  prototypeId: string | null;
+  onVersionSwitch?: (versionId: string) => void;
 }
 
 function CommandPanel({
@@ -33,7 +35,9 @@ function CommandPanel({
   lastError,
   lastErrorType,
   textareaRef,
-  messagesEndRef
+  messagesEndRef,
+  prototypeId,
+  onVersionSwitch
 }: CommandPanelProps) {
   return (
     <div className="w-96 flex flex-col h-full">
@@ -46,6 +50,8 @@ function CommandPanel({
           isCreating={isCreating}
           handleCloseOutput={handleCloseOutput}
           messagesEndRef={messagesEndRef}
+          prototypeId={prototypeId}
+          onVersionSwitch={onVersionSwitch}
         />
 
         <InputPanel

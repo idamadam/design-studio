@@ -2,29 +2,21 @@
 
 import PrototypeHeaderTitle from './header/PrototypeHeaderTitle';
 import PrototypeHeaderControls from './header/PrototypeHeaderControls';
-import { PrototypeData, VersionMetadata } from '@/lib/simple-api-client';
+import { PrototypeData } from '@/lib/simple-api-client';
 import { ViewportSize } from '@/components/ViewportControls';
 
 interface PrototypeHeaderProps {
   isCreating: boolean;
   prototype: PrototypeData | null;
-  prototypeId: string | string[] | undefined;
   viewport: ViewportSize;
   setViewport: (viewport: ViewportSize) => void;
-  versionRefreshTrigger: number;
-  viewingVersionId: string | null;
-  handleVersionSwitch: (versionId: string, versionMetadata?: VersionMetadata) => void;
 }
 
 export default function PrototypeHeader({
   isCreating,
   prototype,
-  prototypeId,
   viewport,
-  setViewport,
-  versionRefreshTrigger,
-  viewingVersionId,
-  handleVersionSwitch
+  setViewport
 }: PrototypeHeaderProps) {
   return (
     <div className="bg-neutral-50/50">
@@ -38,12 +30,8 @@ export default function PrototypeHeader({
           <PrototypeHeaderControls
             isCreating={isCreating}
             prototype={prototype}
-            prototypeId={prototypeId}
             viewport={viewport}
             setViewport={setViewport}
-            versionRefreshTrigger={versionRefreshTrigger}
-            viewingVersionId={viewingVersionId}
-            handleVersionSwitch={handleVersionSwitch}
           />
         </div>
       </div>

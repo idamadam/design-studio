@@ -107,6 +107,17 @@ app.get('/api/prototypes/:id/history/metadata', requireAuth, async (req, res) =>
   }
 });
 
+// Get conversation history for Phase 3 (PROTECTED) - for conversation UI
+app.get('/api/prototypes/:id/conversation-history', requireAuth, async (req, res) => {
+  try {
+    const conversationHistory = await db.getConversationHistory(req.params.id);
+    return res.json(conversationHistory);
+  } catch (error) {
+    console.error('Failed to get conversation history:', error);
+    return res.status(500).json({ error: 'Failed to get conversation history' });
+  }
+});
+
 // Get specific prototype version files (PROTECTED) - for version switching
 app.get('/api/prototype-files/:versionId', requireAuth, async (req, res) => {
   try {

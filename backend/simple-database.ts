@@ -34,6 +34,7 @@ export class SimpleDatabase {
 
   private init() {
     this.createSchema();
+    this.runMigrations();
   }
 
   private createSchema(): void {
@@ -58,6 +59,7 @@ export class SimpleDatabase {
         compiled_js TEXT,
         compiled_css TEXT,
         compilation_timestamp TIMESTAMP,
+        final_response TEXT,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (prototype_id) REFERENCES prototypes(id) ON DELETE CASCADE
       );
@@ -147,7 +149,46 @@ export class SimpleDatabase {
     `);
   }
 
-  async savePrototype(id: string, title: string, code: string, description?: string, files?: Record<string, string>, compiled?: {js: string, css: string}): Promise<string> {
+  private runMigrations(): void {
+    // Migration: Add final_response column to prototype_files if it doesn't exist
+    try {
+      this.db.exec(`ALTER TABLE prototype_files ADD COLUMN final_response TEXT;`);
+      if (process.env.NODE_ENV !== 'test') {
+        console.log('📄 Added final_response column to prototype_files table');
+      }
+    } catch (error) {
+      // Column already exists, ignore error
+      if (!(error as Error).message.includes('duplicate column name')) {
+        console.error('Migration error:', error);
+      }
+    }
+
+    // Migration: Populate final_response from llm_runs for existing prototypes
+    try {
+      this.db.exec(`
+        UPDATE prototype_files 
+        SET final_response = (
+          SELECT final_response FROM llm_runs 
+          WHERE llm_runs.version_id = prototype_files.id 
+          AND success = 1
+          ORDER BY created_at DESC LIMIT 1
+        )
+        WHERE prototype_files.final_response IS NULL
+        AND EXISTS (
+          SELECT 1 FROM llm_runs 
+          WHERE llm_runs.version_id = prototype_files.id
+          AND success = 1
+        );
+      `);
+      if (process.env.NODE_ENV !== 'test') {
+        console.log('📄 Populated final_response from llm_runs data');
+      }
+    } catch (error) {
+      console.error('Migration error (populate final_response):', error);
+    }
+  }
+
+  async savePrototype(id: string, title: string, code: string, description?: string, files?: Record<string, string>, compiled?: {js: string, css: string}, finalResponse?: string): Promise<string> {
     // Convert single code to files format if no files provided
     const finalFiles = files || { 'App.tsx': code };
     const versionId = randomUUID();
@@ -160,9 +201,9 @@ export class SimpleDatabase {
     
     // Step 2: Create initial version with compiled assets
     this.db.prepare(`
-      INSERT INTO prototype_files (id, prototype_id, prompt, files_json, compiled_js, compiled_css, compilation_timestamp, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-    `).run(versionId, id, 'Initial version', JSON.stringify(finalFiles), compiled?.js || null, compiled?.css || null);
+      INSERT INTO prototype_files (id, prototype_id, prompt, files_json, compiled_js, compiled_css, final_response, compilation_timestamp, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+    `).run(versionId, id, 'Initial version', JSON.stringify(finalFiles), compiled?.js || null, compiled?.css || null, finalResponse || null);
     
     // Step 3: Update current_version_id now that the version exists
     this.db.prepare(`
@@ -172,14 +213,14 @@ export class SimpleDatabase {
     return versionId;
   }
 
-  async addPrototypeVersion(prototypeId: string, prompt: string, files: Record<string, string>, compiled?: {js: string, css: string}): Promise<string> {
+  async addPrototypeVersion(prototypeId: string, prompt: string, files: Record<string, string>, compiled?: {js: string, css: string}, finalResponse?: string): Promise<string> {
     const versionId = randomUUID();
     
     // Insert new version with compiled assets
     this.db.prepare(`
-      INSERT INTO prototype_files (id, prototype_id, prompt, files_json, compiled_js, compiled_css, compilation_timestamp, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-    `).run(versionId, prototypeId, prompt, JSON.stringify(files), compiled?.js || null, compiled?.css || null);
+      INSERT INTO prototype_files (id, prototype_id, prompt, files_json, compiled_js, compiled_css, final_response, compilation_timestamp, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+    `).run(versionId, prototypeId, prompt, JSON.stringify(files), compiled?.js || null, compiled?.css || null, finalResponse || null);
     
     // Update current_version_id and updated_at
     this.db.prepare(`
@@ -452,6 +493,61 @@ export class SimpleDatabase {
     `).all(prototypeId, limit) as any[];
     
     return results || [];
+  }
+
+  // Get conversation history for Phase 3 implementation
+  async getConversationHistory(prototypeId: string): Promise<{
+    versions: Array<{
+      id: string;
+      version_number: number;
+      prompt: string;
+      final_response: string | null;
+      created_at: string;
+      success: boolean;
+      is_current: boolean;
+    }>;
+    has_fallback_versions: boolean;
+  }> {
+    // Get current version ID for is_current flag
+    const prototypeResult = await this.db.prepare(`
+      SELECT current_version_id FROM prototypes WHERE id = ?
+    `).get(prototypeId) as any;
+    
+    const currentVersionId = prototypeResult?.current_version_id;
+    
+    // Get all versions from prototype_files with sequential numbering
+    const versions = await this.db.prepare(`
+      SELECT 
+        pf.id,
+        pf.prompt,
+        pf.final_response,
+        pf.created_at,
+        ROW_NUMBER() OVER (ORDER BY pf.created_at ASC) as version_number,
+        CASE WHEN lr.success IS NULL THEN 1 ELSE lr.success END as success
+      FROM prototype_files pf
+      LEFT JOIN llm_runs lr ON lr.version_id = pf.id AND lr.success = 1
+      WHERE pf.prototype_id = ?
+      ORDER BY pf.created_at ASC
+    `).all(prototypeId) as any[];
+
+    // Check if any versions lack final_response (fallback needed)
+    const hasFallbackVersions = versions.some(v => !v.final_response);
+
+    // Format the response
+    const formattedVersions = versions.map(version => ({
+      id: version.id,
+      version_number: version.version_number,
+      prompt: version.prompt || 'Initial version',
+      final_response: version.final_response,
+      created_at: version.created_at,
+      success: Boolean(version.success),
+      is_current: version.id === currentVersionId
+    }));
+
+    return {
+      versions: formattedVersions,
+      has_fallback_versions: hasFallbackVersions
+    };
   }
 
   close(): void {

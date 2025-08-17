@@ -264,10 +264,10 @@ export class SimpleClaudeRunner {
     throw new Error('Unexpected end of preCompileWithRetry');
   }
 
-  private async savePrototype(id: string, title: string, code: string, description?: string, files?: Record<string, string>, compiled?: {js: string, css: string}): Promise<string> {
+  private async savePrototype(id: string, title: string, code: string, description?: string, files?: Record<string, string>, compiled?: {js: string, css: string}, finalResponse?: string): Promise<string> {
     const { SimpleDatabase } = await import('./simple-database');
     const db = new SimpleDatabase(); // Will use DB_PATH env var if set
-    return await db.savePrototype(id, title, code, description, files, compiled);
+    return await db.savePrototype(id, title, code, description, files, compiled, finalResponse);
   }
 
   private async getPrototype(id: string): Promise<any> {
@@ -277,10 +277,10 @@ export class SimpleClaudeRunner {
     return await db.getPrototype(id);
   }
 
-  private async addPrototypeVersion(prototypeId: string, prompt: string, files: Record<string, string>, compiled?: {js: string, css: string}): Promise<string> {
+  private async addPrototypeVersion(prototypeId: string, prompt: string, files: Record<string, string>, compiled?: {js: string, css: string}, finalResponse?: string): Promise<string> {
     const { SimpleDatabase } = await import('./simple-database');
     const db = new SimpleDatabase(); // Will use DB_PATH env var if set
-    return await db.addPrototypeVersion(prototypeId, prompt, files, compiled);
+    return await db.addPrototypeVersion(prototypeId, prompt, files, compiled, finalResponse);
   }
 
   // WebSocket versions for NetSkope bypass
@@ -382,7 +382,7 @@ export class SimpleClaudeRunner {
           const compilationDuration = Date.now() - compilationStartTime;
           
           // Save to database with all files and compiled assets
-          const versionId = await this.savePrototype(id, idea, mainCode, undefined, allFiles, compiled);
+          const versionId = await this.savePrototype(id, idea, mainCode, undefined, allFiles, compiled, finalResponse);
           
           ws.send(JSON.stringify({ type: 'complete', id }));
           
@@ -608,7 +608,7 @@ export class SimpleClaudeRunner {
           const compiled = await this.preCompileWithRetry(allFiles, tempDir, prompt, ws, systemPrompt, abortController, rawMessages, runId);
           const compilationDuration = Date.now() - compilationStartTime;
           
-          versionId = await this.addPrototypeVersion(prototypeId, prompt, allFiles, compiled);
+          versionId = await this.addPrototypeVersion(prototypeId, prompt, allFiles, compiled, finalResponse);
           
           ws.send(JSON.stringify({ type: 'complete', id: prototypeId }));
           
