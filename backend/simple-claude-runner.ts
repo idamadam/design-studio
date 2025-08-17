@@ -71,6 +71,7 @@ export class SimpleClaudeRunner {
       userId?: string | null;
       sessionId?: string | null;
       parentVersionId?: string | null;
+      contextTokens?: number;
     },
     result: {
       success: boolean;
@@ -120,12 +121,19 @@ export class SimpleClaudeRunner {
       await db.saveRunData(data);
       db.close();
       
-      this.log('📊 [RunTracking] Logged run data:', {
+      const logData: any = {
         runId: data.runId,
         success: data.success,
         cost: data.totalCost,
         tokens: `${data.inputTokens}/${data.outputTokens}`
-      });
+      };
+      
+      // Add context tokens if available (only for modify operations)
+      if (data.requestType === 'modify' && (data as any).contextTokens) {
+        logData.contextTokens = (data as any).contextTokens;
+      }
+      
+      this.log('📊 [RunTracking] Logged run data:', logData);
     } catch (error) {
       console.error('❌ [RunTracking] Failed to log run data:', error);
     }
@@ -506,6 +514,11 @@ export class SimpleClaudeRunner {
     // Get context for better continuity
     const context = await this.contextManager.getContextData(prototypeId);
     const systemPrompt = buildModifyPrototypeSystemPrompt(prompt, context || undefined);
+    
+    // Log context usage for monitoring
+    if (context && process.env.NODE_ENV !== 'test') {
+      this.log(`📊 [Context] Using context with ${context.estimatedTokens} tokens for modification`);
+    }
 
     try {
       // Get existing prototype from database
@@ -602,7 +615,7 @@ export class SimpleClaudeRunner {
           // Log successful run to database
           const modifyContext = { runId, prototypeId, versionId, prompt, requestType: 'modify' as const, 
                                   systemPrompt, rawMessages, startTime, model, inputTokens, outputTokens, 
-                                  provider, userId, sessionId, parentVersionId };
+                                  provider, userId, sessionId, parentVersionId, contextTokens: context?.estimatedTokens };
           await this.logRunData(this.buildRunData(modifyContext, {
             success: true,
             finalResponse,
@@ -615,7 +628,7 @@ export class SimpleClaudeRunner {
           // Log failed run to database
           const modifyFailContext = { runId, prototypeId, versionId: null, prompt, requestType: 'modify' as const, 
                                      systemPrompt, rawMessages, startTime, model, inputTokens, outputTokens, 
-                                     provider, userId, sessionId, parentVersionId };
+                                     provider, userId, sessionId, parentVersionId, contextTokens: context?.estimatedTokens };
           await this.logRunData(this.buildRunData(modifyFailContext, {
             success: false,
             errorMessage,
@@ -642,7 +655,7 @@ export class SimpleClaudeRunner {
         // Log failed run to database
         const modifyErrorContext = { runId, prototypeId, versionId: null, prompt, requestType: 'modify' as const, 
                                     systemPrompt, rawMessages, startTime, model, inputTokens, outputTokens, 
-                                    provider, userId, sessionId, parentVersionId };
+                                    provider, userId, sessionId, parentVersionId, contextTokens: context?.estimatedTokens };
         await this.logRunData(this.buildRunData(modifyErrorContext, {
           success: false,
           errorMessage,
@@ -656,7 +669,7 @@ export class SimpleClaudeRunner {
       // Final catch for any other errors
       const finalErrorContext = { runId, prototypeId, versionId: null, prompt, requestType: 'modify' as const, 
                                  systemPrompt, rawMessages, startTime, model, inputTokens, outputTokens, 
-                                 provider, userId, sessionId, parentVersionId };
+                                 provider, userId, sessionId, parentVersionId, contextTokens: context?.estimatedTokens };
       await this.logRunData(this.buildRunData(finalErrorContext, {
         success: false,
         errorMessage: error.message,

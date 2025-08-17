@@ -154,8 +154,10 @@ describe('ContextManager', () => {
       const result = await contextManager.getContextData(prototypeId);
 
       expect(result?.estimatedTokens).toBeGreaterThan(0);
-      // Token count should be roughly context size divided by 3.3
-      const contextSize = JSON.stringify({ originRun: mockOriginRun, recentRuns: [] }).length;
+      // Token count should be roughly total context size divided by 3.3
+      const originSize = JSON.stringify(mockOriginRun).length;
+      const recentSize = JSON.stringify([]).length;
+      const contextSize = originSize + recentSize;
       const expectedTokens = Math.ceil(contextSize / 3.3);
       expect(result?.estimatedTokens).toBe(expectedTokens);
     });

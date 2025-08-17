@@ -40,11 +40,20 @@ export class ContextManager {
       const recentRuns = await db.getRecentRunsForContext(prototypeId, this.contextWindowSize);
       
       // Estimate token count for logging
-      const contextSize = JSON.stringify({ originRun, recentRuns }).length;
+      const originSize = JSON.stringify(originRun).length;
+      const recentSize = JSON.stringify(recentRuns).length;
+      const contextSize = originSize + recentSize;
       const estimatedTokens = Math.ceil(contextSize / 3.3); // Rough estimation: ~3.3 chars per token
+      const originTokens = Math.ceil(originSize / 3.3);
+      const recentTokens = Math.ceil(recentSize / 3.3);
       
       if (process.env.NODE_ENV !== 'test') {
-        console.log(`📚 [Context] Loaded context: estimated ${estimatedTokens} tokens for prototype ${prototypeId} (${totalVersions} total versions, ${recentRuns.length} recent)`);
+        console.log(`📚 [Context] Loaded context: ${estimatedTokens} tokens (origin: ${originTokens}, recent: ${recentTokens}) for prototype ${prototypeId} (${totalVersions} total versions, ${recentRuns.length} recent)`);
+        
+        // Warning for large contexts
+        if (estimatedTokens > 2000) {
+          console.log(`⚠️ [Context] Warning: Large context size (${estimatedTokens} tokens) - consider reducing CONTEXT_WINDOW_SIZE`);
+        }
       }
       
       // Close database connection
