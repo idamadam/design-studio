@@ -1,6 +1,6 @@
 'use client';
 
-import { RefObject } from 'react';
+import { RefObject, memo } from 'react';
 import OutputPanel from './command-panel/OutputPanel';
 import InputPanel from './command-panel/InputPanel';
 
@@ -20,7 +20,7 @@ interface CommandPanelProps {
   messagesEndRef: RefObject<HTMLDivElement | null>;
 }
 
-export default function CommandPanel({
+function CommandPanel({
   messages,
   modifying,
   creating,
@@ -63,3 +63,5 @@ export default function CommandPanel({
     </div>
   );
 }
+
+export default memo(CommandPanel);
