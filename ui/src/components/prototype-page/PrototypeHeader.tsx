@@ -29,7 +29,6 @@ export default function PrototypeHeader({
 
           <PrototypeHeaderControls
             isCreating={isCreating}
-            prototype={prototype}
             viewport={viewport}
             setViewport={setViewport}
           />

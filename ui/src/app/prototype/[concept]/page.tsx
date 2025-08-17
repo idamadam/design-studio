@@ -76,7 +76,6 @@ function AuthenticatedPrototypePage() {
     return 'desktop';
   });
   const [reloadPrototype, setReloadPrototype] = useState<(() => Promise<void>) | null>(null);
-  const [versionRefreshTrigger, setVersionRefreshTrigger] = useState(0);
   const [iframeRefreshKey, setIframeRefreshKey] = useState(0);
   const [actualPrototypeId, setActualPrototypeId] = useState<string | null>(null);
   
@@ -208,7 +207,6 @@ function AuthenticatedPrototypePage() {
         try {
           const updatedPrototype = await apiClient.getPrototype(effectivePrototypeId);
           setPrototype(updatedPrototype);
-          setVersionRefreshTrigger(prev => prev + 1);
           
           // 3. Trigger smooth iframe refresh (compilation is already complete)
           setIframeRefreshKey(prev => prev + 1);
@@ -278,7 +276,6 @@ function AuthenticatedPrototypePage() {
         try {
           const updatedPrototype = await apiClient.getPrototype(effectivePrototypeId);
           setPrototype(updatedPrototype);
-          setVersionRefreshTrigger(prev => prev + 1);
           
           // 3. Trigger smooth iframe refresh (compilation is already complete)
           setIframeRefreshKey(prev => prev + 1);

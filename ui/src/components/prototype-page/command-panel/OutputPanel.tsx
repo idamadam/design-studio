@@ -5,7 +5,7 @@ import MessageRenderer from '@/components/MessageRenderer';
 import TodoList from '@/components/TodoList';
 import { TodoProvider, useTodoContext } from '@/contexts/TodoContext';
 import VersionMarker from '@/components/prototype-page/conversation/VersionMarker';
-import { apiClient, ConversationHistoryData, ConversationVersion } from '@/lib/simple-api-client';
+import { apiClient, ConversationVersion } from '@/lib/simple-api-client';
 
 interface OutputPanelProps {
   messages: (string | object)[];

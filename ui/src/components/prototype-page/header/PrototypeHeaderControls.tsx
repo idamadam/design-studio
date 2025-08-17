@@ -1,16 +1,13 @@
 import ViewportControls, { ViewportSize } from '@/components/ViewportControls';
-import { PrototypeData } from '@/lib/simple-api-client';
 
 interface PrototypeHeaderControlsProps {
   isCreating: boolean;
-  prototype: PrototypeData | null;
   viewport: ViewportSize;
   setViewport: (viewport: ViewportSize) => void;
 }
 
 export default function PrototypeHeaderControls({
   isCreating,
-  prototype,
   viewport,
   setViewport
 }: PrototypeHeaderControlsProps) {
