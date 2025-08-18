@@ -468,15 +468,15 @@ export class SimpleClaudeRunner {
    */
   async continuePlanning(
     userMessage: string,
-    sessionId: string,
+    conversationHistory: Array<{ role: 'user' | 'assistant'; message: string }>,
     ws: WebSocket
   ): Promise<string | null> {
-    this.log(`🔌 [Planning] Continuing planning conversation with session: ${sessionId}`);
+    this.log(`🔌 [Planning] Continuing planning conversation with ${conversationHistory.length} previous messages`);
     
     try {
       const approvedPlan = await this.planningService.continuePlanning(
         userMessage,
-        sessionId,
+        conversationHistory,
         ws
       );
       

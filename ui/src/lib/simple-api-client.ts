@@ -175,12 +175,14 @@ export class SimpleApiClient {
     originalPrompt: string,
     prototypeId: string | undefined,
     message: string,
+    conversationHistory: Array<{ role: 'user' | 'assistant'; message: string }>,
     onUpdate: (event: StreamEvent) => void
   ): Promise<void> {
     const payload: Record<string, unknown> = {
       sessionId,
       originalPrompt,
-      message
+      message,
+      conversationHistory
     };
     
     if (prototypeId) {

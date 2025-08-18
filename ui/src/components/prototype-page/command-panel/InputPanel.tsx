@@ -98,7 +98,7 @@ export default function InputPanel({
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
-                    if (!modifying && command.trim()) {
+                    if ((!modifying || isInPlanningMode) && command.trim()) {
                       const formEvent = new Event('submit', { bubbles: true, cancelable: true }) as unknown as React.FormEvent;
                       handleSubmit(formEvent);
                     }
@@ -109,13 +109,13 @@ export default function InputPanel({
                   "Type your message..."
                 }
                 className="w-full min-h-[44px] max-h-[120px] p-3 pr-12 text-sm border border-neutral-200 bg-neutral-50/50 rounded-lg focus:outline-none focus:border-neutral-400 focus:ring-1 focus:ring-neutral-400 focus:bg-white resize-none leading-relaxed transition-all overflow-hidden"
-                disabled={modifying}
+                disabled={modifying && !isInPlanningMode}
                 rows={1}
               />
               {/* Send button integrated into textarea */}
               <Button
                 type="submit"
-                disabled={isCreating || modifying || !command.trim()}
+                disabled={(isCreating && !isInPlanningMode) || (modifying && !isInPlanningMode) || !command.trim()}
                 className="absolute right-2 bottom-2 h-8 w-8 p-0 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 disabled:bg-neutral-300 rounded-md transition-colors text-white"
               >
                 {modifying ? (

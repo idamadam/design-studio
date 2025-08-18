@@ -77,7 +77,13 @@ export function usePrototypeModification(): UsePrototypeModificationResult {
               setPlanningSession({
                 sessionId: event.sessionId,
                 originalPrompt: event.originalPrompt || commandText,
-                prototypeId: event.prototypeId
+                prototypeId: event.prototypeId,
+                conversationHistory: [
+                  {
+                    role: 'user',
+                    message: event.originalPrompt || commandText
+                  }
+                ]
               });
               // Enable input for planning responses
               setIsModifying(false);
@@ -86,6 +92,24 @@ export function usePrototypeModification(): UsePrototypeModificationResult {
           
           // Stream messages to UI in real-time
           setMessages(prev => [...prev, message]);
+          
+          // Update planning conversation history for assistant messages
+          if (typeof message === 'object' && message !== null && 'type' in message) {
+            const event = message as { type: string; message?: { content: { type: string; text: string }[] } };
+            if (event.type === 'assistant' && event.message?.content) {
+              const content = Array.isArray(event.message.content) ? event.message.content : [event.message.content];
+              const textContent = content.find((item: { type: string; text: string }) => item.type === 'text')?.text;
+              if (textContent) {
+                setPlanningSession(prev => prev ? {
+                  ...prev,
+                  conversationHistory: [
+                    ...prev.conversationHistory,
+                    { role: 'assistant', message: textContent }
+                  ]
+                } : prev);
+              }
+            }
+          }
         }
       );
       
@@ -119,11 +143,21 @@ export function usePrototypeModification(): UsePrototypeModificationResult {
     message: string,
     onComplete?: (result: ModificationResult) => void
   ) => {
-    if (!planningSession || !message.trim() || isModifying) {
+    if (!planningSession || !message.trim()) {
       return;
     }
     
     setIsModifying(true);
+    
+    // Add user message to conversation history
+    const updatedSession = {
+      ...planningSession,
+      conversationHistory: [
+        ...planningSession.conversationHistory,
+        { role: 'user' as const, message }
+      ]
+    };
+    setPlanningSession(updatedSession);
     
     // Add user message first
     const userMessage = {
@@ -138,7 +172,7 @@ export function usePrototypeModification(): UsePrototypeModificationResult {
     
     try {
       const result = await prototypeService.sendPlanningResponse(
-        planningSession,
+        updatedSession,
         message,
         (responseMessage: string | object) => {
           // Handle different message types  
@@ -177,7 +211,7 @@ export function usePrototypeModification(): UsePrototypeModificationResult {
     } finally {
       setIsModifying(false);
     }
-  }, [planningSession, isModifying, prototypeService]);
+  }, [planningSession, prototypeService]);
   
   const clearMessages = useCallback(() => {
     setMessages([]);

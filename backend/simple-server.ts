@@ -199,7 +199,7 @@ wss.on('connection', (ws, req) => {
         // Handle planning conversation continuation
         const approvedPlan = await claude.continuePlanning(
           message.message,
-          message.sessionId,
+          message.conversationHistory || [],
           ws
         );
         

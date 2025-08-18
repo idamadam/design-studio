@@ -56,7 +56,7 @@ export class PlanningService {
         { 
           cwd: tempDir, 
           permissionMode: 'default', 
-          model: 'claude-3-5-sonnet-20241022' 
+          model: 'sonnet' 
         },
         ws,
         { 
@@ -100,16 +100,16 @@ export class PlanningService {
   /**
    * Continue planning conversation with user feedback
    * @param userMessage - User's feedback message
-   * @param sessionId - Existing Claude session ID
+   * @param conversationHistory - Full conversation history for context
    * @param ws - WebSocket for streaming response
    * @returns approved plan text, or null if conversation continues
    */
   async continuePlanning(
     userMessage: string,
-    sessionId: string,
+    conversationHistory: Array<{ role: 'user' | 'assistant'; message: string }>,
     ws: WebSocket
   ): Promise<string | null> {
-    this.log('💬 [Planning] Continuing conversation with session:', sessionId);
+    this.log('💬 [Planning] Continuing conversation with history length:', conversationHistory.length);
 
     try {
       const abortController = new AbortController();
@@ -120,24 +120,14 @@ export class PlanningService {
         abortController.abort();
       }, this.planningTimeoutMs);
       
-      // Build a prompt that helps Claude understand this is plan feedback
-      const conversationPrompt = `User feedback on the plan: ${userMessage}
-
-Please respond naturally to this feedback. If the user approves the plan (says things like "looks good", "approved", "proceed", "go ahead", etc.), output your response followed by:
-
-PLAN_APPROVED
----
-[The final approved implementation plan in markdown format]
----
-
-If the user wants changes or has questions, continue the planning conversation naturally.`;
+      // Build a prompt that includes full conversation history
+      const conversationPrompt = this.buildContinuePlanningPrompt(conversationHistory, userMessage);
 
       const result = await this.claudeStreamingService.executeClaudeWithStreaming(
         conversationPrompt,
         { 
-          permissionMode: 'plan', 
-          allowedTools: [], // Planning doesn't need file tools
-          model: 'claude-3-5-sonnet-20241022',
+          permissionMode: 'default', 
+          model: 'sonnet',
           cwd: '/tmp' // Not used in planning mode
         },
         ws,
@@ -146,9 +136,8 @@ If the user wants changes or has questions, continue the planning conversation n
           timeout,
           rawMessages: [],
           logPrefix: 'Planning',
-          operationId: `planning-continue-${Date.now()}`,
-          sessionId,
-          resumeSession: true
+          operationId: `planning-continue-${Date.now()}`
+          // Remove sessionId and resumeSession - using conversation history instead
         }
       );
       
@@ -242,6 +231,45 @@ PLAN_REQUIRED
 If SIMPLE, output exactly: "SIMPLE"
 
 Only assess and plan - do not implement anything.`;
+  }
+
+  /**
+   * Build continue planning prompt with full conversation history
+   */
+  private buildContinuePlanningPrompt(
+    conversationHistory: Array<{ role: 'user' | 'assistant'; message: string }>,
+    currentUserMessage: string
+  ): string {
+    let prompt = `You are continuing a planning conversation with a user. Here is the full conversation history:
+
+## CONVERSATION HISTORY
+
+`;
+
+    // Add conversation history
+    conversationHistory.forEach((entry, index) => {
+      const roleLabel = entry.role === 'user' ? 'User' : 'Assistant';
+      prompt += `**${roleLabel} ${index + 1}:** ${entry.message}\n\n`;
+    });
+
+    prompt += `**User ${conversationHistory.length + 1} (Current):** ${currentUserMessage}
+
+## YOUR TASK
+
+Please respond naturally to this latest user message in the context of our planning conversation.
+
+If the user approves the plan (says things like "looks good", "approved", "proceed", "go ahead", "let's do it", etc.), output your response followed by:
+
+PLAN_APPROVED
+---
+[The final approved implementation plan in markdown format]
+---
+
+If the user wants changes, has questions, or needs clarification, continue the planning conversation naturally by addressing their concerns.
+
+Remember the full context of our conversation and respond appropriately.`;
+
+    return prompt;
   }
 
   /**

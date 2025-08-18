@@ -133,9 +133,7 @@ export class ClaudeStreamingService {
       timeout?: NodeJS.Timeout,
       rawMessages: any[],
       logPrefix: string,
-      operationId: string,
-      sessionId?: string,
-      resumeSession?: boolean
+      operationId: string
     }
   ): Promise<{
     success: boolean,
@@ -166,10 +164,7 @@ export class ClaudeStreamingService {
         options
       };
 
-      // Add session ID for conversation resumption if provided
-      if (context.sessionId && context.resumeSession) {
-        queryParams.sessionId = context.sessionId;
-      }
+      // Session resumption removed - planning conversations now use explicit conversation history
       
       for await (const message of query(queryParams)) {
         if (context.timeout) {

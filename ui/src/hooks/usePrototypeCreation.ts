@@ -73,7 +73,13 @@ export function usePrototypeCreation() {
             // Enter planning mode
             setPlanningSession({
               sessionId: event.sessionId,
-              originalPrompt: event.originalPrompt || idea
+              originalPrompt: event.originalPrompt || idea,
+              conversationHistory: [
+                {
+                  role: 'user',
+                  message: event.originalPrompt || idea
+                }
+              ]
             });
             // Enable input for planning responses
             setIsCreating(false);
@@ -82,6 +88,24 @@ export function usePrototypeCreation() {
         
         // Stream messages to UI in real-time
         setMessages(prev => [...prev, message]);
+        
+        // Update planning conversation history for assistant messages
+        if (typeof message === 'object' && message !== null && 'type' in message) {
+          const event = message as { type: string; message?: { content: { type: string; text: string }[] } };
+          if (event.type === 'assistant' && event.message?.content) {
+            const content = Array.isArray(event.message.content) ? event.message.content : [event.message.content];
+            const textContent = content.find((item: { type: string; text: string }) => item.type === 'text')?.text;
+            if (textContent) {
+              setPlanningSession(prev => prev ? {
+                ...prev,
+                conversationHistory: [
+                  ...prev.conversationHistory,
+                  { role: 'assistant', message: textContent }
+                ]
+              } : prev);
+            }
+          }
+        }
       });
 
       if (result.success && result.prototypeId) {
@@ -114,11 +138,21 @@ export function usePrototypeCreation() {
     message: string,
     onComplete?: (result: { success: boolean; prototypeId?: string; error?: PrototypeCreationState['error'] }) => void
   ) => {
-    if (!planningSession || !message.trim() || isCreating) {
+    if (!planningSession || !message.trim()) {
       return;
     }
     
     setIsCreating(true);
+    
+    // Add user message to conversation history
+    const updatedSession = {
+      ...planningSession,
+      conversationHistory: [
+        ...planningSession.conversationHistory,
+        { role: 'user' as const, message }
+      ]
+    };
+    setPlanningSession(updatedSession);
     
     // Add user message first
     const userMessage = {
@@ -134,9 +168,18 @@ export function usePrototypeCreation() {
       const prototypeService = new PrototypeService();
       
       const result = await prototypeService.sendPlanningResponse(
-        planningSession,
+        updatedSession,
         message,
-        (responseMessage: string) => {
+        (responseMessage: string | object) => {
+          // Handle different message types  
+          if (typeof responseMessage === 'object' && responseMessage !== null && 'type' in responseMessage) {
+            const event = responseMessage as { type: string };
+            if (event.type === 'complete') {
+              // Plan approved and execution started - clear planning session
+              setPlanningSession(null);
+            }
+          }
+          
           // Stream messages to UI in real-time
           setMessages(prev => [...prev, responseMessage]);
         }
@@ -169,7 +212,7 @@ export function usePrototypeCreation() {
     } finally {
       setIsCreating(false);
     }
-  }, [planningSession, isCreating]);
+  }, [planningSession]);
 
   const clearMessages = useCallback(() => {
     setMessages([]);

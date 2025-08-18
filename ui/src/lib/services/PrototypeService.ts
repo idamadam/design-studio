@@ -5,6 +5,10 @@ export interface PlanningSession {
   sessionId: string;
   originalPrompt: string;
   prototypeId?: string;
+  conversationHistory: Array<{
+    role: 'user' | 'assistant';
+    message: string;
+  }>;
 }
 
 export class PrototypeService {
@@ -176,6 +180,7 @@ export class PrototypeService {
         planningSession.originalPrompt,
         planningSession.prototypeId,
         message,
+        planningSession.conversationHistory,
         async (event: StreamEvent) => {
           if (event.type === 'output' && event.message) {
             messages.push(event);

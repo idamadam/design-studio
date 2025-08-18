@@ -123,6 +123,31 @@ export default function MessageRenderer({ rawMessage, isLastMessage = false }: M
       return <SystemMessage message={message} isLastMessage={isLastMessage} />;
     }
 
+    // Handle planning-related messages
+    if (messageType.startsWith('planning_') || messageType === 'user_planning_response') {
+      const typedMessage = parsedMessage as Record<string, unknown>;
+      
+      if (messageType === 'planning_started') {
+        const originalPrompt = typedMessage.originalPrompt as string;
+        return <SystemMessage message={`📋 Planning phase started for: "${originalPrompt}"`} isLastMessage={isLastMessage} />;
+      }
+      
+      if (messageType === 'user_planning_response') {
+        const message = typedMessage.message as string;
+        return (
+          <div className="mb-3 animate-in fade-in-0 duration-300">
+            <UserMessage maxWidth="max-w-[80%]">
+              {message}
+            </UserMessage>
+          </div>
+        );
+      }
+      
+      // Other planning messages - show as system messages
+      const message = (typedMessage.message as string) || (typedMessage.userMessage as string) || `Planning: ${messageType}`;
+      return <SystemMessage message={message} isLastMessage={isLastMessage} />;
+    }
+
     const assistantMessage = parsedMessage as AssistantMessage;
 
     // System initialization message
@@ -176,6 +201,7 @@ export default function MessageRenderer({ rawMessage, isLastMessage = false }: M
     }
 
     // Fallback for unknown message types
+    console.warn('MessageRenderer: Unexpected message format:', assistantMessage);
     return <SystemMessage message="Unexpected message format" isLastMessage={isLastMessage} />;
   }
   
