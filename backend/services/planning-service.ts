@@ -55,8 +55,7 @@ export class PlanningService {
         planningPrompt,
         { 
           cwd: tempDir, 
-          permissionMode: 'plan', 
-          allowedTools: [], // Planning doesn't need file tools
+          permissionMode: 'default', 
           model: 'claude-3-5-sonnet-20241022' 
         },
         ws,

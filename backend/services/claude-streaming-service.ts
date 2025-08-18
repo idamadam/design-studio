@@ -124,7 +124,7 @@ export class ClaudeStreamingService {
     options: {
       cwd: string,
       permissionMode: string,
-      allowedTools: string[],
+      allowedTools?: string[],
       model: string
     },
     ws: WebSocket,
@@ -209,7 +209,7 @@ export class ClaudeStreamingService {
         const shouldStreamMessage = this.shouldStreamMessage(message, context.operationId);
         if (shouldStreamMessage) {
           const wsData = JSON.stringify(message);
-          this.log(`🔌 [${context.logPrefix}] Sending to client:`, wsData.substring(0, 100) + (wsData.length > 100 ? '...' : ''));
+          this.log(`🔌 [${context.logPrefix}] Sending to client: ${message.type}${message.subtype ? ':' + message.subtype : ''} (${wsData.length} chars)`);
           ws.send(wsData);
         } else {
           this.log(`🔌 [${context.logPrefix}] Filtered message:`, message.type, message.subtype || '');
