@@ -8,6 +8,7 @@ Design Studio is a modern prototyping environment built for product designers to
 
 - **Prototype Gallery**: Clean homepage showcasing all prototype experiments in a grid layout
 - **Dynamic Routing**: Each prototype lives at `/prototype/[concept]` for easy navigation and sharing
+- **Context-Aware Modifications**: Claude remembers recent prototype evolution for better continuity
 - **LLM-Ready Structure**: Organized folder structure optimized for AI-assisted code generation
 - **Modern Design System**: Inspired by Linear, Figma, and Airbnb's minimal aesthetic
 - **Top Toolbar Navigation**: Clean SaaS-style navigation for prototype switching
@@ -118,6 +119,7 @@ The backend uses a production-ready pre-compilation approach:
 
 - **Pre-compilation Pipeline**: esbuild + Tailwind CSS for optimized JavaScript and CSS
 - **WebSocket Streaming**: Real-time streaming for live Claude output (replaced SSE)
+- **Context Management**: Sliding window context for prototype evolution (ADR-011)
 - **Database Storage**: Compiled assets stored for instant prototype loading
 - **Authentication**: Clerk JWT authentication for secure prototype management
 - **ESM Rendering**: Browser-native ES modules with CDN dependencies
@@ -143,15 +145,17 @@ The system uses an optimized command-based creation workflow:
 
 ### AI-Powered Creation Process
 1. **Natural Language Input**: Users describe prototypes in plain language
-2. **Real-time Compilation**: Claude generates code → esbuild bundles → Tailwind compiles CSS
-3. **Instant Preview**: Pre-compiled assets render in 2-3 seconds
-4. **Version History**: Each modification creates a new version with compiled assets
-5. **Universal Compatibility**: ESM modules work on all devices and networks
+2. **Context-Aware Processing**: Claude receives recent prototype evolution for better understanding
+3. **Real-time Compilation**: Claude generates code → esbuild bundles → Tailwind compiles CSS
+4. **Instant Preview**: Pre-compiled assets render in 2-3 seconds
+5. **Version History**: Each modification creates a new version with compiled assets
+6. **Universal Compatibility**: ESM modules work on all devices and networks
 
 ### Technical Flow
 - **Input**: Natural language prototype description or modification command
+- **Context Loading**: Recent prototype versions retrieved for modification continuity
 - **Workspace Isolation**: Each request runs in isolated temporary directory (`/tmp/design-studio/{uuid}`)
-- **Processing**: Claude SDK generates React/TypeScript code directly
+- **Processing**: Claude SDK generates React/TypeScript code with full context awareness
 - **Compilation**: esbuild + Tailwind create optimized bundles automatically
 - **Automatic Versioning**: Every modification creates new version with compiled assets
 - **Storage**: Compiled JavaScript and CSS stored in database for instant loading
@@ -192,8 +196,10 @@ The consistent folder structure and naming conventions make it easy for LLMs to 
 
 **Backend (where the magic happens):**
 - `backend/simple-claude-runner.ts` - Claude SDK execution, workspace isolation, auto-versioning
+- `backend/services/context-manager.ts` - Context window management for prototype continuity (ADR-011)
 - `backend/simple-server.ts` - Express + WebSocket streaming with enhanced auth
-- `backend/simple-database.ts` - SQLite with compiled assets storage
+- `backend/simple-database.ts` - SQLite with compiled assets storage + context methods
+- `backend/prompts/claude-prompts.ts` - Centralized Claude prompts with context formatting
 - `backend/auth-middleware.ts` - Clerk JWT authentication with robust error handling
 - `backend/eslint.config.mjs` - Enhanced ESLint with proper unused variable handling
 
@@ -216,6 +222,7 @@ The consistent folder structure and naming conventions make it easy for LLMs to 
 - `ui/src/middleware.ts` - Clerk authentication middleware with enhanced route matching
 
 **Test Infrastructure:**
+- `backend/__tests__/services/context-manager.test.ts` - Context management unit tests (7 comprehensive tests)
 - `backend/__tests__/utils/test-factories.ts` - Reusable test data factories
 - `ui/__tests__/utils/api-mocks.ts` - MSW API mocking utilities
 - `**/jest.config.js` - Production-ready Jest configurations

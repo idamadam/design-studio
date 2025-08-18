@@ -1,0 +1,52 @@
+import UserMessage from '@/components/messages/UserMessage';
+import AssistantMessage from '@/components/messages/AssistantMessage';
+
+interface VersionMarkerProps {
+  versionNumber: number;
+  prompt: string;
+  finalResponse: string | null;
+  isCurrent: boolean;
+  onViewVersion: () => void;
+  hasFallback?: boolean;
+}
+
+export default function VersionMarker({
+  versionNumber,
+  prompt,
+  finalResponse,
+  isCurrent,
+  onViewVersion,
+  hasFallback = false
+}: VersionMarkerProps) {
+  const getResponseContent = () => {
+    if (finalResponse) {
+      return finalResponse;
+    }
+    
+    if (hasFallback) {
+      return `Version ${versionNumber} - No description available`;
+    }
+    
+    return 'Response not available';
+  };
+
+  return (
+    <div className="space-y-4 mb-6">
+      {/* User Message - Right Aligned */}
+      <UserMessage>
+        {prompt}
+      </UserMessage>
+
+      {/* AI Response - Left Aligned with integrated version info */}
+      <AssistantMessage
+        versionInfo={{
+          versionNumber,
+          isCurrent,
+          onViewVersion
+        }}
+      >
+        {getResponseContent()}
+      </AssistantMessage>
+    </div>
+  );
+}

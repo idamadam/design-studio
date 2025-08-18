@@ -45,20 +45,36 @@ export function usePrototypeCreation() {
 
     // Reset state
     setIsCreating(true);
-    setMessages([]);
     setError(null);
     setPrototypeId(null);
+    
+    // Add user message first (similar to modification flow)
+    const userMessage = {
+      type: 'user_command',
+      command: idea.trim(),
+      timestamp: new Date().toISOString()
+    };
+    setMessages([userMessage]);
 
     try {
       const result = await creationService.create(idea, (message: string) => {
         // Stream progress updates to UI
-        setMessages(prev => [...prev, message]);
+        // Try to parse as JSON first to handle structured messages (like user commands)
+        let parsedMessage: string | object = message;
+        try {
+          parsedMessage = JSON.parse(message);
+        } catch {
+          // Keep as string if not JSON
+        }
+        
+        setMessages(prev => [...prev, parsedMessage]);
       });
 
       if (result.success && result.prototypeId) {
         // Success - clear errors and store prototype ID
         setError(null);
         setPrototypeId(result.prototypeId);
+        setIsCreating(false); // Clear creating state on success
         onComplete?.({ success: true, prototypeId: result.prototypeId });
       } else if (result.error) {
         // Handle various error types

@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { Button } from "./ui/button";
-import { Smartphone, Tablet, Monitor, MonitorSpeaker } from "lucide-react";
+import { Smartphone, Tablet, Monitor } from "lucide-react";
 
 interface ViewportControlsProps {
   onViewportChange: (viewport: ViewportSize) => void;
@@ -10,13 +10,12 @@ interface ViewportControlsProps {
   currentViewport?: ViewportSize;
 }
 
-export type ViewportSize = 'mobile' | 'tablet' | 'desktop' | 'large';
+export type ViewportSize = 'mobile' | 'tablet' | 'desktop';
 
 const viewportSizes = {
   mobile: { width: 375, height: 667 },
   tablet: { width: 768, height: 1024 },
   desktop: { width: 1024, height: 768 },
-  large: { width: 2560, height: 1080 }
 };
 
 const viewportConfig = {
@@ -34,11 +33,6 @@ const viewportConfig = {
     icon: Monitor,
     label: 'Desktop',
     dimensions: '1024×768'
-  },
-  large: {
-    icon: MonitorSpeaker,
-    label: 'Large',
-    dimensions: '2560×1080'
   }
 };
 
@@ -83,11 +77,6 @@ export default function ViewportControls({ onViewportChange, initialViewport = '
           </Button>
         );
       })}
-      
-      {/* Current Viewport Indicator */}
-      <div className="ml-2 text-xs text-neutral-500 font-mono">
-        {viewportConfig[activeViewport].dimensions}
-      </div>
     </div>
   );
 }

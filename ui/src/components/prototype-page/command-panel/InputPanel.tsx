@@ -11,15 +11,9 @@ interface InputPanelProps {
   lastError: Record<string, unknown> | null;
   lastErrorType: 'compilation' | 'runtime' | null;
   modifying: boolean;
-  messages: (string | object)[];
   textareaRef: RefObject<HTMLTextAreaElement | null>;
 }
 
-const EXAMPLE_PROMPTS = [
-  "Make the primary button more prominent",
-  "Add subtle hover animations", 
-  "Include a search field in the header"
-];
 
 export default function InputPanel({
   isCreating,
@@ -30,20 +24,14 @@ export default function InputPanel({
   lastError,
   lastErrorType,
   modifying,
-  messages,
   textareaRef
 }: InputPanelProps) {
-  // Don't show input panel when creating
-  if (isCreating) {
-    return null;
-  }
-
   return (
-    <div className="flex-shrink-0">
-      <div className="p-6">
-        {/* Input Card */}
-        <div className="bg-white border border-neutral-200 rounded-lg p-4">
-          <form onSubmit={handleModify} className="flex flex-col space-y-4">
+    <div className="absolute bottom-0 left-0 right-0 p-4">
+      <div className="bg-white rounded-xl border border-neutral-200">
+        <div className="p-4">
+          {/* Chat input area */}
+          <form onSubmit={handleModify} className="space-y-3">
             <div className="relative">
               <textarea
                 ref={textareaRef}
@@ -53,69 +41,55 @@ export default function InputPanel({
                   // Auto-resize textarea
                   if (textareaRef.current) {
                     textareaRef.current.style.height = 'auto';
-                    textareaRef.current.style.height = Math.min(textareaRef.current.scrollHeight, 140) + 'px';
+                    textareaRef.current.style.height = Math.min(textareaRef.current.scrollHeight, 120) + 'px';
                   }
                 }}
-                placeholder="What would you like to adjust?"
-                className="w-full min-h-[80px] max-h-[140px] p-3 text-sm border border-neutral-200 bg-white rounded-lg focus:outline-none focus:border-neutral-900 resize-none leading-relaxed transition-colors"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    if (!modifying && command.trim()) {
+                      const formEvent = new Event('submit', { bubbles: true, cancelable: true }) as unknown as React.FormEvent;
+                      handleModify(formEvent);
+                    }
+                  }
+                }}
+                placeholder="Type your message..."
+                className="w-full min-h-[44px] max-h-[120px] p-3 pr-12 text-sm border border-neutral-200 bg-neutral-50/50 rounded-lg focus:outline-none focus:border-neutral-400 focus:ring-1 focus:ring-neutral-400 focus:bg-white resize-none leading-relaxed transition-all overflow-hidden"
                 disabled={modifying}
-                rows={3}
+                rows={1}
               />
-            </div>
-            
-            <div className="flex space-x-2">
-              {/* Fix button - only show for compilation errors (runtime errors have their own fix button in central viewer) */}
-              {lastError && lastErrorType === 'compilation' && (
-                <Button
-                  type="button"
-                  onClick={handleFixRequest}
-                  disabled={modifying}
-                  className="flex items-center justify-center space-x-2 bg-amber-600 hover:bg-amber-700 disabled:opacity-50 h-10 rounded-lg transition-colors text-white font-medium text-sm px-4"
-                >
-                  {modifying ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <span className="text-xs">🔧</span>
-                  )}
-                  <span>Fix Now</span>
-                </Button>
-              )}
-              
-              {/* Regular submit button */}
+              {/* Send button integrated into textarea */}
               <Button
                 type="submit"
-                disabled={modifying || !command.trim()}
-                className="flex-1 flex items-center justify-center space-x-2 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 disabled:bg-neutral-300 h-10 rounded-lg transition-colors text-white font-medium text-sm"
+                disabled={isCreating || modifying || !command.trim()}
+                className="absolute right-2 bottom-2 h-8 w-8 p-0 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 disabled:bg-neutral-300 rounded-md transition-colors text-white"
               >
                 {modifying ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
                   <Send className="h-4 w-4" />
                 )}
-                <span>{modifying ? 'Applying...' : 'Apply Changes'}</span>
               </Button>
             </div>
+            
+            {/* Fix button - only show for compilation errors */}
+            {lastError && lastErrorType === 'compilation' && (
+              <Button
+                type="button"
+                onClick={handleFixRequest}
+                disabled={modifying}
+                className="w-full flex items-center justify-center space-x-2 bg-amber-600 hover:bg-amber-700 disabled:opacity-50 h-9 rounded-lg transition-colors text-white font-medium text-sm"
+              >
+                {modifying ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <span className="text-xs">🔧</span>
+                )}
+                <span>Fix Compilation Error</span>
+              </Button>
+            )}
           </form>
         </div>
-
-        {/* Example prompts - Only show when no conversation exists */}
-        {!command.trim() && !modifying && messages.length === 0 && (
-          <div className="mt-4">
-            <div className="text-xs font-medium text-neutral-700 mb-3">Try these examples:</div>
-            <div className="space-y-2">
-              {EXAMPLE_PROMPTS.map((example, index) => (
-                <button
-                  key={index}
-                  type="button"
-                  onClick={() => setCommand(example)}
-                  className="block w-full text-left p-3 text-xs text-neutral-600 hover:text-neutral-900 hover:bg-neutral-50 rounded-lg transition-colors border border-neutral-200 hover:border-neutral-300"
-                >
-                  {example}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );

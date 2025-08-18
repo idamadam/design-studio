@@ -23,6 +23,7 @@ export default function TodoList({ todos, className = '' }: TodoListProps) {
   const totalCount = todos.length;
   const progressPercentage = totalCount > 0 ? (completedCount / totalCount) * 100 : 0;
 
+
   // Status icons and styling
   const getStatusIcon = (status: Todo['status']) => {
     switch (status) {
@@ -71,7 +72,7 @@ export default function TodoList({ todos, className = '' }: TodoListProps) {
           </div>
         </div>
         
-        <div className="flex items-center gap-2 flex-shrink-0">
+        <div className="flex items-center gap-3 flex-shrink-0">
           <span className="text-sm text-neutral-600 font-medium">
             {completedCount}/{totalCount}
           </span>
@@ -82,7 +83,7 @@ export default function TodoList({ todos, className = '' }: TodoListProps) {
       <div className="px-4 pb-3">
         <div className="w-full bg-neutral-100 rounded-full h-2 overflow-hidden">
           <div 
-            className="bg-blue-600 h-2 rounded-full transition-all duration-300"
+            className="bg-blue-600 h-2 rounded-full transition-all duration-500 ease-out"
             style={{ width: `${progressPercentage}%` }}
           />
         </div>

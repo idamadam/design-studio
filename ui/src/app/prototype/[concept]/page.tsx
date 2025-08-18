@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { SignedIn, SignedOut } from '@clerk/nextjs';
 import { apiClient, PrototypeData, VersionMetadata } from '@/lib/simple-api-client';
@@ -18,6 +18,8 @@ import RuntimeErrorDisplay from '@/components/prototype-page/RuntimeErrorDisplay
 import HistoryModeHeader from '@/components/prototype-page/HistoryModeHeader';
 import PrototypeHeader from '@/components/prototype-page/PrototypeHeader';
 import CommandPanel from '@/components/prototype-page/CommandPanel';
+import { useTodoContext, TodoProvider } from '@/contexts/TodoContext';
+import { OutputPanelRef } from '@/components/prototype-page/command-panel/OutputPanel';
 
 // Authenticated Prototype Page Component
 function AuthenticatedPrototypePage() {
@@ -28,6 +30,11 @@ function AuthenticatedPrototypePage() {
   const [prototype, setPrototype] = useState<PrototypeData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  
+  
+  // Refs for component communication
+  const outputPanelRef = useRef<OutputPanelRef>(null);
+  const { clearTodos } = useTodoContext();
   
   // Use the new modification hook for prototype modifications
   const {
@@ -52,7 +59,8 @@ function AuthenticatedPrototypePage() {
   const {
     isCreating: hookCreating,
     messages: creationMessages,
-    createPrototype
+    createPrototype,
+    clearMessages: clearCreationMessages
   } = usePrototypeCreation();
   
   // Use the version history hook
@@ -67,16 +75,7 @@ function AuthenticatedPrototypePage() {
     returnToCurrent
   } = useVersionHistory();
   
-  // Unified state getters that combine hook states
-  const messages = hookMessages.length > 0 ? hookMessages : 
-                   recoveryMessages.length > 0 ? recoveryMessages : 
-                   creationMessages;
-  const modifying = hookModifying || isRecovering;
-  
-  // Creation mode state
-  const isCreating = prototypeId === 'creating';
-  const creationIdea = searchParams.get('idea') || '';
-  const creating = hookCreating;
+  // State declarations first
   const [viewport, setViewport] = useState<ViewportSize>(() => {
     if (typeof window !== 'undefined') {
       const saved = localStorage.getItem('prototype-viewport');
@@ -85,7 +84,24 @@ function AuthenticatedPrototypePage() {
     return 'desktop';
   });
   const [reloadPrototype, setReloadPrototype] = useState<(() => Promise<void>) | null>(null);
-  const [versionRefreshTrigger, setVersionRefreshTrigger] = useState(0);
+  const [iframeRefreshKey, setIframeRefreshKey] = useState(0);
+  const [actualPrototypeId, setActualPrototypeId] = useState<string | null>(null);
+  
+  // Unified state getters that combine hook states
+  const messages = hookMessages.length > 0 ? hookMessages : 
+                   recoveryMessages.length > 0 ? recoveryMessages : 
+                   creationMessages;
+  const modifying = hookModifying || isRecovering;
+  
+  // Creation mode state
+  const isCreating = prototypeId === 'creating' && !actualPrototypeId;
+  const creationIdea = searchParams.get('idea') || '';
+  const creating = hookCreating;
+  
+  // Use actualPrototypeId if we have it (after creation), otherwise use the URL parameter
+  // Ensure we return a string, not string[]
+  const effectivePrototypeId = actualPrototypeId || 
+    (prototypeId !== 'creating' ? (Array.isArray(prototypeId) ? prototypeId[0] : prototypeId) : null);
   
   // Runtime error handling - integrated into chat flow
   
@@ -100,10 +116,13 @@ function AuthenticatedPrototypePage() {
   }, []);
 
   const loadPrototype = useCallback(async () => {
+    const targetId = effectivePrototypeId;
+    if (!targetId) return;
+    
     try {
       setLoading(true);
       setError(null);
-      const data = await apiClient.getPrototype(prototypeId as string);
+      const data = await apiClient.getPrototype(targetId);
       setPrototype(data);
     } catch (err) {
       console.error('Failed to load prototype:', err);
@@ -111,7 +130,7 @@ function AuthenticatedPrototypePage() {
     } finally {
       setLoading(false);
     }
-  }, [prototypeId]);
+  }, [effectivePrototypeId]);
 
   const startCreation = useCallback(async () => {
     if (!creationIdea) {
@@ -119,31 +138,62 @@ function AuthenticatedPrototypePage() {
       return;
     }
 
-    await createPrototype(creationIdea, (result) => {
+    await createPrototype(creationIdea, async (result) => {
       if (result.success && result.prototypeId) {
-        // Clear errors and navigate to the actual prototype page
+        // 1. Clear errors immediately
         setLastError(null);
         setLastErrorType(null);
-        router.replace(`/prototype/${result.prototypeId}`);
+        
+        // 2. Update URL and prototype state immediately
+        window.history.replaceState(null, '', `/prototype/${result.prototypeId}`);
+        setActualPrototypeId(result.prototypeId);
+        
+        // 3. Load the new prototype data and refresh iframe
+        try {
+          const newPrototype = await apiClient.getPrototype(result.prototypeId);
+          setPrototype(newPrototype);
+          
+          // Trigger iframe refresh to load the new prototype
+          setIframeRefreshKey(prev => prev + 1);
+        } catch (error) {
+          console.error('Failed to load new prototype after creation:', error);
+          // Fallback to navigation if smooth transition fails
+          router.replace(`/prototype/${result.prototypeId}`);
+        }
+        
+        // 4. Start smooth transition: staged message clearing and history refresh
+        if (outputPanelRef.current) {
+          // Start the staged transition with cleanup callback
+          await outputPanelRef.current.startTransition(() => {
+            clearCreationMessages(); // Clear creation messages
+            clearTodos(); // Clear todo list
+            
+            // Focus command input for next interaction
+            if (textareaRef.current) {
+              textareaRef.current.focus();
+            }
+          });
+        }
+        
       } else if (result.error && result.error.type === 'compilation') {
         // Handle compilation errors during creation - store for potential fixing
         setLastError(result.error.technicalDetails || null);
         setLastErrorType('compilation');
       }
     });
-  }, [creationIdea, router, createPrototype]);
+  }, [creationIdea, router, createPrototype, clearCreationMessages, clearTodos, textareaRef]);
 
   useEffect(() => {
     // Wait for authentication to be ready before making API calls
     if (!isAuthReady) return;
     
-    if (prototypeId && !isCreating) {
+    if (effectivePrototypeId && !isCreating) {
       loadPrototype();
     } else if (isCreating) {
       setLoading(false);
       startCreation();
     }
-  }, [prototypeId, isCreating, loadPrototype, startCreation, isAuthReady]);
+  }, [effectivePrototypeId, isCreating, loadPrototype, startCreation, isAuthReady]);
 
   // Save viewport preference to localStorage
   useEffect(() => {
@@ -162,36 +212,48 @@ function AuthenticatedPrototypePage() {
   const handleModify = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!prototypeId) return;
+    if (!effectivePrototypeId) return;
     
-    await modify(prototypeId as string, command, async (result) => {
+    await modify(effectivePrototypeId, command, async (result) => {
       if (result.success) {
         // Backend has already compiled and saved to database
-        // Handle all UI updates immediately
+        // Handle all UI updates with smooth transition
         
-        // 1. Clear errors and UI state
+        // 1. Clear errors immediately
         setRuntimeError(null);
         setLastError(null);
         setLastErrorType(null);
         
-        // 2. Reload iframe immediately (compilation is already complete)
-        if (reloadPrototype) {
-          try {
+        // 2. Fetch fresh prototype data and update iframe immediately
+        try {
+          const updatedPrototype = await apiClient.getPrototype(effectivePrototypeId);
+          setPrototype(updatedPrototype);
+          
+          // Trigger smooth iframe refresh (compilation is already complete)
+          setIframeRefreshKey(prev => prev + 1);
+          console.log('Prototype iframe refreshed smoothly');
+        } catch (error) {
+          console.error('Failed to fetch updated prototype data:', error);
+          // Fallback to manual reload if needed
+          if (reloadPrototype) {
             await reloadPrototype();
-            console.log('Prototype iframe reloaded successfully');
-          } catch (error) {
-            console.error('Failed to reload prototype iframe:', error);
           }
         }
         
-        // 3. Fetch fresh prototype data and update version dropdown
-        try {
-          const updatedPrototype = await apiClient.getPrototype(prototypeId as string);
-          setPrototype(updatedPrototype);
-          setVersionRefreshTrigger(prev => prev + 1);
-        } catch (error) {
-          console.error('Failed to fetch updated prototype data:', error);
+        // 3. Start smooth transition: staged message clearing and history refresh
+        if (outputPanelRef.current) {
+          // Start the staged transition with cleanup callback
+          await outputPanelRef.current.startTransition(() => {
+            clearMessages(); // Clear streaming messages
+            clearTodos(); // Clear todo list
+            
+            // Focus command input for next interaction
+            if (textareaRef.current) {
+              textareaRef.current.focus();
+            }
+          });
         }
+        
       } else if (result.error?.type === 'compilation') {
         // Store compilation error for potential fixing
         setLastError(result.error.technicalDetails || null);
@@ -210,7 +272,9 @@ function AuthenticatedPrototypePage() {
     setRuntimeError(null);
     
     // Use the hook method to switch to version
-    await switchToVersion(prototypeId as string, versionId, prototype, versionMetadata);
+    if (effectivePrototypeId) {
+      await switchToVersion(effectivePrototypeId, versionId, prototype, versionMetadata);
+    }
   };
 
   // Runtime error state for central viewer display
@@ -227,14 +291,14 @@ function AuthenticatedPrototypePage() {
 
   // Handle fix requests for compilation or runtime errors
   const handleFixRequest = async () => {
-    if (!lastError || !prototypeId || !lastErrorType) return;
+    if (!lastError || !effectivePrototypeId || !lastErrorType) return;
     
     // For runtime errors, show simple "fixing" state in overlay
     if (lastErrorType === 'runtime') {
       setRuntimeError({ fixing: true });
     }
     
-    await attemptFix(prototypeId as string, lastError, lastErrorType, async (result) => {
+    await attemptFix(effectivePrototypeId, lastError, lastErrorType, async (result) => {
       if (result.success) {
         // Backend has already compiled and saved to database
         // Handle all UI updates immediately
@@ -244,23 +308,20 @@ function AuthenticatedPrototypePage() {
         setLastError(null);
         setLastErrorType(null);
         
-        // 2. Reload iframe immediately (compilation is already complete)
-        if (reloadPrototype) {
-          try {
-            await reloadPrototype();
-            console.log('Prototype iframe reloaded after fix');
-          } catch (error) {
-            console.error('Failed to reload prototype iframe after fix:', error);
-          }
-        }
-        
-        // 3. Fetch fresh prototype data and update version dropdown
+        // 2. Fetch fresh prototype data and update version dropdown
         try {
-          const updatedPrototype = await apiClient.getPrototype(prototypeId as string);
+          const updatedPrototype = await apiClient.getPrototype(effectivePrototypeId);
           setPrototype(updatedPrototype);
-          setVersionRefreshTrigger(prev => prev + 1);
+          
+          // 3. Trigger smooth iframe refresh (compilation is already complete)
+          setIframeRefreshKey(prev => prev + 1);
+          console.log('Prototype iframe refreshed smoothly after fix');
         } catch (error) {
           console.error('Failed to fetch updated prototype data after fix:', error);
+          // Fallback to manual reload if needed
+          if (reloadPrototype) {
+            await reloadPrototype();
+          }
         }
         
       } else if (result.error && lastErrorType === 'runtime') {
@@ -290,7 +351,7 @@ function AuthenticatedPrototypePage() {
     return (
       <PrototypeErrorDisplay 
         error={error}
-        prototypeId={prototypeId}
+        prototypeId={effectivePrototypeId || prototypeId}
         prototype={prototype}
         isCreating={isCreating}
         router={router}
@@ -299,7 +360,7 @@ function AuthenticatedPrototypePage() {
   }
 
   return (
-    <div className="h-screen bg-white flex flex-col">
+    <div className="bg-white flex flex-col" style={{ height: 'calc(100vh - 4rem)' }}>
       {/* History Mode Header Strip */}
       {isInHistoryMode && viewingVersionData && (
         <HistoryModeHeader
@@ -312,45 +373,14 @@ function AuthenticatedPrototypePage() {
       
       {/* Header - Seamless chrome style */}
       <PrototypeHeader
-        router={router}
         isCreating={isCreating}
-        creationIdea={creationIdea}
         prototype={prototype}
-        prototypeId={prototypeId}
         viewport={viewport}
         setViewport={setViewport}
-        versionRefreshTrigger={versionRefreshTrigger}
-        viewingVersionId={viewingVersionId}
-        handleVersionSwitch={handleVersionSwitch}
       />
 
       {/* Main Content - Seamless chrome layout */}
       <div className="flex-1 flex bg-neutral-50/50 h-0">
-        {/* Prototype Preview - Natural integration */}
-        <div className="flex-1 overflow-auto relative">
-          <div className="h-full min-h-[600px] flex items-center justify-center p-8">
-            {isCreating ? (
-              <CreatingPlaceholder creationIdea={creationIdea} />
-            ) : runtimeError ? (
-              <RuntimeErrorDisplay 
-                runtimeError={runtimeError}
-                modifying={modifying}
-                onFixRequest={handleFixRequest}
-                onDismiss={() => setRuntimeError(null)}
-                isHistoricalVersion={isInHistoryMode}
-              />
-            ) : (
-              <PrototypeIframe 
-                prototypeId={prototypeId as string}
-                viewingVersionId={viewingVersionId}
-                viewport={viewport}
-                onReady={handlePrototypeReady}
-                onRuntimeError={handleRuntimeError}
-              />
-            )}
-          </div>
-        </div>
-
         {/* Command Panel / Historical Context Card */}
         {isInHistoryMode && viewingVersionData ? (
           <HistoricalContextCard
@@ -364,22 +394,58 @@ function AuthenticatedPrototypePage() {
             isReturning={versionSwitching}
           />
         ) : (
-          <CommandPanel
-            messages={messages}
-            modifying={modifying}
-            creating={creating}
-            isCreating={isCreating}
-            command={command}
-            setCommand={setCommand}
-            handleModify={handleModify}
-            handleCloseOutput={handleCloseOutput}
-            handleFixRequest={handleFixRequest}
-            lastError={lastError}
-            lastErrorType={lastErrorType}
-            textareaRef={textareaRef}
-            messagesEndRef={messagesEndRef}
-          />
+          <div className="flex flex-col h-full">
+            
+            <CommandPanel
+              ref={outputPanelRef}
+              messages={messages}
+              modifying={modifying}
+              creating={creating}
+              isCreating={isCreating}
+              command={command}
+              setCommand={setCommand}
+              handleModify={handleModify}
+              handleCloseOutput={handleCloseOutput}
+              handleFixRequest={handleFixRequest}
+              lastError={lastError}
+              lastErrorType={lastErrorType}
+              textareaRef={textareaRef}
+              messagesEndRef={messagesEndRef}
+              prototypeId={effectivePrototypeId || null}
+              onVersionSwitch={(versionId: string) => {
+                if (effectivePrototypeId) {
+                  switchToVersion(effectivePrototypeId, versionId, prototype);
+                }
+              }}
+            />
+          </div>
         )}
+
+        {/* Prototype Preview - Natural integration */}
+        <div className="flex-1 overflow-auto relative">
+          <div className="h-full min-h-[600px] flex items-center justify-center p-4">
+            {isCreating ? (
+              <CreatingPlaceholder creationIdea={creationIdea} />
+            ) : runtimeError ? (
+              <RuntimeErrorDisplay 
+                runtimeError={runtimeError}
+                modifying={modifying}
+                onFixRequest={handleFixRequest}
+                onDismiss={() => setRuntimeError(null)}
+                isHistoricalVersion={isInHistoryMode}
+              />
+            ) : (
+              <PrototypeIframe 
+                prototypeId={effectivePrototypeId as string}
+                viewingVersionId={viewingVersionId}
+                viewport={viewport}
+                refreshKey={iframeRefreshKey}
+                onReady={handlePrototypeReady}
+                onRuntimeError={handleRuntimeError}
+              />
+            )}
+          </div>
+        </div>
       </div>
       
       {/* Live region for screen reader announcements */}
@@ -404,7 +470,9 @@ export default function PrototypePage() {
         <UnauthenticatedPrototypePage router={router} />
       </SignedOut>
       <SignedIn>
-        <AuthenticatedPrototypePage />
+        <TodoProvider>
+          <AuthenticatedPrototypePage />
+        </TodoProvider>
       </SignedIn>
     </>
   );

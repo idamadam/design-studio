@@ -6,6 +6,13 @@ import { build } from 'esbuild';
 import postcss from 'postcss';
 import tailwindcss from 'tailwindcss';
 import autoprefixer from 'autoprefixer';
+import type { ClaudeStreamingService } from './claude-streaming-service';
+import type { WorkspaceService } from './workspace-service';
+import type { CompilationContext } from '../types';
+import {
+  buildCompilationErrorFixPrompt,
+  buildErrorFixingSystemPrompt
+} from '../prompts/claude-prompts';
 
 export class CompilationService {
   private tempRoot = '/tmp/design-studio';
@@ -85,6 +92,116 @@ export class CompilationService {
     }
     
     return details;
+  }
+
+  /**
+   * Compile prototype with automatic error recovery - gives Claude one chance to fix compilation errors
+   */
+  async compileWithAutoRecovery(
+    files: Record<string, string>,
+    ws: WebSocket,
+    recoveryContext?: CompilationContext & {
+      claudeService: ClaudeStreamingService;
+      workspaceService: WorkspaceService;
+    }
+  ): Promise<{js: string, css: string}> {
+    let retryCount = 0;
+    const maxRetries = 1;
+    let currentFiles = files;
+
+    while (retryCount <= maxRetries) {
+      try {
+        this.log(`📦 [CompileRetry] Compilation attempt ${retryCount + 1}/${maxRetries + 1}`);
+        return await this.preCompilePrototype(currentFiles, ws);
+      } catch (compilationError) {
+        this.log('❌ [CompileRetry] Compilation failed:', compilationError);
+        
+        if (retryCount < maxRetries && recoveryContext) {
+          this.log('🔧 [CompileRetry] Starting Claude retry to fix compilation error...');
+          
+          try {
+            currentFiles = await this.attemptErrorRecovery(
+              compilationError,
+              currentFiles,
+              recoveryContext
+            );
+            
+            ws.send(JSON.stringify({ 
+              type: 'compilation_retry', 
+              message: `Fix applied, verifying compilation...` 
+            }));
+            
+          } catch (claudeFixError) {
+            this.log('❌ [CompileRetry] Claude fix attempt failed:', claudeFixError);
+            ws.send(JSON.stringify({ 
+              type: 'output', 
+              message: `❌ Auto-fix attempt failed: ${claudeFixError instanceof Error ? claudeFixError.message : 'Unknown error'}` 
+            }));
+          }
+          
+          retryCount++;
+        } else {
+          // Max retries exceeded or no recovery context
+          this.log('❌ [CompileRetry] Max retries exceeded or no recovery context, compilation failed permanently');
+          throw compilationError;
+        }
+      }
+    }
+    
+    throw new Error('Unexpected end of compileWithAutoRecovery');
+  }
+
+  /**
+   * Attempt to fix compilation error using Claude
+   */
+  private async attemptErrorRecovery(
+    compilationError: any,
+    _files: Record<string, string>,
+    context: CompilationContext & {
+      claudeService: ClaudeStreamingService;
+      workspaceService: WorkspaceService;
+    }
+  ): Promise<Record<string, string>> {
+    const { originalPrompt, systemPrompt, tempDir, abortController, claudeService, workspaceService, rawMessages, operationId, ws } = context;
+    
+    // Build error-fixing prompt
+    const errorMessage = compilationError instanceof Error ? compilationError.message : 'Unknown compilation error';
+    const errorPhase = errorMessage.toLowerCase().includes('css') ? 'CSS' : 'JavaScript';
+    
+    const fixPrompt = buildCompilationErrorFixPrompt(errorMessage, errorPhase, originalPrompt);
+
+    // Use the same system prompt structure but with error fixing focus
+    const errorFixingSystemPrompt = buildErrorFixingSystemPrompt(systemPrompt, originalPrompt);
+
+    // Start new Claude process to fix the error
+    ws.send(JSON.stringify({ 
+      type: 'compilation_fixing', 
+      message: `Applying automatic ${errorPhase.toLowerCase()} fix...` 
+    }));
+    
+    // Execute Claude SDK with consistent streaming
+    const result = await claudeService.executeClaudeWithStreaming(
+      errorFixingSystemPrompt + '\n\n' + fixPrompt,
+      {
+        cwd: tempDir,
+        permissionMode: 'acceptEdits',
+        allowedTools: ['Edit', 'Write', 'Read'],
+        model: "sonnet"
+      },
+      ws,
+      {
+        abortController,
+        rawMessages,
+        logPrefix: 'CompilationFix',
+        operationId: `${operationId || 'unknown'}-fix-${Date.now()}`
+      }
+    );
+    
+    // Log the fix attempt result
+    this.log(`🔧 [CompileRetry] Claude fix attempt result: ${result.success ? 'success' : 'failed'}`);
+    
+    // Collect updated files after Claude's fix
+    return await workspaceService.collectAllFiles(tempDir);
   }
 
   /**

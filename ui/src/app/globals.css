@@ -120,3 +120,24 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* Subtle shimmer animation for working states */
+@keyframes shimmer {
+  0% { 
+    background-position: -200% 0; 
+  }
+  100% { 
+    background-position: 200% 0; 
+  }
+}
+
+.shimmer {
+  background: linear-gradient(
+    90deg,
+    transparent 25%,
+    rgba(0,0,0,0.04) 50%,
+    transparent 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 2.5s infinite ease-in-out;
+}

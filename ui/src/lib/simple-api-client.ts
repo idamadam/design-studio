@@ -53,6 +53,21 @@ export interface StreamEvent {
   };
 }
 
+export interface ConversationVersion {
+  id: string;
+  version_number: number;
+  prompt: string;
+  final_response: string | null;
+  created_at: string;
+  success: boolean;
+  is_current: boolean;
+}
+
+export interface ConversationHistoryData {
+  versions: ConversationVersion[];
+  has_fallback_versions: boolean;
+}
+
 // Logging helpers that are silent during tests
 const isTestEnvironment = typeof process !== 'undefined' && process.env?.NODE_ENV === 'test';
 const log = (...args: unknown[]): void => {
@@ -349,6 +364,25 @@ export class SimpleApiClient {
   async getPrototypeHistoryMetadata(id: string): Promise<HistoryMetadata> {
     const headers = await this.getAuthHeaders();
     const response = await fetch(`${this.baseUrl}/api/prototypes/${id}/history/metadata`, {
+      headers
+    });
+    
+    if (!response.ok) {
+      if (response.status === 404) {
+        throw new Error('Prototype not found');
+      }
+      if (response.status === 401) {
+        throw new Error('Authentication required');
+      }
+      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    }
+    
+    return response.json();
+  }
+
+  async getConversationHistory(id: string): Promise<ConversationHistoryData> {
+    const headers = await this.getAuthHeaders();
+    const response = await fetch(`${this.baseUrl}/api/prototypes/${id}/conversation-history`, {
       headers
     });
     

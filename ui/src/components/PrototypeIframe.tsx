@@ -9,6 +9,7 @@ interface PrototypeIframeProps {
   prototypeId: string;
   viewingVersionId?: string | null;
   viewport?: ViewportSize;
+  refreshKey?: number; // Force iframe re-initialization when this changes
   onReady?: (reload: () => Promise<void>) => void;
   onRuntimeError?: (errorInfo: Record<string, unknown>) => void;
 }
@@ -17,6 +18,7 @@ export default function PrototypeIframe({
   prototypeId, 
   viewingVersionId,
   viewport,
+  refreshKey,
   onReady,
   onRuntimeError
 }: PrototypeIframeProps) {
@@ -27,6 +29,7 @@ export default function PrototypeIframe({
   const moduleSystemRef = useRef<ModuleSystem | null>(null);
 
   // Initialize data first (like the original working version)
+  // Include refreshKey in dependencies to trigger re-initialization
   useEffect(() => {
     let isCancelled = false;
 
@@ -114,7 +117,7 @@ export default function PrototypeIframe({
         moduleSystemRef.current = null;
       }
     };
-  }, [prototypeId, viewingVersionId]);
+  }, [prototypeId, viewingVersionId, refreshKey]);
 
   // Initialize iframe after data is ready (separate useEffect like the original)
   useEffect(() => {
@@ -147,8 +150,14 @@ export default function PrototypeIframe({
         // Expose reload function after iframe is set up
         if (onReady) {
           const reload = async () => {
-            // Reload by re-triggering the data initialization
-            window.location.reload();
+            // Re-initialize the iframe by clearing current state and triggering re-render
+            setLoading(true);
+            setError(null);
+            if (moduleSystemRef.current) {
+              cleanupModuleSystem(moduleSystemRef.current);
+              moduleSystemRef.current = null;
+            }
+            // The useEffect will re-trigger due to state changes
           };
           onReady(reload);
         }
