@@ -63,9 +63,11 @@ User Request → PlanningService (Always Assess)
     - Present to user via WebSocket
     - Wait for approval/modification
     ↓
-3. User responds: "approved" | "modify: skip X" | "cancel"
+3. User responds with natural language feedback
     ↓
-4. Execute using existing compilation & error recovery
+4. Claude determines whether to approve or provide a revised plan
+    ↓
+5. When user is happy with the plan, Execute using existing compilation & error recovery
    with optional approved plan context
 ```
 
@@ -148,9 +150,9 @@ Only assess and plan - do not implement anything.`;
 }
 ```
 
-### 2. Planning Service Architecture
+### 2. Simplified PlanningService
 
-The PlanningService acts as an assessment layer that evaluates complexity and generates plans:
+Create a dedicated service for natural planning conversations:
 
 ```typescript
 // Location: backend/services/planning-service.ts
@@ -162,57 +164,73 @@ export class PlanningService {
     this.claudeStreamingService = claudeStreamingService || new ClaudeStreamingService();
   }
   
-  async assessComplexity(
+  /**
+   * Start planning conversation with user
+   * @param prompt - User request
+   * @param context - Prototype context (for modify operations) 
+   * @param tempDir - Existing operation workspace directory
+   * @param ws - WebSocket for user interaction
+   * @param sessionId - Claude session ID for conversation continuity
+   * @returns session ID if planning needed, null if simple request
+   */
+  async startPlanning(
     prompt: string,
     context?: ContextData,
-    prototypeId?: string
-  ): Promise<PlanningResult> {
-    const tempDir = `/tmp/design-studio-planning/${randomUUID()}`;
-    await fs.mkdir(tempDir, { recursive: true });
+    tempDir: string,
+    ws?: WebSocket,
+    sessionId?: string
+  ): Promise<string | null> {
+    const planningPrompt = buildPlanningAssessmentPrompt(prompt, context);
     
-    try {
-      // Use plan mode for assessment only
-      const assessmentPrompt = buildPlanningAssessmentPrompt(prompt, context);
-      
-      const result = await this.claudeStreamingService.executeClaudeWithStreaming(
-        assessmentPrompt,
-        {
-          cwd: tempDir,
-          permissionMode: 'plan', // Claude can analyze but not modify files
-          allowedTools: ['Read'],
-          model: "sonnet"
-        },
-        null, // No WebSocket for assessment
-        { logPrefix: 'Planning-Assessment' }
-      );
-      
-      const response = result.finalResponse.trim();
-      
-      if (response === 'SIMPLE') {
-        return { type: 'simple' };
-      } else if (response.startsWith('PLAN_REQUIRED')) {
-        const planContent = response.replace('PLAN_REQUIRED', '').trim();
-        return { 
-          type: 'complex', 
-          plan: planContent,
-          originalPrompt: prompt,
-          context 
-        };
-      } else {
-        // Fallback: treat as simple if format is unexpected
-        return { type: 'simple' };
-      }
-    } finally {
-      await fs.rm(tempDir, { recursive: true, force: true });
+    const result = await this.claudeStreamingService.executeClaudeWithStreaming(
+      planningPrompt,
+      { cwd: tempDir, permissionMode: 'plan', model: "sonnet" },
+      ws,
+      { logPrefix: 'Planning', sessionId }
+    );
+    
+    const response = result.finalResponse?.trim() || '';
+    
+    // Simple request - no planning needed
+    if (response === 'SIMPLE') {
+      return null;
     }
+    
+    // Complex request - return session ID for client to use in followups
+    return result.sessionId;
   }
-}
 
-interface PlanningResult {
-  type: 'simple' | 'complex';
-  plan?: string;
-  originalPrompt?: string;
-  context?: ContextData;
+  /**
+   * Continue planning conversation with user feedback
+   * @param userMessage - User's feedback message
+   * @param sessionId - Existing Claude session ID
+   * @param ws - WebSocket for streaming response
+   * @returns approved plan text, or null if conversation continues
+   */
+  async continuePlanning(
+    userMessage: string,
+    sessionId: string,
+    ws?: WebSocket
+  ): Promise<string | null> {
+    const result = await this.claudeStreamingService.executeClaudeWithStreaming(
+      userMessage, // Just pass the user message - Claude has conversation context
+      { permissionMode: 'plan', model: "sonnet" },
+      ws,
+      { logPrefix: 'Planning', sessionId, resumeSession: true }
+    );
+    
+    const response = result.finalResponse?.trim() || '';
+    
+    // Check if plan is approved
+    if (response.includes('PLAN_APPROVED')) {
+      // Extract the approved plan
+      const planMatch = response.match(/PLAN_APPROVED[:\s]*(.*)/s);
+      return planMatch ? planMatch[1].trim() : response;
+    }
+    
+    // Conversation continues - client will send another planning_response
+    return null;
+  }
 }
 ```
 
@@ -276,13 +294,19 @@ Follow this approved plan exactly while modifying the prototype. The plan takes 
 }
 ```
 
-### 4. Integrated SimpleClaudeRunner
+### 3. SimpleClaudeRunner Integration
 
-The existing create/modify methods are enhanced with optional planning:
+Add PlanningService to handle planning workflow:
 
 ```typescript
 export class SimpleClaudeRunner {
   private planningService: PlanningService;
+  // ... other services
+
+  constructor() {
+    // ... other service initialization
+    this.planningService = new PlanningService(this.claudeStreamingService);
+  }
 
   async runOperation(params: {
     operation: 'create' | 'modify';
@@ -291,161 +315,287 @@ export class SimpleClaudeRunner {
     ws: WebSocket;
     userId?: string | null;
     sessionId?: string | null;
+    approvedPlan?: string; // Added for planning context
   }): Promise<string | void> {
-    // 1. Create workspace and setup context
-    const tempDir = await this.workspaceService.createWorkspace();
-    let context = null;
-    if (operation === 'modify') {
-      // ... existing context setup
-    }
+    // ... existing workspace setup and context loading ...
     
-    // 2. ALWAYS assess complexity (no feature flag needed)
-    const planResult = await this.planningService.assessComplexity({
-      operation,
-      prompt,
-      prototypeId,
-      context,
-      tempDir
-    });
-    
-    let approvedPlan: string | undefined;
-    
-    // 3. Only handle approval for complex requests
-    if (planResult.type === 'complex') {
-      // Send plan and wait for approval
-      approvedPlan = await this.handlePlanApproval(planResult, ws);
-      if (!approvedPlan) {
-        // User cancelled
-        await this.workspaceService.cleanupWorkspace(tempDir);
-        return;
+    // Check if this is a new request that needs planning assessment
+    if (!params.approvedPlan && !params.sessionId) {
+      const planningSessionId = await this.planningService.startPlanning(
+        params.prompt, 
+        context, 
+        tempDir, 
+        ws
+      );
+      
+      if (planningSessionId) {
+        // Complex request - planning started, send planning_started message
+        ws.send(JSON.stringify({
+          type: 'planning_started',
+          sessionId: planningSessionId,
+          originalPrompt: params.prompt
+        }));
+        return; // Wait for planning conversation to complete
       }
-    } else {
-      // Simple request - log assessment and continue
-      ws.send(JSON.stringify({ 
-        type: 'planning_assessment', 
-        message: 'Request is straightforward, proceeding directly...' 
-      }));
+      // Simple request (planningSessionId is null) - continue to execution
     }
     
-    // 4. Build system prompt with optional approved plan
-    const systemPrompt = operation === 'modify' 
-      ? buildModifyPrototypeSystemPrompt(prompt, context, approvedPlan)
-      : buildCreatePrototypeSystemPrompt(prompt, approvedPlan);
+    // Build system prompt with plan context if available
+    const systemPrompt = params.operation === 'modify' 
+      ? buildModifyPrototypeSystemPrompt(params.prompt, context, params.approvedPlan)
+      : buildCreatePrototypeSystemPrompt(params.prompt, params.approvedPlan);
     
-    // 5. Initialize operation state and continue execution
-    this.initializeOperationState({
-      operation, prompt, prototypeId, userId, sessionId,
-      tempDir, systemPrompt, parentVersionId, context,
-      approvedPlan,
-      planningResult: planResult.type
-    });
-    
-    // 6. Continue with existing execution flow...
+    // ... continue with existing execution flow ...
   }
 }
 ```
+
+### 4. WebSocket Message Flow
+
+The planning conversation uses natural message routing without special message types:
+
+#### Server-Side WebSocket Handler Updates
+
+```typescript
+// backend/simple-server.ts - Add to existing message handler
+
+if (message.type === 'modify_prototype') {
+  // Start modification with planning
+  await claude.runOperation({
+    operation: 'modify',
+    prompt: message.prompt,
+    prototypeId: message.prototypeId,
+    ws,
+    userId,
+    sessionId
+  });
+} else if (message.type === 'planning_response') {
+  // Handle planning conversation continuation
+  const approvedPlan = await planningService.continuePlanning(
+    message.message,
+    message.sessionId,
+    ws
+  );
+  
+  if (approvedPlan) {
+    // Plan approved - execute with plan context
+    await claude.runOperation({
+      operation: 'modify',
+      prompt: message.originalPrompt, // Original user request
+      prototypeId: message.prototypeId,
+      approvedPlan, // Add approved plan as context
+      ws,
+      userId,
+      sessionId: message.sessionId
+    });
+  }
+  // If no approved plan, conversation continues via WebSocket
+}
+```
+
+#### Natural Conversation Flow
+
+```
+1. User types: "add dark mode"
+   → { type: 'modify_prototype', prompt: 'add dark mode' }
+
+2. Server starts planning, Claude streams plan back to client
+   → User sees plan in OutputPanel
+   → Client receives sessionId and enters "planning mode"
+
+3. User types: "skip the theme toggle" 
+   → { type: 'planning_response', message: 'skip the theme toggle', sessionId: 'abc123', originalPrompt: 'add dark mode' }
+
+4. Server resumes Claude conversation with sessionId
+   → Claude continues conversation naturally, revises plan, streams updates
+
+5. User types: "looks good"
+   → { type: 'planning_response', message: 'looks good', sessionId: 'abc123', originalPrompt: 'add dark mode' }
+
+6. Claude approves plan
+   → Outputs PLAN_APPROVED format
+   → Server extracts approved plan and begins implementation with plan context
+```
+
+#### Structured Completion Format
+
+Claude signals plan approval with this exact format:
+```
+PLAN_APPROVED
+---
+## Implementation Plan
+
+### What I understand you want:
+A dashboard with user management and analytics charts.
+
+### What I will implement:
+1. **Dashboard Layout Component**
+   - Create components/Dashboard.tsx
+   - Grid layout with responsive design
+   
+2. **User Management Table**
+   - Add UserTable component with CRUD operations
+   - Include search and pagination
+---
+```
+
+The PlanningService extracts the plan content between the `---` markers.
+
+### 5. UI Integration - Session-Based Planning
+
+The planning feature integrates into the existing chat interface using session-based state management. Users experience natural conversation with clear planning state tracking.
+
+#### Frontend Planning State
+
+The UI tracks planning sessions to send appropriate message types:
+
+```typescript
+// ui/src/lib/services/PrototypeService.ts
+interface PlanningSession {
+  sessionId: string;
+  originalPrompt: string;
+}
+
+// Track active planning session
+const [planningSession, setPlanningSession] = useState<PlanningSession | null>(null);
+```
+
+#### User Experience Flow
+
+1. **User initiates modification**: Types "add dark mode with theme toggle" in InputPanel
+2. **Normal modification starts**: UI sends `{ type: 'modify_prototype', prompt: '...' }`
+3. **Server starts planning**: Sends `{ type: 'planning_started', sessionId: 'abc123', originalPrompt: '...' }`
+4. **UI enters planning mode**: Stores sessionId and originalPrompt
+5. **Claude assesses and presents plan**: Streams implementation plan to OutputPanel
+6. **User provides feedback**: Types "skip the theme toggle for now" in same InputPanel
+7. **UI sends planning response**: `{ type: 'planning_response', message: '...', sessionId: 'abc123' }`
+8. **Conversation continues**: Claude revises plan based on feedback via session resumption
+9. **User approves**: Types "looks good, proceed"
+10. **Execution begins**: Claude outputs `PLAN_APPROVED`, UI clears planning state, implementation starts
+
+#### Message Type Logic
+
+```typescript
+// InputPanel message type selection
+const messageType = planningSession ? 'planning_response' : 'modify_prototype';
+
+// Send appropriate message based on planning state
+if (planningSession) {
+  ws.send({ 
+    type: 'planning_response', 
+    message: userInput,
+    sessionId: planningSession.sessionId,
+    originalPrompt: planningSession.originalPrompt
+  });
+} else {
+  ws.send({ 
+    type: 'modify_prototype', 
+    prompt: userInput,
+    prototypeId: currentPrototypeId
+  });
+}
+```
+
+#### Required Frontend Changes
+
+- **PrototypeService**: Add planning state management
+- **InputPanel**: Logic to send planning_response vs modify_prototype 
+- **WebSocket handler**: Process planning_started messages to enter planning mode
+- **Planning state cleanup**: Clear session when PLAN_APPROVED received
 
 ## User Experience
 
 Users interact with planning through natural conversation. Claude presents plans and waits for responses like "approved", "skip the comments feature", or "cancel".
 
-### Message Flow Visualization
+### Natural Chat Flow Examples
 
-#### Case 1: Complex Request - Plan Accepted
+#### Case 1: Complex Request - Chat Conversation
 
 ```
 User: "Add a dashboard with analytics charts, user management table, and settings panel"
   ↓
-System: "Analyzing request complexity..."
+Claude: "I'll create a comprehensive dashboard for you. Let me break this down:
+
+## Implementation Plan
+
+### What I understand you want:
+A dashboard with three main sections: analytics visualization, user management interface, and settings panel.
+
+### What I plan to implement:
+1. **Analytics Dashboard Component**
+   - Create components/AnalyticsDashboard.tsx with charts using recharts
+   - Add mock analytics data with KPI cards
+   
+2. **User Management Table**
+   - Create components/UserManagementTable.tsx with CRUD operations
+   - Include search, filtering, and pagination
+   
+3. **Settings Panel**
+   - Create components/SettingsPanel.tsx with form sections
+   - User preferences, notifications, security settings
+
+### Technical approach:
+- Tab-based navigation between sections
+- Consistent styling with shadcn/ui components
+
+What do you think of this plan?"
   ↓
-System: "Planning needed: Request involves multiple distinct features (analytics, user management, settings)"
+User: "Looks good, let's proceed"
   ↓
-System: "Generating implementation plan..."
+Claude: "PLAN_APPROVED
+---
+[Final implementation plan]
+---
+
+Great! Starting implementation..."
   ↓
-System: [PlanApprovalCard displays]:
-  
-  ## Implementation Plan
-  
-  ### What I understand you want:
-  A comprehensive dashboard with three main sections: analytics visualization, 
-  user management interface, and settings configuration panel.
-  
-  ### What I plan to implement:
-  1. **Analytics Dashboard Component**
-     - Create components/AnalyticsDashboard.tsx with charts using recharts
-     - Add mock analytics data with KPI cards
-     - Implement responsive chart layouts
-  
-  2. **User Management Table**
-     - Create components/UserManagementTable.tsx
-     - Add user CRUD operations (mock data)
-     - Include search, filtering, and pagination
-  
-  3. **Settings Panel**
-     - Create components/SettingsPanel.tsx
-     - Add form sections for user preferences, notifications, security
-     - Use react-hook-form with zod validation
-  
-  ### Technical approach:
-  - Tab-based navigation between sections
-  - Shared layout component with sidebar navigation
-  - Consistent styling with shadcn/ui components
-  
-  [Approve & Execute] [Modify Plan] [Cancel]
+Claude: "Creating AnalyticsDashboard component..."
+Claude: "Adding user management table..."
+Claude: "Implementing settings panel..."
   ↓
-User: [Clicks "Approve & Execute"]
-  ↓
-System: "Executing approved plan..."
-  ↓
-System: "Creating AnalyticsDashboard component..."
-System: "Adding user management table..."
-System: "Implementing settings panel..."
-  ↓
-System: "Dashboard implementation complete!"
+Claude: "Dashboard implementation complete!"
 ```
 
-#### Case 2: Complex Request - User Modifications (Natural Language)
+#### Case 2: Complex Request - User Feedback
 
 ```
 User: "Create a blog system with posts, comments, and admin features"
   ↓
-System: "Analyzing request complexity..."
-  ↓
-System: "Planning needed: Request involves multiple interconnected features requiring architectural decisions"
-  ↓
-System: "Generating implementation plan..."
-  ↓
-System: [PlanApprovalCard displays detailed blog system plan]
-  ↓
-User: "Actually, skip the comments feature for now and focus on a really polished 
-       post creation experience with rich text editing and image uploads"
-  ↓
-System: "Plan updated based on your feedback..."
-  ↓
-System: "Executing modified plan..."
-  ↓
-System: "Creating blog post components with rich text editor..."
-System: "Adding image upload functionality..."
-System: "Skipping comments as requested..."
-  ↓
-System: "Blog system implementation complete!"
-```
+Claude: "I'll create a blog system for you. Here's my plan:
 
-#### Case 2b: Complex Request - User Modifications (Button Workflow)
+## Implementation Plan
+1. **Blog Post Management**
+2. **Comments System** 
+3. **Admin Dashboard**
 
-```
-User: "Create a blog system with posts, comments, and admin features"
+[Details of implementation...]
+
+How does this look?"
   ↓
-System: [PlanApprovalCard displays plan with buttons]
+User: "Actually, skip the comments for now and focus on rich text editing and image uploads"
   ↓
-User: [Clicks "Modify Plan", types in textarea]:
-  "Skip comments, add rich text editing and image uploads instead"
+Claude: "Got it! Let me revise the plan:
+
+## Updated Implementation Plan
+1. **Blog Post Management with Rich Text Editor**
+   - Implement rich text editing with proper formatting
+   - Add image upload functionality
+   - Post creation and editing forms
+   
+2. **Admin Dashboard** 
+   - Post management interface
+   - Basic analytics
+
+Comments removed as requested. Better?"
   ↓
-User: [Clicks "Apply Changes & Execute"]
+User: "Perfect, go ahead"
   ↓
-System: "Executing modified plan..."
-  ↓
-System: "Blog system implementation complete!"
+Claude: "PLAN_APPROVED
+---
+[Final revised plan]
+---
+
+Starting implementation..."
 ```
 
 #### Case 3: Simple Request - Direct Execution
@@ -453,13 +603,11 @@ System: "Blog system implementation complete!"
 ```
 User: "Change the primary button color to blue"
   ↓
-System: "Analyzing request complexity..."
+Claude: "I'll update the button color to blue for you."
   ↓
-System: "Proceeding directly: Simple UI styling change, no planning needed"
+Claude: "Updating button styles..."
   ↓
-System: "Updating button styles..."
-  ↓
-System: "Primary button color updated to blue!"
+Claude: "Primary button color updated to blue!"
 ```
 
 ## Phased Implementation Plan
@@ -516,93 +664,65 @@ SimpleClaudeRunner (Orchestrator - 470 lines)
 
 ---
 
-### Phase 1: Core Planning Infrastructure ⬜
+### Phase 1: Backend Planning Service ⬜
 **Status**: ⬜ Not Started  
-**Effort**: 1.5 hours (reduced due to clean architecture)
+**Effort**: 2 hours
 **Dependencies**: Phase 0 complete  
 **Risk**: Low
 
 **Tasks:**
-- [ ] Create PlanningService with smart assessment (1 hour)
-  - Implement fast complexity assessment for all requests
-  - Generate detailed plans only for complex requests
-  - Return 'simple' or 'complex' with optional plan
-  - Use appropriate Claude SDK settings for speed vs detail
-- [ ] Add planning integration to runOperation() (30 mins)
-  - Insert assessment after context setup, before operation state init
-  - Handle plan approval for complex requests only
-  - Pass approved plan to operation state and system prompts
-- [ ] Add WebSocket message handlers for plan approval flow (30 mins)
-  - Handle plan presentation, approval, modification, cancellation
-  - Integrate with existing WebSocket streaming infrastructure
+- [ ] Create PlanningService with startPlanning() and continuePlanning() methods (1 hour)
+- [ ] Add planning prompt to centralized prompts file (15 mins)
+- [ ] Update SimpleClaudeRunner to call planning service (30 mins)
+- [ ] Add WebSocket message handlers for planning_response (15 mins)
 
 **Success Criteria:**
-- PlanningService handles entire planning flow internally
-- Planning integrates cleanly with service architecture
-- Claude SDK session resumption works correctly
-- WebSocket message routing works for user responses
-- No disruption to existing create/modify flow when planning disabled
+- PlanningService correctly assesses SIMPLE vs COMPLEX requests
+- Session resumption works for planning conversations
+- planning_response messages route to continuePlanning()
+- Approved plans pass to execution with context
 
 ---
 
-### Phase 2: Integration & Testing ⬜
+### Phase 2: Frontend Planning State ⬜
 **Status**: ⬜ Not Started  
-**Effort**: 1.5 hours (reduced from 2.5)
+**Effort**: 1 hour
 **Dependencies**: Phase 1 complete  
 **Risk**: Low
 
 **Tasks:**
-- [ ] Test planning flow with sample requests (1 hour)
-- [ ] Add comprehensive error handling and fallbacks (30 mins)
+- [ ] Add planning state to PrototypeService (30 mins)
+- [ ] Update InputPanel to send planning_response when in planning mode (15 mins)
+- [ ] Handle planning_started message to enter planning mode (15 mins)
 
 **Success Criteria:**
-- Planning flow works end-to-end with Claude SDK
-- User can approve, modify, or reject plans naturally
-- Error handling gracefully falls back to direct execution
-- Session resumption preserves full context
+- Frontend tracks planning sessions with sessionId and originalPrompt
+- User messages send correct message type based on planning state
+- Planning mode clears when plan is approved
 
 ---
 
-### Phase 3: UI Integration ⬜
+### Phase 3: Testing & Polish ⬜
 **Status**: ⬜ Not Started  
-**Effort**: 1.5 hours (reduced from 2)
+**Effort**: 1 hour
 **Dependencies**: Phase 2 complete  
 **Risk**: Low
 
 **Tasks:**
-- [ ] Update OutputPanel to handle planning messages (1 hour)
-- [ ] Add natural language plan response handling (30 mins)
+- [ ] End-to-end testing with complex and simple requests (45 mins)
+- [ ] Add error handling and timeouts (15 mins)
 
 **Success Criteria:**
-- Planning messages display correctly in UI
-- Users can respond naturally to plans
-- Existing UI flow is preserved for simple requests
-- User feedback reaches PlanningService correctly
-
----
-
-### Phase 4: Production Readiness ⬜
-**Status**: ⬜ Not Started  
-**Effort**: 1 hour  
-**Dependencies**: Phase 3 complete  
-**Risk**: Low
-
-**Tasks:**
-- [ ] End-to-end testing with complex and simple requests (30 mins)
-- [ ] Add configuration options and monitoring (30 mins)
-
-**Success Criteria:**
-- Planning flow works reliably in production
-- Simple requests maintain performance with transparent assessment
-- Monitoring tracks planning usage and success rates
-- Assessment overhead stays under 500ms for simple requests
+- Planning conversations work naturally end-to-end
+- Simple requests bypass planning smoothly
+- Error handling gracefully falls back to direct execution
 
 ---
 
 **Total Updated Timeline:**
 - **Phase 0 (Architecture)**: 4 hours ✅ COMPLETED
-- **Phases 1-4 (Planning)**: 5 hours  
-- **Total**: 9 hours (8 hours original + 1 hour for operation state pattern)
+- **Phases 1-3 (Session-Based Planning)**: 4 hours  
+- **Total**: 8 hours (session-based conversation approach)
 
 ---
 
