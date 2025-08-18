@@ -1,6 +1,5 @@
 import { WebSocket } from 'ws';
 import { randomUUID } from 'crypto';
-import type { SDKMessage } from '@anthropic-ai/claude-code';
 import { 
   CompilationService, 
   ClaudeStreamingService, 
@@ -8,7 +7,7 @@ import {
   WorkspaceService,
   PrototypeStorageService 
 } from './services';
-import type { RunData } from './types';
+import type { RunData, OperationState, CompilationContext, OperationResult } from './types';
 import {
   buildCreatePrototypeSystemPrompt,
   buildModifyPrototypeSystemPrompt,
@@ -21,6 +20,9 @@ export class SimpleClaudeRunner {
   private contextManager: ContextManager;
   private workspaceService: WorkspaceService;
   private storageService: PrototypeStorageService;
+  
+  // Operation state for current execution
+  private operationState: OperationState | null = null;
 
   constructor(
     compilationService?: CompilationService,
@@ -40,6 +42,69 @@ export class SimpleClaudeRunner {
     if (process.env.NODE_ENV !== 'test') {
       console.log(...args);
     }
+  }
+
+  /**
+   * Initialize operation state for a new prototype operation
+   */
+  private initializeOperationState(params: {
+    operation: 'create' | 'modify';
+    prompt: string;
+    prototypeId?: string;
+    userId?: string | null;
+    sessionId?: string | null;
+    tempDir: string;
+    systemPrompt: string;
+    parentVersionId?: string | null;
+    context?: any;
+  }): void {
+    const { operation, prompt, prototypeId, userId, sessionId, tempDir, systemPrompt, parentVersionId, context } = params;
+    
+    this.operationState = {
+      runId: randomUUID(),
+      operation,
+      prototypeId: operation === 'create' ? randomUUID() : prototypeId!,
+      versionId: null,
+      parentVersionId: parentVersionId || null,
+      prompt,
+      systemPrompt,
+      startTime: Date.now(),
+      tempDir,
+      
+      // Claude execution state
+      finalResponse: '',
+      inputTokens: 0,
+      outputTokens: 0,
+      model: '',
+      rawMessages: [],
+      
+      // User context
+      userId,
+      sessionId,
+      
+      // Operation results
+      success: false,
+      context
+    };
+  }
+
+  /**
+   * Build compilation context from current operation state
+   */
+  private buildCompilationContext(ws: WebSocket, abortController: AbortController): CompilationContext {
+    if (!this.operationState) {
+      throw new Error('Operation state not initialized');
+    }
+    
+    return {
+      originalPrompt: this.operationState.prompt,
+      systemPrompt: this.operationState.systemPrompt,
+      tempDir: this.operationState.tempDir,
+      abortController,
+      rawMessages: this.operationState.rawMessages,
+      operationId: this.operationState.runId,
+      ws
+    };
   }
 
   private calculateCost(model: string, inputTokens: number, outputTokens: number): number {
@@ -62,59 +127,39 @@ export class SimpleClaudeRunner {
     return (inputTokens * rates.input) + (outputTokens * rates.output);
   }
 
-  private buildRunData(
-    context: {
-      runId: string;
-      prototypeId: string | null;
-      versionId: string | null;
-      prompt: string;
-      requestType: 'create' | 'modify';
-      systemPrompt: string;
-      rawMessages: any[];
-      startTime: number;
-      model: string;
-      inputTokens: number;
-      outputTokens: number;
-      provider: string;
-      userId?: string | null;
-      sessionId?: string | null;
-      parentVersionId?: string | null;
-      contextTokens?: number;
-    },
-    result: {
-      success: boolean;
-      finalResponse?: string;
-      generatedCode?: string;
-      compilationDuration?: number;
-      allFiles?: Record<string, string>;
-      compiled?: { js: string; css: string };
-      errorMessage?: string;
-      errorType?: string;
+  /**
+   * Build RunData from current operation state and result
+   */
+  private buildRunData(result: OperationResult): RunData {
+    if (!this.operationState) {
+      throw new Error('Operation state not initialized');
     }
-  ): RunData {
+    
+    const state = this.operationState;
+    
     return {
-      runId: context.runId,
-      prototypeId: context.prototypeId,
-      versionId: context.versionId,
-      parentVersionId: context.parentVersionId,
-      prompt: context.prompt,
-      requestType: context.requestType,
-      systemPrompt: context.systemPrompt,
-      rawMessages: context.rawMessages,
-      finalResponse: result.finalResponse || '',
+      runId: state.runId,
+      prototypeId: state.prototypeId,
+      versionId: state.versionId,
+      parentVersionId: state.parentVersionId,
+      prompt: state.prompt,
+      requestType: state.operation,
+      systemPrompt: state.systemPrompt,
+      rawMessages: state.rawMessages,
+      finalResponse: result.finalResponse || state.finalResponse,
       generatedCode: result.generatedCode || '',
       success: result.success,
-      inputTokens: context.inputTokens,
-      outputTokens: context.outputTokens,
-      totalCost: this.calculateCost(context.model, context.inputTokens, context.outputTokens),
-      userId: context.userId,
-      sessionId: context.sessionId,
-      provider: context.provider,
-      model: context.model,
-      duration: Date.now() - context.startTime,
+      inputTokens: state.inputTokens,
+      outputTokens: state.outputTokens,
+      totalCost: this.calculateCost(state.model, state.inputTokens, state.outputTokens),
+      userId: state.userId,
+      sessionId: state.sessionId,
+      provider: 'anthropic',
+      model: state.model,
+      duration: Date.now() - state.startTime,
       compilationDuration: result.compilationDuration,
-      errorMessage: result.errorMessage,
-      errorType: result.errorType,
+      errorMessage: result.errorMessage || state.errorMessage,
+      errorType: result.errorType || state.errorType,
       generatedFilesCount: result.allFiles ? Object.keys(result.allFiles).length : undefined,
       generatedFilesPaths: result.allFiles ? Object.keys(result.allFiles) : undefined,
       compiledJsSize: result.compiled?.js.length,
@@ -135,34 +180,16 @@ export class SimpleClaudeRunner {
     sessionId?: string | null;
   }): Promise<string | void> {
     const { operation, prompt, prototypeId, ws, userId, sessionId } = params;
-    const id = operation === 'create' ? randomUUID() : prototypeId!;
-    const runId = randomUUID();
     
     this.log(`🔌 [WS] WebSocket ${operation} started`);
 
     // Create workspace
     const tempDir = await this.workspaceService.createWorkspace();
 
-    const startTime = Date.now();
-    const rawMessages: SDKMessage[] = [];
-    let finalResponse = '';
-    let inputTokens = 0;
-    let outputTokens = 0;
-    let model = '';
-    const provider = 'anthropic';
-    let success = false;
-    let errorMessage = '';
-    let errorType = '';
-    let versionId: string | null = null;
-    let parentVersionId: string | null = null;
-    let compilationStartTime: number | null = null;
-    let context: any = null;
-
-    // Initialize message tracking for this operation
-    this.claudeStreamingService.initializeOperationMessageState(runId);
-
-    // Get context and build system prompt based on operation type
+    // Setup for operation type
     let systemPrompt: string;
+    let parentVersionId: string | null = null;
+    let context: any = null;
     
     if (operation === 'modify') {
       // Get existing prototype and context for modifications
@@ -193,6 +220,29 @@ export class SimpleClaudeRunner {
       systemPrompt = buildCreatePrototypeSystemPrompt(prompt);
     }
 
+    // Initialize operation state
+    this.initializeOperationState({
+      operation,
+      prompt,
+      prototypeId,
+      userId,
+      sessionId,
+      tempDir,
+      systemPrompt,
+      parentVersionId,
+      context
+    });
+
+    // Initialize message tracking for this operation
+    this.claudeStreamingService.initializeOperationMessageState(this.operationState!.runId);
+
+    // Create convenient references to state for readability
+    const runId = this.operationState!.runId;
+    const id = this.operationState!.prototypeId;
+    const rawMessages = this.operationState!.rawMessages;
+    let compilationStartTime: number | null = null;
+    let versionId: string | null = null;
+
     try {
       this.log(`🚀 Starting Claude SDK for ${operation} (WebSocket):`, {
         [operation === 'create' ? 'idea' : 'prototypeId']: operation === 'create' ? prompt : prototypeId,
@@ -206,10 +256,10 @@ export class SimpleClaudeRunner {
       // Set up timeout
       const timeout = setTimeout(() => {
         this.log(`⏰ Claude SDK timeout (${operation} WS) - aborting`);
-        errorMessage = 'Process timeout after 30 seconds';
-        errorType = 'timeout';
+        this.operationState!.errorMessage = 'Process timeout after 30 seconds';
+        this.operationState!.errorType = 'timeout';
         abortController.abort();
-        ws.send(JSON.stringify({ type: 'error', message: errorMessage }));
+        ws.send(JSON.stringify({ type: 'error', message: this.operationState!.errorMessage }));
       }, 30000);
 
       try {
@@ -233,20 +283,20 @@ export class SimpleClaudeRunner {
             }
           );
 
-          // Update variables from streaming result
-          success = result.success;
-          inputTokens = result.inputTokens;
-          outputTokens = result.outputTokens;
-          model = result.model;
-          finalResponse = result.finalResponse;
-          if (!success) {
-            errorMessage = result.errorMessage || 'Unknown error';
-            errorType = result.errorType || 'unknown';
+          // Update operation state from streaming result
+          this.operationState!.success = result.success;
+          this.operationState!.inputTokens = result.inputTokens;
+          this.operationState!.outputTokens = result.outputTokens;
+          this.operationState!.model = result.model;
+          this.operationState!.finalResponse = result.finalResponse;
+          if (!this.operationState!.success) {
+            this.operationState!.errorMessage = result.errorMessage || 'Unknown error';
+            this.operationState!.errorType = result.errorType || 'unknown';
           }
 
           this.log(`✅ Claude SDK completed (${operation} WS)`);
           
-          if (success) {
+          if (this.operationState!.success) {
             // Collect all generated files
             const allFiles = await this.workspaceService.collectAllFiles(tempDir);
             
@@ -256,54 +306,34 @@ export class SimpleClaudeRunner {
             // Pre-compile JavaScript and CSS with error recovery
             this.log(`🔄 [WS] Starting pre-compilation with error recovery...`);
             compilationStartTime = Date.now();
+            const compilationContext = this.buildCompilationContext(ws, abortController);
             const compiled = await this.compilationService.compileWithAutoRecovery(
               allFiles,
               ws,
               {
-                originalPrompt: prompt,
-                systemPrompt,
-                tempDir,
-                abortController,
+                ...compilationContext,
                 claudeService: this.claudeStreamingService,
-                workspaceService: this.workspaceService,
-                rawMessages,
-                operationId: runId
+                workspaceService: this.workspaceService
               }
             );
             const compilationDuration = Date.now() - compilationStartTime;
             
             // Save to database
             if (operation === 'create') {
-              versionId = await this.storageService.savePrototype(id, prompt, mainCode, undefined, allFiles, compiled, finalResponse, prompt);
+              versionId = await this.storageService.savePrototype(id, prompt, mainCode, undefined, allFiles, compiled, this.operationState!.finalResponse, prompt);
             } else {
-              versionId = await this.storageService.addPrototypeVersion(prototypeId!, prompt, allFiles, compiled, finalResponse);
+              versionId = await this.storageService.addPrototypeVersion(prototypeId!, prompt, allFiles, compiled, this.operationState!.finalResponse);
             }
+            
+            // Update operation state with version ID
+            this.operationState!.versionId = versionId;
             
             ws.send(JSON.stringify({ type: 'complete', id }));
             
             // Log successful run to database
-            const operationContext = { 
-              runId, 
-              prototypeId: operation === 'create' ? id : prototypeId!, 
-              versionId, 
-              prompt, 
-              requestType: operation, 
-              systemPrompt, 
-              rawMessages, 
-              startTime, 
-              model, 
-              inputTokens, 
-              outputTokens, 
-              provider, 
-              userId, 
-              sessionId, 
-              parentVersionId,
-              contextTokens: context?.estimatedTokens 
-            };
-            
-            await this.storageService.logRunData(this.buildRunData(operationContext, {
+            await this.storageService.logRunData(this.buildRunData({
               success: true,
-              finalResponse,
+              finalResponse: this.operationState!.finalResponse,
               generatedCode: mainCode,
               compilationDuration,
               allFiles,
@@ -311,58 +341,21 @@ export class SimpleClaudeRunner {
             }));
           } else {
             // For failed Claude SDK execution, we should still throw to maintain expected behavior
-            if (errorType === 'timeout' || errorType === 'api_error') {
+            if (this.operationState!.errorType === 'timeout' || this.operationState!.errorType === 'api_error') {
               // Log failed run to database before throwing
-              const failContext = { 
-                runId, 
-                prototypeId: operation === 'create' ? null : prototypeId!, 
-                versionId: null, 
-                prompt, 
-                requestType: operation, 
-                systemPrompt, 
-                rawMessages, 
-                startTime, 
-                model, 
-                inputTokens, 
-                outputTokens, 
-                provider, 
-                userId, 
-                sessionId, 
-                parentVersionId,
-                contextTokens: context?.estimatedTokens 
-              };
-              await this.storageService.logRunData(this.buildRunData(failContext, {
+              await this.storageService.logRunData(this.buildRunData({
                 success: false,
-                errorMessage,
-                errorType
+                errorMessage: this.operationState!.errorMessage,
+                errorType: this.operationState!.errorType
               }));
-              throw new Error(errorMessage);
+              throw new Error(this.operationState!.errorMessage!);
             }
             
             // Log other failed runs to database
-            const failContext = { 
-              runId, 
-              prototypeId: operation === 'create' ? null : prototypeId!, 
-              versionId: null, 
-              prompt, 
-              requestType: operation, 
-              systemPrompt, 
-              rawMessages, 
-              startTime, 
-              model, 
-              inputTokens, 
-              outputTokens, 
-              provider, 
-              userId, 
-              sessionId, 
-              parentVersionId,
-              contextTokens: context?.estimatedTokens 
-            };
-            
-            await this.storageService.logRunData(this.buildRunData(failContext, {
+            await this.storageService.logRunData(this.buildRunData({
               success: false,
-              errorMessage,
-              errorType
+              errorMessage: this.operationState!.errorMessage,
+              errorType: this.operationState!.errorType
             }));
           }
           
@@ -392,27 +385,12 @@ export class SimpleClaudeRunner {
           finalErrorType = 'api_error';
         }
 
-        // Single logging point for all errors
-        const errorContext = { 
-          runId, 
-          prototypeId: operation === 'create' ? null : prototypeId!, 
-          versionId: null, 
-          prompt, 
-          requestType: operation, 
-          systemPrompt, 
-          rawMessages, 
-          startTime, 
-          model, 
-          inputTokens, 
-          outputTokens, 
-          provider, 
-          userId, 
-          sessionId, 
-          parentVersionId,
-          contextTokens: context?.estimatedTokens 
-        };
+        // Update operation state with error details
+        this.operationState!.errorMessage = finalErrorMessage;
+        this.operationState!.errorType = finalErrorType;
         
-        await this.storageService.logRunData(this.buildRunData(errorContext, {
+        // Single logging point for all errors
+        await this.storageService.logRunData(this.buildRunData({
           success: false,
           errorMessage: finalErrorMessage,
           errorType: finalErrorType

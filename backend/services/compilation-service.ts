@@ -8,6 +8,7 @@ import tailwindcss from 'tailwindcss';
 import autoprefixer from 'autoprefixer';
 import type { ClaudeStreamingService } from './claude-streaming-service';
 import type { WorkspaceService } from './workspace-service';
+import type { CompilationContext } from '../types';
 import {
   buildCompilationErrorFixPrompt,
   buildErrorFixingSystemPrompt
@@ -99,15 +100,9 @@ export class CompilationService {
   async compileWithAutoRecovery(
     files: Record<string, string>,
     ws: WebSocket,
-    recoveryContext?: {
-      originalPrompt: string;
-      systemPrompt: string;
-      tempDir: string;
-      abortController: AbortController;
+    recoveryContext?: CompilationContext & {
       claudeService: ClaudeStreamingService;
       workspaceService: WorkspaceService;
-      rawMessages: any[];
-      operationId?: string;
     }
   ): Promise<{js: string, css: string}> {
     let retryCount = 0;
@@ -128,10 +123,7 @@ export class CompilationService {
             currentFiles = await this.attemptErrorRecovery(
               compilationError,
               currentFiles,
-              {
-                ...recoveryContext,
-                ws
-              }
+              recoveryContext
             );
             
             ws.send(JSON.stringify({ 
@@ -165,16 +157,9 @@ export class CompilationService {
   private async attemptErrorRecovery(
     compilationError: any,
     _files: Record<string, string>,
-    context: {
-      originalPrompt: string;
-      systemPrompt: string;
-      tempDir: string;
-      abortController: AbortController;
+    context: CompilationContext & {
       claudeService: ClaudeStreamingService;
       workspaceService: WorkspaceService;
-      rawMessages: any[];
-      operationId?: string;
-      ws: WebSocket;
     }
   ): Promise<Record<string, string>> {
     const { originalPrompt, systemPrompt, tempDir, abortController, claudeService, workspaceService, rawMessages, operationId, ws } = context;
