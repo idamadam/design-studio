@@ -18,7 +18,6 @@ import RuntimeErrorDisplay from '@/components/prototype-page/RuntimeErrorDisplay
 import HistoryModeHeader from '@/components/prototype-page/HistoryModeHeader';
 import PrototypeHeader from '@/components/prototype-page/PrototypeHeader';
 import CommandPanel from '@/components/prototype-page/CommandPanel';
-import SuccessIndicator from '@/components/prototype-page/SuccessIndicator';
 import { useTodoContext, TodoProvider } from '@/contexts/TodoContext';
 import { OutputPanelRef } from '@/components/prototype-page/command-panel/OutputPanel';
 
@@ -32,9 +31,6 @@ function AuthenticatedPrototypePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   
-  // Success state management
-  const [showingSuccess, setShowingSuccess] = useState(false);
-  const [successMessage, setSuccessMessage] = useState<string>('');
   
   // Refs for component communication
   const outputPanelRef = useRef<OutputPanelRef>(null);
@@ -144,19 +140,15 @@ function AuthenticatedPrototypePage() {
 
     await createPrototype(creationIdea, async (result) => {
       if (result.success && result.prototypeId) {
-        // 1. Show success state immediately
-        setSuccessMessage('Prototype created successfully');
-        setShowingSuccess(true);
-        
-        // 2. Clear errors immediately
+        // 1. Clear errors immediately
         setLastError(null);
         setLastErrorType(null);
         
-        // 3. Update URL and prototype state immediately
+        // 2. Update URL and prototype state immediately
         window.history.replaceState(null, '', `/prototype/${result.prototypeId}`);
         setActualPrototypeId(result.prototypeId);
         
-        // 4. Load the new prototype data and refresh iframe
+        // 3. Load the new prototype data and refresh iframe
         try {
           const newPrototype = await apiClient.getPrototype(result.prototypeId);
           setPrototype(newPrototype);
@@ -169,22 +161,19 @@ function AuthenticatedPrototypePage() {
           router.replace(`/prototype/${result.prototypeId}`);
         }
         
-        // 5. After 1.5 seconds: clear messages, todos, refresh history
-        setTimeout(async () => {
-          setShowingSuccess(false);
-          clearCreationMessages(); // Clear creation messages
-          clearTodos(); // Clear todo list
-          
-          // Refresh conversation history to show initial version
-          if (outputPanelRef.current) {
-            await outputPanelRef.current.refreshHistory();
-          }
-          
-          // Focus command input for next interaction
-          if (textareaRef.current) {
-            textareaRef.current.focus();
-          }
-        }, 1500);
+        // 4. Start smooth transition: staged message clearing and history refresh
+        if (outputPanelRef.current) {
+          // Start the staged transition with cleanup callback
+          await outputPanelRef.current.startTransition(() => {
+            clearCreationMessages(); // Clear creation messages
+            clearTodos(); // Clear todo list
+            
+            // Focus command input for next interaction
+            if (textareaRef.current) {
+              textareaRef.current.focus();
+            }
+          });
+        }
         
       } else if (result.error && result.error.type === 'compilation') {
         // Handle compilation errors during creation - store for potential fixing
@@ -230,16 +219,12 @@ function AuthenticatedPrototypePage() {
         // Backend has already compiled and saved to database
         // Handle all UI updates with smooth transition
         
-        // 1. Show success state immediately
-        setSuccessMessage('Changes saved successfully');
-        setShowingSuccess(true);
-        
-        // 2. Clear errors immediately
+        // 1. Clear errors immediately
         setRuntimeError(null);
         setLastError(null);
         setLastErrorType(null);
         
-        // 3. Fetch fresh prototype data and update iframe immediately
+        // 2. Fetch fresh prototype data and update iframe immediately
         try {
           const updatedPrototype = await apiClient.getPrototype(effectivePrototypeId);
           setPrototype(updatedPrototype);
@@ -255,22 +240,19 @@ function AuthenticatedPrototypePage() {
           }
         }
         
-        // 4. After 1.5 seconds: clear messages, todos, refresh history
-        setTimeout(async () => {
-          setShowingSuccess(false);
-          clearMessages(); // Clear streaming messages
-          clearTodos(); // Clear todo list
-          
-          // Refresh conversation history to show new version
-          if (outputPanelRef.current) {
-            await outputPanelRef.current.refreshHistory();
-          }
-          
-          // Focus command input for next interaction
-          if (textareaRef.current) {
-            textareaRef.current.focus();
-          }
-        }, 1500);
+        // 3. Start smooth transition: staged message clearing and history refresh
+        if (outputPanelRef.current) {
+          // Start the staged transition with cleanup callback
+          await outputPanelRef.current.startTransition(() => {
+            clearMessages(); // Clear streaming messages
+            clearTodos(); // Clear todo list
+            
+            // Focus command input for next interaction
+            if (textareaRef.current) {
+              textareaRef.current.focus();
+            }
+          });
+        }
         
       } else if (result.error?.type === 'compilation') {
         // Store compilation error for potential fixing
@@ -413,12 +395,6 @@ function AuthenticatedPrototypePage() {
           />
         ) : (
           <div className="flex flex-col h-full">
-            {/* Success indicator */}
-            {showingSuccess && (
-              <div className="flex-shrink-0 p-4 pb-0">
-                <SuccessIndicator message={successMessage} />
-              </div>
-            )}
             
             <CommandPanel
               ref={outputPanelRef}
@@ -478,7 +454,7 @@ function AuthenticatedPrototypePage() {
         aria-atomic="true"
         className="sr-only"
       >
-        {showingSuccess ? successMessage : liveMessage}
+        {liveMessage}
       </div>
     </div>
   );

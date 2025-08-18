@@ -6,9 +6,13 @@ import TodoList from '@/components/TodoList';
 import { useTodoContext } from '@/contexts/TodoContext';
 import VersionMarker from '@/components/prototype-page/conversation/VersionMarker';
 import { apiClient, ConversationVersion } from '@/lib/simple-api-client';
+import { cn } from '@/lib/utils';
+
+export type TransitionState = 'streaming' | 'preparing' | 'transforming' | 'complete';
 
 export interface OutputPanelRef {
   refreshHistory: () => Promise<void>;
+  startTransition: (cleanup?: () => void) => Promise<void>;
 }
 
 interface OutputPanelProps {
@@ -37,6 +41,14 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
   const [conversationHistory, setConversationHistory] = useState<ConversationVersion[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
+  const [transitionState, setTransitionState] = useState<TransitionState>('complete');
+  const [ariaAnnouncement, setAriaAnnouncement] = useState<string>('');
+  
+  // Check user's motion preference for accessibility
+  const prefersReducedMotion = useCallback(() => {
+    if (typeof window === 'undefined') return false;
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }, []);
 
   // Extract history loading logic into a reusable function
   const loadHistory = useCallback(async () => {
@@ -60,15 +72,99 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
     }
   }, [prototypeId, messagesEndRef]);
 
-  // Expose refreshHistory via ref
+  // Utility function for staged delays
+  const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+  // Preload history data without updating UI (for smooth transitions)
+  const preloadHistory = useCallback(async () => {
+    if (!prototypeId) return [];
+    
+    try {
+      const historyData = await apiClient.getConversationHistory(prototypeId);
+      return historyData.versions;
+    } catch (error) {
+      console.error('Failed to preload conversation history:', error);
+      return [];
+    }
+  }, [prototypeId]);
+
+  // Staged transition implementation
+  const startTransition = useCallback(async (cleanup?: () => void) => {
+    const reducedMotion = prefersReducedMotion();
+    
+    if (reducedMotion) {
+      // Skip animations for users who prefer reduced motion
+      setAriaAnnouncement('Processing complete, updating conversation history');
+      setTransitionState('transforming');
+      const newHistory = await preloadHistory();
+      setTransitionState('complete');
+      setConversationHistory(newHistory);
+      
+      // Execute cleanup callback immediately
+      if (cleanup) {
+        cleanup();
+      }
+      
+      // Clear announcement after a brief delay
+      setTimeout(() => {
+        setAriaAnnouncement('');
+      }, 2000);
+      
+      return;
+    }
+    
+    // Full animation sequence for users who don't mind motion
+    // Stage 1: Preparation (0-300ms)
+    setAriaAnnouncement('Preparing to update conversation history');
+    setTransitionState('preparing');
+    await sleep(300);
+    
+    // Stage 2: Content Bridge (300-800ms) 
+    setAriaAnnouncement('Processing complete, transitioning to final view');
+    setTransitionState('transforming');
+    // Preload history data during this stage
+    const newHistory = await preloadHistory();
+    await sleep(500);
+    
+    // Stage 3: Completion (800-1000ms)
+    setTransitionState('complete');
+    setConversationHistory(newHistory);
+    
+    // Execute cleanup callback during completion stage
+    if (cleanup) {
+      cleanup();
+    }
+    
+    // Clear announcement after completion
+    setTimeout(() => {
+      setAriaAnnouncement('');
+    }, 1000);
+  }, [preloadHistory, messagesEndRef, prefersReducedMotion]);
+
+  // Expose refreshHistory and startTransition via ref
   useImperativeHandle(ref, () => ({
-    refreshHistory: loadHistory
-  }), [loadHistory]);
+    refreshHistory: loadHistory,
+    startTransition
+  }), [loadHistory, startTransition]);
 
   // Load conversation history on mount
   useEffect(() => {
     loadHistory();
   }, [loadHistory]);
+
+  // Reset transition state when new operations begin
+  useEffect(() => {
+    if (modifying || creating) {
+      setTransitionState('streaming');
+    }
+  }, [modifying, creating]);
+
+  // Reset transition state when new streaming begins (only if messages exist AND we're in an operation)
+  useEffect(() => {
+    if (messages.length > 0 && (modifying || creating) && transitionState !== 'streaming') {
+      setTransitionState('streaming');
+    }
+  }, [messages.length, modifying, creating, transitionState]);
 
   const handleClear = () => {
     clearTodos();
@@ -83,8 +179,8 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
 
   return (
     <div className="flex-1 flex flex-col min-h-0 overflow-hidden pb-32">
-      {/* Clear button - only show when there are messages and not active */}
-      {!modifying && !creating && messages.length > 0 && !isCreating && (
+      {/* Clear button - only show when there are streaming messages and not active */}
+      {!modifying && !creating && messages.length > 0 && !isCreating && transitionState !== 'complete' && (
         <div className="flex justify-end mb-3 flex-shrink-0">
           <Button
             variant="ghost"  
@@ -115,26 +211,56 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
             </div>
           )}
           
-          {/* Conversation history */}
-          {!historyLoading && conversationHistory.map((version) => (
-            <VersionMarker
-              key={version.id}
-              versionNumber={version.version_number}
-              prompt={version.prompt}
-              finalResponse={version.final_response}
-              isCurrent={version.is_current}
-              hasFallback={!version.final_response}
-              onViewVersion={() => handleVersionSwitch(version.id)}
-            />
-          ))}
+          {/* Conversation history - show when we have history and not actively streaming */}
+          {!historyLoading && transitionState === 'complete' && conversationHistory.length > 0 && (
+            <div>
+              {conversationHistory.map((version) => (
+                <VersionMarker
+                  key={version.id}
+                  versionNumber={version.version_number}
+                  prompt={version.prompt}
+                  finalResponse={version.final_response}
+                  isCurrent={version.is_current}
+                  hasFallback={!version.final_response}
+                  onViewVersion={() => handleVersionSwitch(version.id)}
+                />
+              ))}
+            </div>
+          )}
           
-          {/* Current streaming messages */}
-          {messages.length > 0 && (
-            <div className="space-y-3">
+          {/* Streaming messages with transition animations */}
+          {messages.length > 0 && transitionState !== 'complete' && (
+            <div className={cn(
+              "space-y-3 transition-all ease-out motion-reduce:transition-none",
+              "duration-500 motion-reduce:duration-0",
+              transitionState === 'preparing' && "opacity-70",
+              transitionState === 'transforming' && "opacity-40 translate-y-[-8px] motion-reduce:translate-y-0"
+            )}>
               {messages.map((message, index) => (
                 <div key={index}>
                   <MessageRenderer rawMessage={message} isLastMessage={index === messages.length - 1 && !modifying && !creating} />
                 </div>
+              ))}
+            </div>
+          )}
+          
+          {/* VersionMarker with entrance animation during transformation */}
+          {(transitionState === 'transforming') && conversationHistory.length > 0 && (
+            <div className={cn(
+              "transition-all ease-out motion-reduce:transition-none",
+              "duration-500 motion-reduce:duration-0 opacity-60 translate-y-2",
+              "motion-reduce:opacity-100 motion-reduce:translate-y-0"
+            )}>
+              {conversationHistory.map((version) => (
+                <VersionMarker
+                  key={version.id}
+                  versionNumber={version.version_number}
+                  prompt={version.prompt}
+                  finalResponse={version.final_response}
+                  isCurrent={version.is_current}
+                  hasFallback={!version.final_response}
+                  onViewVersion={() => handleVersionSwitch(version.id)}
+                />
               ))}
             </div>
           )}
@@ -159,6 +285,15 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
           <TodoList todos={todos} />
         </div>
       )}
+      
+      {/* ARIA live region for screen reader announcements */}
+      <div 
+        aria-live="polite" 
+        aria-atomic="true"
+        className="sr-only"
+      >
+        {ariaAnnouncement}
+      </div>
     </div>
   );
 });
