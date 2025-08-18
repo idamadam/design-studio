@@ -133,7 +133,9 @@ export class ClaudeStreamingService {
       timeout?: NodeJS.Timeout,
       rawMessages: any[],
       logPrefix: string,
-      operationId: string
+      operationId: string,
+      sessionId?: string,
+      resumeSession?: boolean
     }
   ): Promise<{
     success: boolean,
@@ -156,11 +158,20 @@ export class ClaudeStreamingService {
 
     try {
       const query = await this.getClaudeQuery();
-      for await (const message of query({
+      
+      // Build query parameters with optional session resumption
+      const queryParams: any = {
         prompt,
         abortController: context.abortController,
         options
-      })) {
+      };
+
+      // Add session ID for conversation resumption if provided
+      if (context.sessionId && context.resumeSession) {
+        queryParams.sessionId = context.sessionId;
+      }
+      
+      for await (const message of query(queryParams)) {
         if (context.timeout) {
           clearTimeout(context.timeout);
         }

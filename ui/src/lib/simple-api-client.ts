@@ -38,11 +38,15 @@ export interface HistoryMetadata {
 }
 
 export interface StreamEvent {
-  type: 'output' | 'error' | 'complete' | 'failed' | 'connected' | 'compilation_error' | 'compilation_working' | 'compilation_fixing' | 'compilation_retry' | 'compilation_success';
+  type: 'output' | 'error' | 'complete' | 'failed' | 'connected' | 'compilation_error' | 'compilation_working' | 'compilation_fixing' | 'compilation_retry' | 'compilation_success' | 'planning_started';
   message?: string;
   id?: string;
   error?: string;
   userMessage?: string;
+  // Planning-specific fields
+  sessionId?: string;
+  originalPrompt?: string;
+  prototypeId?: string;
   technicalDetails?: {
     phase: 'javascript' | 'css';
     message: string;
@@ -163,6 +167,29 @@ export class SimpleApiClient {
     await this.handleWebSocket('retry_with_error', { prototypeId, errorContext }, onUpdate);
   }
 
+  /**
+   * Send planning response to continue planning conversation
+   */
+  async sendPlanningResponse(
+    sessionId: string,
+    originalPrompt: string,
+    prototypeId: string | undefined,
+    message: string,
+    onUpdate: (event: StreamEvent) => void
+  ): Promise<void> {
+    const payload: Record<string, unknown> = {
+      sessionId,
+      originalPrompt,
+      message
+    };
+    
+    if (prototypeId) {
+      payload.prototypeId = prototypeId;
+    }
+    
+    await this.handleWebSocket('planning_response', payload, onUpdate);
+  }
+
   private async handleWebSocket(messageType: string, payload: Record<string, unknown>, onUpdate: (event: StreamEvent) => void): Promise<string> {
     return new Promise((resolve, reject) => {
       const wsUrl = this.baseUrl.replace('http', 'ws');
@@ -246,6 +273,14 @@ export class SimpleApiClient {
           } else if (parsed.type === 'connected') {
             // Connection established - log but don't show to user
             log('🔗 [WS] Connection confirmed:', parsed.message);
+          } else if (parsed.type === 'planning_started') {
+            // Planning conversation started - pass through to UI
+            onUpdate({ 
+              type: 'planning_started', 
+              sessionId: parsed.sessionId,
+              originalPrompt: parsed.originalPrompt,
+              prototypeId: parsed.prototypeId 
+            });
           } else if (parsed.type === 'output') {
             // Only handle explicitly typed output messages
             onUpdate({ type: 'output', message: parsed.message || event.data });

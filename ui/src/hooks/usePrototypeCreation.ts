@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef } from 'react';
 import { CreationService } from '@/lib/services/CreationService';
+import { PlanningSession } from '@/lib/services/PrototypeService';
 
 const creationService = new CreationService();
 
@@ -7,11 +8,14 @@ export interface PrototypeCreationState {
   isCreating: boolean;
   messages: (string | object)[];
   error: {
-    type: 'compilation' | 'runtime' | 'network' | 'unknown';
+    type: 'compilation' | 'runtime' | 'network' | 'planning' | 'unknown';
     message: string;
     technicalDetails?: Record<string, unknown>;
   } | null;
   prototypeId: string | null;
+  // Planning state
+  planningSession: PlanningSession | null;
+  isInPlanningMode: boolean;
 }
 
 export function usePrototypeCreation() {
@@ -19,6 +23,10 @@ export function usePrototypeCreation() {
   const [messages, setMessages] = useState<(string | object)[]>([]);
   const [error, setError] = useState<PrototypeCreationState['error']>(null);
   const [prototypeId, setPrototypeId] = useState<string | null>(null);
+  
+  // Planning state
+  const [planningSession, setPlanningSession] = useState<PlanningSession | null>(null);
+  const isInPlanningMode = planningSession !== null;
   
   // Ref to prevent double creation starts
   const creationStartedRef = useRef(false);
@@ -57,17 +65,23 @@ export function usePrototypeCreation() {
     setMessages([userMessage]);
 
     try {
-      const result = await creationService.create(idea, (message: string) => {
-        // Stream progress updates to UI
-        // Try to parse as JSON first to handle structured messages (like user commands)
-        let parsedMessage: string | object = message;
-        try {
-          parsedMessage = JSON.parse(message);
-        } catch {
-          // Keep as string if not JSON
+      const result = await creationService.create(idea, (message: string | object) => {
+        // Handle different message types
+        if (typeof message === 'object' && message !== null && 'type' in message) {
+          const event = message as { type: string; sessionId?: string; originalPrompt?: string };
+          if (event.type === 'planning_started' && event.sessionId) {
+            // Enter planning mode
+            setPlanningSession({
+              sessionId: event.sessionId,
+              originalPrompt: event.originalPrompt || idea
+            });
+            // Enable input for planning responses
+            setIsCreating(false);
+          }
         }
         
-        setMessages(prev => [...prev, parsedMessage]);
+        // Stream messages to UI in real-time
+        setMessages(prev => [...prev, message]);
       });
 
       if (result.success && result.prototypeId) {
@@ -96,9 +110,74 @@ export function usePrototypeCreation() {
     }
   }, []);
 
+  const sendPlanningResponse = useCallback(async (
+    message: string,
+    onComplete?: (result: { success: boolean; prototypeId?: string; error?: PrototypeCreationState['error'] }) => void
+  ) => {
+    if (!planningSession || !message.trim() || isCreating) {
+      return;
+    }
+    
+    setIsCreating(true);
+    
+    // Add user message first
+    const userMessage = {
+      type: 'user_planning_response',
+      message,
+      timestamp: new Date().toISOString()
+    };
+    setMessages(prev => [...prev, userMessage]);
+    
+    try {
+      // Import PrototypeService for planning response
+      const { PrototypeService } = await import('@/lib/services/PrototypeService');
+      const prototypeService = new PrototypeService();
+      
+      const result = await prototypeService.sendPlanningResponse(
+        planningSession,
+        message,
+        (responseMessage: string) => {
+          // Stream messages to UI in real-time
+          setMessages(prev => [...prev, responseMessage]);
+        }
+      );
+      
+      if (result.success) {
+        // Plan approved and execution completed
+        setPlanningSession(null);
+        setError(null);
+        // Note: For creation, we don't have prototypeId from planning response
+        // It will be provided when the actual creation completes
+        onComplete?.({ success: true });
+      } else if (result.error) {
+        setError(result.error);
+        onComplete?.({ success: false, error: result.error });
+      }
+      
+    } catch (error) {
+      console.error('Planning response hook error:', error);
+      const errorResult = {
+        type: 'planning' as const,
+        message: error instanceof Error ? error.message : 'Planning response failed'
+      };
+      setError(errorResult);
+      
+      // Clear planning session on error to allow fallback
+      setPlanningSession(null);
+      
+      onComplete?.({ success: false, error: errorResult });
+    } finally {
+      setIsCreating(false);
+    }
+  }, [planningSession, isCreating]);
+
   const clearMessages = useCallback(() => {
     setMessages([]);
     setError(null);
+  }, []);
+
+  const clearPlanningSession = useCallback(() => {
+    setPlanningSession(null);
   }, []);
 
   const resetCreation = useCallback(() => {
@@ -106,6 +185,7 @@ export function usePrototypeCreation() {
     setMessages([]);
     setError(null);
     setPrototypeId(null);
+    setPlanningSession(null);
     creationStartedRef.current = false;
   }, []);
 
@@ -116,9 +196,15 @@ export function usePrototypeCreation() {
     error,
     prototypeId,
     
+    // Planning state
+    planningSession,
+    isInPlanningMode,
+    
     // Actions
     createPrototype,
+    sendPlanningResponse,
     clearMessages,
+    clearPlanningSession,
     resetCreation
   };
 }

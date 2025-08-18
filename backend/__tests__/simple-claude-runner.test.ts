@@ -1,5 +1,5 @@
 import { SimpleClaudeRunner } from '../simple-claude-runner'
-import { CompilationService, ClaudeStreamingService, WorkspaceService, PrototypeStorageService, ContextManager } from '../services'
+import { CompilationService, ClaudeStreamingService, WorkspaceService, PrototypeStorageService, ContextManager, PlanningService } from '../services'
 import { WebSocket } from 'ws'
 
 // Mock external dependencies
@@ -31,6 +31,7 @@ describe('SimpleClaudeRunner', () => {
   let mockWorkspaceService: jest.Mocked<WorkspaceService>
   let mockStorageService: jest.Mocked<PrototypeStorageService>
   let mockContextManager: jest.Mocked<ContextManager>
+  let mockPlanningService: jest.Mocked<PlanningService>
 
   beforeEach(() => {
     // Clear all mocks first
@@ -82,8 +83,13 @@ describe('SimpleClaudeRunner', () => {
     mockContextManager = {
       getContextData: jest.fn().mockResolvedValue(null)
     } as any
+
+    mockPlanningService = {
+      startPlanning: jest.fn().mockResolvedValue(null), // Return null to indicate simple request
+      continuePlanning: jest.fn().mockResolvedValue(null)
+    } as any
     
-    runner = new SimpleClaudeRunner(mockCompilationService, mockClaudeStreamingService, mockWorkspaceService, mockStorageService, mockContextManager)
+    runner = new SimpleClaudeRunner(mockCompilationService, mockClaudeStreamingService, mockWorkspaceService, mockStorageService, mockContextManager, mockPlanningService)
     
     // Mock WebSocket
     mockWs = {
@@ -346,7 +352,7 @@ describe('SimpleClaudeRunner', () => {
     })
 
     it('should use provided services when given', () => {
-      const customRunner = new SimpleClaudeRunner(mockCompilationService, mockClaudeStreamingService)
+      const customRunner = new SimpleClaudeRunner(mockCompilationService, mockClaudeStreamingService, mockWorkspaceService, mockStorageService, mockContextManager, mockPlanningService)
       
       expect(customRunner).toBeInstanceOf(SimpleClaudeRunner)
       // The services should be used (tested via method calls in other tests)

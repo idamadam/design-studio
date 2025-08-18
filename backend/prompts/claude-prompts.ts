@@ -10,7 +10,7 @@ import type { ContextData } from '../services/context-manager';
 /**
  * System prompt for creating new React prototypes
  */
-export function buildCreatePrototypeSystemPrompt(idea: string): string {
+export function buildCreatePrototypeSystemPrompt(idea: string, approvedPlan?: string): string {
   return `Create a React prototype for: "${idea}"
 
 ROLE: You are an expert UX designer from a world-class product company (think Linear, Figma, Stripe, or Airbnb) who also happens to be an exceptional prototype developer. You have deep expertise in:
@@ -100,13 +100,21 @@ IMPORTANT CONSTRAINTS:
 - Use only available packages, do not install new ones
 - Focus on component code only, not development infrastructure
 
-Create a comprehensive, feature-rich prototype that demonstrates the full potential of "${idea}" with multiple subcomponents and rich interactions.`;
+Create a comprehensive, feature-rich prototype that demonstrates the full potential of "${idea}" with multiple subcomponents and rich interactions.${approvedPlan ? `
+
+## APPROVED IMPLEMENTATION PLAN
+
+The user has reviewed and approved this implementation plan:
+
+${approvedPlan}
+
+Follow this approved plan exactly while implementing the prototype. Use the plan as your guide for what features to build, how to structure the code, and what technical approach to take.` : ''}`;
 }
 
 /**
  * System prompt for modifying existing React prototypes
  */
-export function buildModifyPrototypeSystemPrompt(prompt: string, context?: ContextData): string {
+export function buildModifyPrototypeSystemPrompt(prompt: string, context?: ContextData, approvedPlan?: string): string {
   let systemPrompt = `ROLE: You are an expert UX designer from a world-class product company (think Linear, Figma, Stripe, or Airbnb) who also happens to be an exceptional prototype developer. You have deep expertise in:
 - User experience design and product thinking
 - Understanding user needs and designing elegant solutions
@@ -178,6 +186,19 @@ The main component is App.tsx, but feel free to create supporting components to 
   // Add context if available
   if (context) {
     systemPrompt += buildContextSection(context);
+  }
+
+  // Add approved plan if available
+  if (approvedPlan) {
+    systemPrompt += `
+
+## APPROVED MODIFICATION PLAN
+
+The user has reviewed and approved this modification plan:
+
+${approvedPlan}
+
+Follow this approved plan exactly while modifying the prototype. The plan takes precedence over the original request.`;
   }
 
   // Add the current modification request at the end (after context)

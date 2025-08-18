@@ -174,7 +174,6 @@ wss.on('connection', (ws, req) => {
       
       // Extract Clerk token and get user ID
       let userId: string | null = null;
-      let sessionId: string | null = null;
       
       try {
         const token = message.token || req.headers.authorization?.replace('Bearer ', '');
@@ -184,7 +183,8 @@ wss.on('connection', (ws, req) => {
             secretKey: process.env.CLERK_SECRET_KEY!,
           });
           userId = decoded.sub;
-          sessionId = decoded.sid;
+          // Note: decoded.sid is Clerk session ID, not Claude planning session ID
+          // Don't set sessionId here to avoid interfering with planning flow
         }
       } catch (authError) {
         console.warn('🔒 WebSocket auth failed:', authError instanceof Error ? authError.message : 'Unknown error');
@@ -192,12 +192,34 @@ wss.on('connection', (ws, req) => {
       }
       
       if (message.type === 'create_prototype') {
-        await claude.runCreateWS(message.idea, ws, userId, sessionId);
+        await claude.runCreateWS(message.idea, ws, userId);
       } else if (message.type === 'modify_prototype') {
-        await claude.runModifyWS(message.prototypeId, message.prompt, ws, userId, sessionId);
+        await claude.runModifyWS(message.prototypeId, message.prompt, ws, userId);
+      } else if (message.type === 'planning_response') {
+        // Handle planning conversation continuation
+        const approvedPlan = await claude.continuePlanning(
+          message.message,
+          message.sessionId,
+          ws
+        );
+        
+        if (approvedPlan) {
+          // Plan approved - execute with plan context
+          const operation = message.prototypeId ? 'modify' : 'create';
+          await claude.runOperation({
+            operation,
+            prompt: message.originalPrompt, // Original user request
+            prototypeId: message.prototypeId,
+            approvedPlan, // Add approved plan as context
+            ws,
+            userId,
+            sessionId: message.sessionId
+          });
+        }
+        // If no approved plan, conversation continues via WebSocket
       } else if (message.type === 'retry_with_error') {
         // Handle retry with error context for intelligent fixes
-        await claude.runRetryWithError(message.prototypeId, message.errorContext, ws, userId, sessionId);
+        await claude.runRetryWithError(message.prototypeId, message.errorContext, ws, userId);
       }
     } catch (error) {
       console.error('❌ WebSocket message error:', error);

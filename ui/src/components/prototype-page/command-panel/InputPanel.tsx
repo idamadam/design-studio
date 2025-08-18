@@ -1,6 +1,7 @@
 import { RefObject } from 'react';
 import { Button } from '@/components/ui/button';
-import { Send, Loader2 } from 'lucide-react';
+import { Send, Loader2, MessageSquare, X } from 'lucide-react';
+import { PlanningSession } from '@/lib/services/PrototypeService';
 
 interface InputPanelProps {
   isCreating: boolean;
@@ -12,6 +13,11 @@ interface InputPanelProps {
   lastErrorType: 'compilation' | 'runtime' | null;
   modifying: boolean;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
+  // Planning props
+  isInPlanningMode?: boolean;
+  planningSession?: PlanningSession | null;
+  onClearPlanningSession?: () => void;
+  sendPlanningResponse?: (message: string) => Promise<void>;
 }
 
 
@@ -24,14 +30,59 @@ export default function InputPanel({
   lastError,
   lastErrorType,
   modifying,
-  textareaRef
+  textareaRef,
+  // Planning props
+  isInPlanningMode,
+  planningSession,
+  onClearPlanningSession,
+  sendPlanningResponse
 }: InputPanelProps) {
+  // Handle form submission - use planning response if in planning mode
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (isInPlanningMode && sendPlanningResponse) {
+      // In planning mode - send planning response
+      await sendPlanningResponse(command);
+    } else {
+      // Normal mode - use regular modification handler
+      handleModify(e);
+    }
+  };
+
   return (
     <div className="absolute bottom-0 left-0 right-0 p-4">
       <div className="bg-white rounded-xl border border-neutral-200">
         <div className="p-4">
+          {/* Planning mode indicator */}
+          {isInPlanningMode && planningSession && (
+            <div className="mb-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <MessageSquare size={16} className="text-blue-600" />
+                  <span className="text-sm font-medium text-blue-900">
+                    Planning Mode
+                  </span>
+                </div>
+                {onClearPlanningSession && (
+                  <Button
+                    onClick={onClearPlanningSession}
+                    variant="ghost"
+                    size="sm"
+                    className="h-6 px-2 text-blue-600 hover:text-blue-700 hover:bg-blue-100"
+                  >
+                    <X size={14} />
+                  </Button>
+                )}
+              </div>
+              <p className="text-xs text-blue-700 mt-1">
+                Reviewing implementation plan for: &ldquo;{planningSession.originalPrompt}&rdquo;
+              </p>
+            </div>
+          )}
+          
           {/* Chat input area */}
-          <form onSubmit={handleModify} className="space-y-3">
+          <form onSubmit={handleSubmit} className="space-y-3">
             <div className="relative">
               <textarea
                 ref={textareaRef}
@@ -49,11 +100,14 @@ export default function InputPanel({
                     e.preventDefault();
                     if (!modifying && command.trim()) {
                       const formEvent = new Event('submit', { bubbles: true, cancelable: true }) as unknown as React.FormEvent;
-                      handleModify(formEvent);
+                      handleSubmit(formEvent);
                     }
                   }
                 }}
-                placeholder="Type your message..."
+                placeholder={isInPlanningMode ? 
+                  "Provide feedback on the plan or say 'looks good' to proceed..." : 
+                  "Type your message..."
+                }
                 className="w-full min-h-[44px] max-h-[120px] p-3 pr-12 text-sm border border-neutral-200 bg-neutral-50/50 rounded-lg focus:outline-none focus:border-neutral-400 focus:ring-1 focus:ring-neutral-400 focus:bg-white resize-none leading-relaxed transition-all overflow-hidden"
                 disabled={modifying}
                 rows={1}

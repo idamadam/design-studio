@@ -1,6 +1,12 @@
 import { apiClient, StreamEvent } from '@/lib/simple-api-client';
 import { ModificationResult, ModificationProgress } from './types/service-types';
 
+export interface PlanningSession {
+  sessionId: string;
+  originalPrompt: string;
+  prototypeId?: string;
+}
+
 export class PrototypeService {
   /**
    * Modify a prototype with streaming progress updates
@@ -144,6 +150,70 @@ export class PrototypeService {
         error: {
           type: 'network',
           message: error instanceof Error ? error.message : 'Failed to modify prototype'
+        },
+        messages: [...messages]
+      };
+    }
+  }
+
+  /**
+   * Send planning feedback to continue planning conversation
+   */
+  async sendPlanningResponse(
+    planningSession: PlanningSession,
+    message: string,
+    onProgress?: ModificationProgress
+  ): Promise<ModificationResult> {
+    const messages: (string | StreamEvent)[] = [];
+    let result: ModificationResult = {
+      success: false,
+      messages
+    };
+
+    try {
+      await apiClient.sendPlanningResponse(
+        planningSession.sessionId,
+        planningSession.originalPrompt,
+        planningSession.prototypeId,
+        message,
+        async (event: StreamEvent) => {
+          if (event.type === 'output' && event.message) {
+            messages.push(event);
+            onProgress?.(event.message);
+          } else if (event.type === 'complete') {
+            result = {
+              success: true,
+              messages: [...messages]
+            };
+          } else if (event.type === 'failed') {
+            const errorMessage = `Planning failed: ${event.error || 'Unknown error'}`;
+            messages.push(errorMessage);
+            onProgress?.(errorMessage);
+            
+            result = {
+              success: false,
+              error: {
+                type: 'planning',
+                message: event.error || 'Planning failed'
+              },
+              messages: [...messages]
+            };
+          }
+        }
+      );
+      
+      return result;
+    } catch (error) {
+      console.error('Failed to send planning response:', error);
+      const errorMessage = `Error: ${error instanceof Error ? error.message : 'Planning communication failed'}`;
+      messages.push(errorMessage);
+      onProgress?.(errorMessage);
+      
+      return {
+        success: false,
+        error: {
+          type: 'network',
+          message: error instanceof Error ? error.message : 'Planning communication failed'
         },
         messages: [...messages]
       };

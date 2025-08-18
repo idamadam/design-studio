@@ -113,6 +113,11 @@ export class CreationService {
             messages: [...messages]
           };
         }
+        else if (event.type === 'planning_started') {
+          // Planning mode started - pass event to UI for state management
+          messages.push(event);
+          onProgress?.(event);
+        }
         else if (event.type === 'failed') {
           const errorMessage = `Failed to create prototype: ${event.error || 'Unknown error'}`;
           messages.push(errorMessage);

@@ -45,7 +45,12 @@ function AuthenticatedPrototypePage() {
     setCommand,
     clearMessages,
     textareaRef,
-    messagesEndRef
+    messagesEndRef,
+    // Planning functionality
+    planningSession,
+    isInPlanningMode,
+    sendPlanningResponse,
+    clearPlanningSession
   } = usePrototypeModification();
   
   // Use the error recovery hook
@@ -60,7 +65,11 @@ function AuthenticatedPrototypePage() {
     isCreating: hookCreating,
     messages: creationMessages,
     createPrototype,
-    clearMessages: clearCreationMessages
+    clearMessages: clearCreationMessages,
+    planningSession: creationPlanningSession,
+    isInPlanningMode: creationIsInPlanningMode,
+    sendPlanningResponse: sendCreationPlanningResponse,
+    clearPlanningSession: clearCreationPlanningSession
   } = usePrototypeCreation();
   
   // Use the version history hook
@@ -214,7 +223,17 @@ function AuthenticatedPrototypePage() {
     
     if (!effectivePrototypeId) return;
     
-    await modify(effectivePrototypeId, command, async (result) => {
+    // Use planning response if in planning mode, otherwise use regular modify
+    if (isInPlanningMode) {
+      await sendPlanningResponse(command, async (result) => {
+        // Handle planning response result - don't refresh prototype yet as planning may continue
+        if (result.success) {
+          // Planning conversation continues or transitions to execution
+          console.log('Planning response sent successfully');
+        }
+      });
+    } else {
+      await modify(effectivePrototypeId, command, async (result) => {
       if (result.success) {
         // Backend has already compiled and saved to database
         // Handle all UI updates with smooth transition
@@ -255,11 +274,12 @@ function AuthenticatedPrototypePage() {
         }
         
       } else if (result.error?.type === 'compilation') {
-        // Store compilation error for potential fixing
-        setLastError(result.error.technicalDetails || null);
-        setLastErrorType('compilation');
-      }
-    });
+          // Store compilation error for potential fixing
+          setLastError(result.error.technicalDetails || null);
+          setLastErrorType('compilation');
+        }
+      });
+    }
   };
 
   const handleCloseOutput = () => {
@@ -412,6 +432,11 @@ function AuthenticatedPrototypePage() {
               textareaRef={textareaRef}
               messagesEndRef={messagesEndRef}
               prototypeId={effectivePrototypeId || null}
+              // Planning props - use creation planning when creating, modification planning when modifying
+              isInPlanningMode={isCreating ? creationIsInPlanningMode : isInPlanningMode}
+              planningSession={isCreating ? creationPlanningSession : planningSession}
+              onClearPlanningSession={isCreating ? clearCreationPlanningSession : clearPlanningSession}
+              sendPlanningResponse={isCreating ? sendCreationPlanningResponse : sendPlanningResponse}
               onVersionSwitch={(versionId: string) => {
                 if (effectivePrototypeId) {
                   switchToVersion(effectivePrototypeId, versionId, prototype);

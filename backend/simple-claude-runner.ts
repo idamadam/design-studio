@@ -5,7 +5,8 @@ import {
   ClaudeStreamingService, 
   ContextManager,
   WorkspaceService,
-  PrototypeStorageService 
+  PrototypeStorageService,
+  PlanningService 
 } from './services';
 import type { RunData, OperationState, CompilationContext, OperationResult } from './types';
 import {
@@ -20,6 +21,7 @@ export class SimpleClaudeRunner {
   private contextManager: ContextManager;
   private workspaceService: WorkspaceService;
   private storageService: PrototypeStorageService;
+  private planningService: PlanningService;
   
   // Operation state for current execution
   private operationState: OperationState | null = null;
@@ -29,13 +31,15 @@ export class SimpleClaudeRunner {
     claudeStreamingService?: ClaudeStreamingService,
     workspaceService?: WorkspaceService,
     storageService?: PrototypeStorageService,
-    contextManager?: ContextManager
+    contextManager?: ContextManager,
+    planningService?: PlanningService
   ) {
     this.compilationService = compilationService || new CompilationService();
     this.claudeStreamingService = claudeStreamingService || new ClaudeStreamingService();
     this.contextManager = contextManager || new ContextManager();
     this.workspaceService = workspaceService || new WorkspaceService();
     this.storageService = storageService || new PrototypeStorageService();
+    this.planningService = planningService || new PlanningService(this.claudeStreamingService);
   }
 
   private log(...args: any[]) {
@@ -178,8 +182,9 @@ export class SimpleClaudeRunner {
     ws: WebSocket;
     userId?: string | null;
     sessionId?: string | null;
+    approvedPlan?: string;
   }): Promise<string | void> {
-    const { operation, prompt, prototypeId, ws, userId, sessionId } = params;
+    const { operation, prompt, prototypeId, ws, userId, sessionId, approvedPlan } = params;
     
     this.log(`🔌 [WS] WebSocket ${operation} started`);
 
@@ -201,7 +206,31 @@ export class SimpleClaudeRunner {
 
       parentVersionId = prototype.current_version_id || null;
       context = await this.contextManager.getContextData(prototypeId!);
-      systemPrompt = buildModifyPrototypeSystemPrompt(prompt, context || undefined);
+
+      // Check if this is a new request that needs planning assessment
+      if (!approvedPlan && !sessionId) {
+        const planningSessionId = await this.planningService.startPlanning(
+          prompt,
+          context || undefined,
+          tempDir,
+          ws
+        );
+        
+        if (planningSessionId) {
+          // Complex request - planning started, send planning_started message
+          ws.send(JSON.stringify({
+            type: 'planning_started',
+            sessionId: planningSessionId,
+            originalPrompt: prompt,
+            prototypeId
+          }));
+          await this.workspaceService.cleanupWorkspace(tempDir);
+          return; // Wait for planning conversation to complete
+        }
+        // Simple request (planningSessionId is null) - continue to execution
+      }
+
+      systemPrompt = buildModifyPrototypeSystemPrompt(prompt, context || undefined, approvedPlan);
 
       // Log context usage for monitoring
       if (context && process.env.NODE_ENV !== 'test') {
@@ -217,7 +246,30 @@ export class SimpleClaudeRunner {
       }
     } else {
       // Create operation
-      systemPrompt = buildCreatePrototypeSystemPrompt(prompt);
+      
+      // Check if this is a new request that needs planning assessment
+      if (!approvedPlan && !sessionId) {
+        const planningSessionId = await this.planningService.startPlanning(
+          prompt,
+          undefined, // No context for create operations
+          tempDir,
+          ws
+        );
+        
+        if (planningSessionId) {
+          // Complex request - planning started, send planning_started message
+          ws.send(JSON.stringify({
+            type: 'planning_started',
+            sessionId: planningSessionId,
+            originalPrompt: prompt
+          }));
+          await this.workspaceService.cleanupWorkspace(tempDir);
+          return; // Wait for planning conversation to complete
+        }
+        // Simple request (planningSessionId is null) - continue to execution
+      }
+      
+      systemPrompt = buildCreatePrototypeSystemPrompt(prompt, approvedPlan);
     }
 
     // Initialize operation state
@@ -408,6 +460,34 @@ export class SimpleClaudeRunner {
       await this.workspaceService.cleanupWorkspace(tempDir);
       this.claudeStreamingService.cleanupOperationMessageState(runId);
       throw error;
+    }
+  }
+
+  /**
+   * Continue planning conversation with user feedback
+   */
+  async continuePlanning(
+    userMessage: string,
+    sessionId: string,
+    ws: WebSocket
+  ): Promise<string | null> {
+    this.log(`🔌 [Planning] Continuing planning conversation with session: ${sessionId}`);
+    
+    try {
+      const approvedPlan = await this.planningService.continuePlanning(
+        userMessage,
+        sessionId,
+        ws
+      );
+      
+      if (approvedPlan) {
+        this.log(`✅ [Planning] Plan approved, ready for execution`);
+      }
+      
+      return approvedPlan;
+    } catch (error) {
+      this.log(`❌ [Planning] Error continuing planning:`, error);
+      return null;
     }
   }
 

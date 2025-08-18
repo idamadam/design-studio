@@ -139,7 +139,7 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
     setTimeout(() => {
       setAriaAnnouncement('');
     }, 1000);
-  }, [preloadHistory, messagesEndRef, prefersReducedMotion]);
+  }, [preloadHistory, prefersReducedMotion]);
 
   // Expose refreshHistory and startTransition via ref
   useImperativeHandle(ref, () => ({

@@ -4,6 +4,8 @@ import { RefObject, memo, forwardRef } from 'react';
 import OutputPanel, { OutputPanelRef } from './command-panel/OutputPanel';
 import InputPanel from './command-panel/InputPanel';
 
+import { PlanningSession } from '@/lib/services/PrototypeService';
+
 interface CommandPanelProps {
   messages: (string | object)[];
   modifying: boolean;
@@ -20,6 +22,11 @@ interface CommandPanelProps {
   messagesEndRef: RefObject<HTMLDivElement | null>;
   prototypeId: string | null;
   onVersionSwitch?: (versionId: string) => void;
+  // Planning props
+  isInPlanningMode?: boolean;
+  planningSession?: PlanningSession | null;
+  onClearPlanningSession?: () => void;
+  sendPlanningResponse?: (message: string) => Promise<void>;
 }
 
 const CommandPanel = forwardRef<OutputPanelRef, CommandPanelProps>(({
@@ -37,7 +44,12 @@ const CommandPanel = forwardRef<OutputPanelRef, CommandPanelProps>(({
   textareaRef,
   messagesEndRef,
   prototypeId,
-  onVersionSwitch
+  onVersionSwitch,
+  // Planning props
+  isInPlanningMode,
+  planningSession,
+  onClearPlanningSession,
+  sendPlanningResponse
 }, ref) => {
   return (
     <div className="w-96 flex flex-col h-full">
@@ -65,6 +77,11 @@ const CommandPanel = forwardRef<OutputPanelRef, CommandPanelProps>(({
           lastErrorType={lastErrorType}
           modifying={modifying}
           textareaRef={textareaRef}
+          // Planning props
+          isInPlanningMode={isInPlanningMode}
+          planningSession={planningSession}
+          onClearPlanningSession={onClearPlanningSession}
+          sendPlanningResponse={sendPlanningResponse}
         />
       </div>
     </div>
