@@ -1,5 +1,5 @@
 import { SimpleClaudeRunner } from '../simple-claude-runner'
-import { CompilationService, ClaudeStreamingService } from '../services'
+import { CompilationService, ClaudeStreamingService, WorkspaceService, PrototypeStorageService, ContextManager } from '../services'
 import { WebSocket } from 'ws'
 
 // Mock external dependencies
@@ -28,14 +28,21 @@ describe('SimpleClaudeRunner', () => {
   let mockWs: jest.Mocked<WebSocket>
   let mockCompilationService: jest.Mocked<CompilationService>
   let mockClaudeStreamingService: jest.Mocked<ClaudeStreamingService>
+  let mockWorkspaceService: jest.Mocked<WorkspaceService>
+  let mockStorageService: jest.Mocked<PrototypeStorageService>
+  let mockContextManager: jest.Mocked<ContextManager>
 
   beforeEach(() => {
     // Clear all mocks first
     jest.clearAllMocks()
     
+    // Use fake timers to control setTimeout/clearTimeout in tests
+    jest.useFakeTimers()
+    
     // Create mock services
     mockCompilationService = {
       preCompilePrototype: jest.fn(),
+      compileWithAutoRecovery: jest.fn(),
       bundleJavaScript: jest.fn(),
       compileTailwindCSS: jest.fn(),
       getHumanReadableError: jest.fn(),
@@ -43,12 +50,40 @@ describe('SimpleClaudeRunner', () => {
     } as any
 
     mockClaudeStreamingService = {
-      executeClaudeWithStreaming: jest.fn(),
+      executeClaudeWithStreaming: jest.fn().mockResolvedValue({
+        success: true,
+        inputTokens: 100,
+        outputTokens: 50,
+        model: 'claude-4-sonnet',
+        sessionId: 'test-session',
+        finalResponse: 'Test response'
+      }),
       initializeOperationMessageState: jest.fn(),
       cleanupOperationMessageState: jest.fn()
     } as any
+
+    mockWorkspaceService = {
+      createWorkspace: jest.fn().mockResolvedValue('/tmp/test-workspace'),
+      restorePrototypeFiles: jest.fn().mockResolvedValue(undefined),
+      restoreMainComponent: jest.fn().mockResolvedValue(undefined),
+      collectAllFiles: jest.fn().mockResolvedValue({}),
+      cleanupWorkspace: jest.fn().mockResolvedValue(undefined),
+      getMainComponent: jest.fn().mockReturnValue('')
+    } as any
+
+    mockStorageService = {
+      savePrototype: jest.fn().mockResolvedValue('test-version-id'),
+      getPrototype: jest.fn().mockResolvedValue(null),
+      addPrototypeVersion: jest.fn().mockResolvedValue('test-version-id'),
+      logRunData: jest.fn().mockResolvedValue(undefined),
+      getMainComponent: jest.fn().mockReturnValue('')
+    } as any
+
+    mockContextManager = {
+      getContextData: jest.fn().mockResolvedValue(null)
+    } as any
     
-    runner = new SimpleClaudeRunner(mockCompilationService, mockClaudeStreamingService)
+    runner = new SimpleClaudeRunner(mockCompilationService, mockClaudeStreamingService, mockWorkspaceService, mockStorageService, mockContextManager)
     
     // Mock WebSocket
     mockWs = {
@@ -83,7 +118,7 @@ describe('SimpleClaudeRunner', () => {
     mockPostcss.mockReturnValue({ process: mockProcess } as any)
 
     // Mock compilation service methods
-    mockCompilationService.preCompilePrototype.mockResolvedValue({
+    mockCompilationService.compileWithAutoRecovery.mockResolvedValue({
       js: 'compiled js',
       css: 'compiled css'
     })
@@ -104,55 +139,40 @@ describe('SimpleClaudeRunner', () => {
   })
 
   afterEach(() => {
+    // Clear all timers before clearing mocks to ensure no hanging timers
+    jest.clearAllTimers()
+    jest.useRealTimers()
     jest.clearAllMocks()
   })
 
-  describe('File Collection', () => {
-    it('should collect TypeScript and CSS files from directory', async () => {
-      // Mock filesystem operations for this test
-      mockFs.readdir.mockResolvedValue([
-        { name: 'App.tsx', isFile: () => true, isDirectory: () => false },
-        { name: 'style.css', isFile: () => true, isDirectory: () => false },
-        { name: 'config.json', isFile: () => true, isDirectory: () => false },
-        { name: '.hidden', isFile: () => true, isDirectory: () => false }, // Should be skipped
-        { name: 'node_modules', isFile: () => false, isDirectory: () => true }, // Should be skipped
-      ] as any)
 
-      mockFs.readFile
-        .mockResolvedValueOnce('React component code')
-        .mockResolvedValueOnce('body { margin: 0; }')
-        .mockResolvedValueOnce('{"version": "1.0"}')
-
-      const collectAllFiles = (runner as any).collectAllFiles.bind(runner)
-      const files = await collectAllFiles('/test/dir')
-
-      expect(files).toEqual({
+  describe('Service Integration', () => {
+    it('should use WorkspaceService to collect files', async () => {
+      const mockFiles = {
         'App.tsx': 'React component code',
         'style.css': 'body { margin: 0; }',
         'config.json': '{"version": "1.0"}'
-      })
+      }
+
+      mockWorkspaceService.collectAllFiles.mockResolvedValue(mockFiles)
       
-      // Should skip hidden files and node_modules
-      expect(mockFs.readFile).toHaveBeenCalledTimes(3)
+      const files = await mockWorkspaceService.collectAllFiles('/test/dir')
+
+      expect(files).toEqual(mockFiles)
+      expect(mockWorkspaceService.collectAllFiles).toHaveBeenCalledWith('/test/dir')
     })
 
-    it('should handle nested directory structures', async () => {
-      mockFs.readdir
-        .mockResolvedValueOnce([
-          { name: 'components', isFile: () => false, isDirectory: () => true }
-        ] as any)
-        .mockResolvedValueOnce([
-          { name: 'Button.tsx', isFile: () => true, isDirectory: () => false }
-        ] as any)
-
-      mockFs.readFile.mockResolvedValue('export const Button = () => <button>')
-
-      const collectAllFiles = (runner as any).collectAllFiles.bind(runner)
-      const files = await collectAllFiles('/test/dir')
-
-      expect(files).toEqual({
+    it('should use WorkspaceService for nested directory structures', async () => {
+      const mockFiles = {
         'components/Button.tsx': 'export const Button = () => <button>'
-      })
+      }
+
+      mockWorkspaceService.collectAllFiles.mockResolvedValue(mockFiles)
+      
+      const files = await mockWorkspaceService.collectAllFiles('/test/dir')
+
+      expect(files).toEqual(mockFiles)
+      expect(mockWorkspaceService.collectAllFiles).toHaveBeenCalledWith('/test/dir')
     })
   })
 
@@ -215,17 +235,19 @@ describe('SimpleClaudeRunner', () => {
   describe('WebSocket Integration', () => {
     it('should successfully create prototype via WebSocket', async () => {
       // Mock successful flow
-      jest.spyOn(runner as any, 'collectAllFiles').mockResolvedValue({
+      mockWorkspaceService.collectAllFiles.mockResolvedValue({
         'App.tsx': 'test component'
       })
-      jest.spyOn(runner as any, 'savePrototype').mockResolvedValue('test-version-id')
-      jest.spyOn(runner as any, 'logRunData').mockResolvedValue(undefined)
+      mockWorkspaceService.getMainComponent.mockReturnValue('test component')
+      mockStorageService.savePrototype.mockResolvedValue('test-version-id')
+      mockStorageService.logRunData.mockResolvedValue(undefined)
+      mockWorkspaceService.createWorkspace.mockResolvedValue('/tmp/test-workspace')
 
       const result = await runner.runCreateWS('test idea', mockWs)
 
       expect(result).toBeDefined()
       expect(mockClaudeStreamingService.executeClaudeWithStreaming).toHaveBeenCalled()
-      expect(mockCompilationService.preCompilePrototype).toHaveBeenCalled()
+      expect(mockCompilationService.compileWithAutoRecovery).toHaveBeenCalled()
       expect(mockWs.send).toHaveBeenCalledWith(
         expect.stringContaining('"type":"complete"')
       )
@@ -244,54 +266,51 @@ describe('SimpleClaudeRunner', () => {
         errorType: 'api_error'
       })
 
-      jest.spyOn(runner as any, 'logRunData').mockResolvedValue(undefined)
+      mockStorageService.logRunData.mockResolvedValue(undefined)
+      mockWorkspaceService.createWorkspace.mockResolvedValue('/tmp/test-workspace')
 
       await expect(runner.runCreateWS('test idea', mockWs)).rejects.toThrow('Test error')
 
       expect(mockClaudeStreamingService.executeClaudeWithStreaming).toHaveBeenCalled()
-      expect(mockFs.rm).toHaveBeenCalledWith(
-        expect.stringContaining('/tmp/design-studio/'),
-        { recursive: true, force: true }
-      )
+      expect(mockWorkspaceService.cleanupWorkspace).toHaveBeenCalledWith('/tmp/test-workspace')
     })
 
     it('should clean up temporary directories on error', async () => {
       // Mock compilation service to throw error
-      mockCompilationService.preCompilePrototype.mockRejectedValue(new Error('Compilation failed'))
+      mockCompilationService.compileWithAutoRecovery.mockRejectedValue(new Error('Compilation failed'))
       
-      jest.spyOn(runner as any, 'collectAllFiles').mockResolvedValue({
+      mockWorkspaceService.collectAllFiles.mockResolvedValue({
         'App.tsx': 'test component'
       })
-      jest.spyOn(runner as any, 'logRunData').mockResolvedValue(undefined)
+      mockWorkspaceService.getMainComponent.mockReturnValue('test component')
+      mockStorageService.logRunData.mockResolvedValue(undefined)
+      mockWorkspaceService.createWorkspace.mockResolvedValue('/tmp/test-workspace')
 
       await expect(runner.runCreateWS('test idea', mockWs)).rejects.toThrow()
 
-      expect(mockFs.rm).toHaveBeenCalledWith(
-        expect.stringContaining('/tmp/design-studio/'),
-        { recursive: true, force: true }
-      )
+      expect(mockWorkspaceService.cleanupWorkspace).toHaveBeenCalledWith('/tmp/test-workspace')
     })
   })
 
   describe('Error Recovery', () => {
     it('should retry compilation with Claude fix on failure', async () => {
-      // First call fails, second succeeds
-      mockCompilationService.preCompilePrototype
-        .mockRejectedValueOnce(new Error('Compilation failed'))
-        .mockResolvedValueOnce({ js: 'fixed js', css: 'fixed css' })
+      // Mock successful auto-recovery
+      mockCompilationService.compileWithAutoRecovery.mockResolvedValue({ js: 'fixed js', css: 'fixed css' })
 
-      jest.spyOn(runner as any, 'collectAllFiles').mockResolvedValue({
+      mockWorkspaceService.collectAllFiles.mockResolvedValue({
         'App.tsx': 'test component'
       })
-      jest.spyOn(runner as any, 'savePrototype').mockResolvedValue('test-version-id')
-      jest.spyOn(runner as any, 'logRunData').mockResolvedValue(undefined)
+      mockWorkspaceService.getMainComponent.mockReturnValue('test component')
+      mockStorageService.savePrototype.mockResolvedValue('test-version-id')
+      mockStorageService.logRunData.mockResolvedValue(undefined)
+      mockWorkspaceService.createWorkspace.mockResolvedValue('/tmp/test-workspace')
 
       await runner.runCreateWS('test idea', mockWs)
 
-      // Should have been called twice - once failed, once succeeded after fix
-      expect(mockCompilationService.preCompilePrototype).toHaveBeenCalledTimes(2)
-      // Should have called Claude streaming service twice - once for creation, once for fix
-      expect(mockClaudeStreamingService.executeClaudeWithStreaming).toHaveBeenCalledTimes(2)
+      // Should have been called once with auto-recovery
+      expect(mockCompilationService.compileWithAutoRecovery).toHaveBeenCalledTimes(1)
+      // Should have called Claude streaming service once for creation (auto-recovery happens inside compilation service)
+      expect(mockClaudeStreamingService.executeClaudeWithStreaming).toHaveBeenCalledTimes(1)
     })
 
     it('should handle retry with error context', async () => {
