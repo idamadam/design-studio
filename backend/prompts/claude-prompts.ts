@@ -79,13 +79,14 @@ DESIGN & INTERACTION REQUIREMENTS:
 - Rich data visualization where relevant (recharts)
 
 STYLING REQUIREMENTS:
-- Always use proper background colors: bg-background for main areas, bg-card for components
-- Ensure components have solid backgrounds, not transparent (use bg-white, bg-card, etc.)
-- Use shadcn/ui component variants properly (e.g., Button variant="default" not transparent)
-- Apply proper text colors: text-foreground, text-muted-foreground
-- Wrap main content in containers with bg-background or bg-white
+- **CRITICAL**: Always use explicit background colors - components must never be transparent
+- Main containers: Use bg-background, bg-white, or bg-gray-50 (never leave empty)
+- Cards & panels: Always use bg-card, bg-white, or bg-gray-100 with proper shadows
+- Modals & dropdowns: shadcn components use bg-popover automatically, but ensure visibility
+- Use shadcn/ui component variants properly (variant="default" provides solid backgrounds)
+- Apply proper text colors: text-foreground, text-muted-foreground for readability
+- Wrap ALL content in containers with explicit backgrounds (bg-background minimum)
 - Use proper spacing with Tailwind classes (p-4, p-6, etc.)
-- Ensure cards and modals have solid backgrounds with proper shadows
 
 CONTENT & FUNCTIONALITY:
 - Include realistic, comprehensive mock data
@@ -151,13 +152,14 @@ ENHANCEMENT GUIDELINES:
 - Only edit files - do not run commands or start servers
 
 STYLING REQUIREMENTS:
-- Always use proper background colors: bg-background for main areas, bg-card for components
-- Ensure components have solid backgrounds, not transparent (use bg-white, bg-card, etc.)
-- Use shadcn/ui component variants properly (e.g., Button variant="default" not transparent)
-- Apply proper text colors: text-foreground, text-muted-foreground
-- Wrap main content in containers with bg-background or bg-white
+- **CRITICAL**: Always use explicit background colors - components must never be transparent
+- Main containers: Use bg-background, bg-white, or bg-gray-50 (never leave empty)
+- Cards & panels: Always use bg-card, bg-white, or bg-gray-100 with proper shadows
+- Modals & dropdowns: shadcn components use bg-popover automatically, but ensure visibility
+- Use shadcn/ui component variants properly (variant="default" provides solid backgrounds)
+- Apply proper text colors: text-foreground, text-muted-foreground for readability
+- Wrap ALL content in containers with explicit backgrounds (bg-background minimum)
 - Use proper spacing with Tailwind classes (p-4, p-6, etc.)
-- Ensure cards and modals have solid backgrounds with proper shadows
 
 FILE ORGANIZATION:
 When creating new files, follow this structure:
