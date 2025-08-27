@@ -531,14 +531,14 @@ export function generateIframeHTML(moduleSystem: ModuleSystem, compiledCSS?: str
     }
   </script>
   
-  <!-- Compiled Tailwind CSS (inline for CORS-free loading) -->
+  <!-- Layered CSS for optimal theme support and transparency fix -->
   <style>
-    /* CSS Variables for shadcn/ui components - ${theme || 'default'} theme */
+    /* Layer 1: Theme CSS Variables (always present, theme-specific) */
     :root {
 ${generateThemeCSS(theme)}
     }
 
-    /* Tailwind CSS variable mappings */
+    /* Layer 2: Tailwind Variable Mappings (always present, once) */
     @supports (color: oklch(1 0 0)) {
       :root {
         --color-background: var(--background);
@@ -567,7 +567,7 @@ ${generateThemeCSS(theme)}
       }
     }
     
-    /* Fallback CSS if compilation failed */
+    /* Layer 3: Base Reset Styles (always present, once) */
     body {
       margin: 0;
       padding: 0;
@@ -585,95 +585,47 @@ ${generateThemeCSS(theme)}
       box-sizing: border-box;
     }
 
-    ${compiledCSS || `
-      /* Basic fallback styles if no compiled CSS */
+    /* Layer 4: Compiled Tailwind CSS (if available) */
+    ${compiledCSS || '/* No compiled CSS - using fallback utilities */'}
 
-      /* Tailwind CSS variable mappings */
-      @supports (color: oklch(1 0 0)) {
-        :root {
-          --color-background: var(--background);
-          --color-foreground: var(--foreground);
-          --color-card: var(--card);
-          --color-card-foreground: var(--card-foreground);
-          --color-popover: var(--popover);
-          --color-popover-foreground: var(--popover-foreground);
-          --color-primary: var(--primary);
-          --color-primary-foreground: var(--primary-foreground);
-          --color-secondary: var(--secondary);
-          --color-secondary-foreground: var(--secondary-foreground);
-          --color-muted: var(--muted);
-          --color-muted-foreground: var(--muted-foreground);
-          --color-accent: var(--accent);
-          --color-accent-foreground: var(--accent-foreground);
-          --color-destructive: var(--destructive);
-          --color-destructive-foreground: var(--destructive-foreground);
-          --color-border: var(--border);
-          --color-input: var(--input);
-          --color-ring: var(--ring);
-          --radius-sm: calc(var(--radius) - 4px);
-          --radius-md: calc(var(--radius) - 2px);
-          --radius-lg: var(--radius);
-          --radius-xl: calc(var(--radius) + 4px);
-        }
-      }
-      
-      /* Fallback CSS if compilation failed */
-      body {
-        margin: 0;
-        padding: 0;
-        font-family: system-ui, -apple-system, sans-serif;
-        background: var(--background, #fafafa);
-        color: var(--foreground, #333);
-      }
-      
-      #root {
-        min-height: 100vh;
-        width: 100%;
-      }
-      
-      * {
-        box-sizing: border-box;
-      }
-      
-      /* Basic Tailwind utilities with CSS variables */
-      .bg-background { background-color: var(--background, #ffffff); }
-      .bg-foreground { background-color: var(--foreground, #0a0a0a); }
-      .bg-card { background-color: var(--card, #ffffff); }
-      .bg-card-foreground { background-color: var(--card-foreground, #0a0a0a); }
-      .bg-popover { background-color: var(--popover, #ffffff); }
-      .bg-popover-foreground { background-color: var(--popover-foreground, #0a0a0a); }
-      .bg-primary { background-color: var(--primary, #18181b); }
-      .bg-primary-foreground { background-color: var(--primary-foreground, #fafafa); }
-      .bg-secondary { background-color: var(--secondary, #f4f4f5); }
-      .bg-secondary-foreground { background-color: var(--secondary-foreground, #18181b); }
-      .bg-muted { background-color: var(--muted, #f4f4f5); }
-      .bg-muted-foreground { background-color: var(--muted-foreground, #71717a); }
-      .bg-accent { background-color: var(--accent, #f4f4f5); }
-      .bg-accent-foreground { background-color: var(--accent-foreground, #18181b); }
-      .bg-destructive { background-color: var(--destructive, #ef4444); }
-      .bg-destructive-foreground { background-color: var(--destructive-foreground, #fafafa); }
-      .text-background { color: var(--background, #ffffff); }
-      .text-foreground { color: var(--foreground, #0a0a0a); }
-      .text-card { color: var(--card, #ffffff); }
-      .text-card-foreground { color: var(--card-foreground, #0a0a0a); }
-      .text-popover { color: var(--popover, #ffffff); }
-      .text-popover-foreground { color: var(--popover-foreground, #0a0a0a); }
-      .text-primary { color: var(--primary, #18181b); }
-      .text-primary-foreground { color: var(--primary-foreground, #fafafa); }
-      .text-secondary { color: var(--secondary, #f4f4f5); }
-      .text-secondary-foreground { color: var(--secondary-foreground, #18181b); }
-      .text-muted { color: var(--muted, #f4f4f5); }
-      .text-muted-foreground { color: var(--muted-foreground, #71717a); }
-      .text-accent { color: var(--accent, #f4f4f5); }
-      .text-accent-foreground { color: var(--accent-foreground, #18181b); }
-      .text-destructive { color: var(--destructive, #ef4444); }
-      .text-destructive-foreground { color: var(--destructive-foreground, #fafafa); }
-      .border-border { border-color: var(--border, #e4e4e7); }
-      .border-input { border-color: var(--input, #e4e4e7); }
-      .border-ring { border-color: var(--ring, #71717a); }
-      .p-8 { padding: 2rem; }
-      .rounded-lg { border-radius: 0.5rem; }
-    `}
+    /* Layer 5: Utility Class Safety Net (always present, can override compiled CSS) */
+    .bg-background { background-color: var(--background, #ffffff) !important; }
+    .bg-foreground { background-color: var(--foreground, #0a0a0a) !important; }
+    .bg-card { background-color: var(--card, #ffffff) !important; }
+    .bg-card-foreground { background-color: var(--card-foreground, #0a0a0a) !important; }
+    .bg-popover { background-color: var(--popover, #ffffff) !important; }
+    .bg-popover-foreground { background-color: var(--popover-foreground, #0a0a0a) !important; }
+    .bg-primary { background-color: var(--primary, #18181b) !important; }
+    .bg-primary-foreground { background-color: var(--primary-foreground, #fafafa) !important; }
+    .bg-secondary { background-color: var(--secondary, #f4f4f5) !important; }
+    .bg-secondary-foreground { background-color: var(--secondary-foreground, #18181b) !important; }
+    .bg-muted { background-color: var(--muted, #f4f4f5) !important; }
+    .bg-muted-foreground { background-color: var(--muted-foreground, #71717a) !important; }
+    .bg-accent { background-color: var(--accent, #f4f4f5) !important; }
+    .bg-accent-foreground { background-color: var(--accent-foreground, #18181b) !important; }
+    .bg-destructive { background-color: var(--destructive, #ef4444) !important; }
+    .bg-destructive-foreground { background-color: var(--destructive-foreground, #fafafa) !important; }
+    .text-background { color: var(--background, #ffffff) !important; }
+    .text-foreground { color: var(--foreground, #0a0a0a) !important; }
+    .text-card { color: var(--card, #ffffff) !important; }
+    .text-card-foreground { color: var(--card-foreground, #0a0a0a) !important; }
+    .text-popover { color: var(--popover, #ffffff) !important; }
+    .text-popover-foreground { color: var(--popover-foreground, #0a0a0a) !important; }
+    .text-primary { color: var(--primary, #18181b) !important; }
+    .text-primary-foreground { color: var(--primary-foreground, #fafafa) !important; }
+    .text-secondary { color: var(--secondary, #f4f4f5) !important; }
+    .text-secondary-foreground { color: var(--secondary-foreground, #18181b) !important; }
+    .text-muted { color: var(--muted, #f4f4f5) !important; }
+    .text-muted-foreground { color: var(--muted-foreground, #71717a) !important; }
+    .text-accent { color: var(--accent, #f4f4f5) !important; }
+    .text-accent-foreground { color: var(--accent-foreground, #18181b) !important; }
+    .text-destructive { color: var(--destructive, #ef4444) !important; }
+    .text-destructive-foreground { color: var(--destructive-foreground, #fafafa) !important; }
+    .border-border { border-color: var(--border, #e4e4e7) !important; }
+    .border-input { border-color: var(--input, #e4e4e7) !important; }
+    .border-ring { border-color: var(--ring, #71717a) !important; }
+    .p-8 { padding: 2rem; }
+    .rounded-lg { border-radius: 0.5rem; }
   </style>
   
   <!-- Error handling for cross-origin communication -->
