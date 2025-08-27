@@ -179,7 +179,7 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
   };
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 overflow-hidden pb-32">
+    <div className="flex-1 flex flex-col min-h-0 overflow-hidden pb-24">
       {/* Clear button - only show when there are streaming messages and not active */}
       {!modifying && !creating && messages.length > 0 && !isCreating && transitionState !== 'complete' && (
         <div className="flex justify-end mb-3 flex-shrink-0">
@@ -292,7 +292,7 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
 
       {/* Conditional TodoList - positioned at bottom of messages */}
       {hasTodos && (
-        <div className="flex-shrink-0 px-2 pt-4 pb-2 animate-in slide-in-from-bottom duration-500 ease-out">
+        <div className="flex-shrink-0 px-2 pt-4 pb-1 animate-in slide-in-from-bottom duration-500 ease-out">
           <TodoList todos={todos} />
         </div>
       )}

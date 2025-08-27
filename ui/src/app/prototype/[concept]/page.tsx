@@ -174,6 +174,14 @@ function AuthenticatedPrototypePage() {
               textareaRef.current.focus();
             }
           }, result.prototypeId);
+        } else {
+          // Fallback: clear immediately if ref is not available
+          clearCreationMessages();
+          clearTodos();
+          
+          if (textareaRef.current) {
+            textareaRef.current.focus();
+          }
         }
         
       } else if (result.error && result.error.type === 'compilation') {
