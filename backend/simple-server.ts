@@ -172,6 +172,37 @@ app.get('/api/admin/users', requireAuth, async (req, res) => {
   }
 });
 
+// PUBLIC API ENDPOINTS - No authentication required
+// Get prototype data for public sharing (latest version only)
+app.get('/api/public/prototypes/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    // Get prototype without user filtering (public access)
+    const prototype = await db.getPrototype(id);
+    
+    if (!prototype) {
+      return res.status(404).json({ error: 'Prototype not found' });
+    }
+    
+    // Return only the data needed for rendering (no user info, no edit capabilities)
+    const publicPrototype = {
+      id: prototype.id,
+      title: prototype.title,
+      description: prototype.description,
+      files: prototype.files,
+      compiled_js: prototype.compiled_js,
+      compiled_css: prototype.compiled_css,
+      design_system: prototype.design_system || 'default'
+    };
+    
+    return res.json(publicPrototype);
+  } catch (error) {
+    console.error('Failed to get public prototype:', error);
+    return res.status(500).json({ error: 'Failed to get prototype' });
+  }
+});
+
 const PORT = parseInt(process.env.PORT || '3001', 10);
 
 // Create HTTP server with WebSocket support

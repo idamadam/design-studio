@@ -10,6 +10,14 @@ export interface ModuleSystem {
   preCompiled?: boolean;
   modules?: Record<string, string>;
   css?: string;
+  publicData?: {
+    id: string;
+    title: string;
+    files?: Record<string, string>;
+    compiled_js?: string;
+    compiled_css?: string;
+    design_system?: string;
+  };
 }
 
 /**

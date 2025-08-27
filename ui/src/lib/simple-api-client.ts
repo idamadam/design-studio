@@ -7,6 +7,7 @@ export interface PrototypeData {
   version_ids: string;
   files_json?: string;
   files?: Record<string, string>;
+  compiled_js?: string;
   compiled_css?: string;
   design_system?: string;
   created_at: string;
@@ -390,6 +391,20 @@ export class SimpleApiClient {
       }
       if (response.status === 401) {
         throw new Error('Authentication required');
+      }
+      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    }
+    
+    return response.json();
+  }
+
+  // Public method for accessing shared prototypes (no auth required)
+  async getPublicPrototype(id: string): Promise<PrototypeData> {
+    const response = await fetch(`${this.baseUrl}/api/public/prototypes/${id}`);
+    
+    if (!response.ok) {
+      if (response.status === 404) {
+        throw new Error('Prototype not found or is private');
       }
       throw new Error(`HTTP ${response.status}: ${response.statusText}`);
     }
