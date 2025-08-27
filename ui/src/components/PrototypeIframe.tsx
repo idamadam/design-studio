@@ -127,20 +127,24 @@ export default function PrototypeIframe({
       const moduleSystem = moduleSystemRef.current!;
       
       try {
-        // Get CSS - either from pre-compiled assets or current prototype
+        // Get CSS and theme - either from pre-compiled assets or current prototype
         let compiledCSS = '';
+        let theme = 'default';
+        
+        // Always fetch prototype to get theme information
+        const prototype = await apiClient.getPrototype(prototypeId);
+        theme = prototype.design_system || 'default';
         
         if (moduleSystem.preCompiled && moduleSystem.css) {
           compiledCSS = moduleSystem.css;
-          console.log(`[PrototypeIframe] Using pre-compiled CSS (${compiledCSS.length} chars)`);
+          console.log(`[PrototypeIframe] Using pre-compiled CSS (${compiledCSS.length} chars) with ${theme} theme`);
         } else {
-          const prototype = await apiClient.getPrototype(prototypeId);
           compiledCSS = prototype.compiled_css || '';
-          console.log(`[PrototypeIframe] Using current prototype CSS (${compiledCSS.length} chars)`);
+          console.log(`[PrototypeIframe] Using current prototype CSS (${compiledCSS.length} chars) with ${theme} theme`);
         }
         
-        // Generate HTML for iframe - same for both current and historical versions
-        const html = generateIframeHTML(moduleSystem, compiledCSS);
+        // Generate HTML for iframe with theme-specific CSS variables
+        const html = generateIframeHTML(moduleSystem, compiledCSS, theme);
         
         // Use blob URL instead of srcdoc to avoid CORS issues with external CSS
         const blob = new Blob([html], { type: 'text/html' });

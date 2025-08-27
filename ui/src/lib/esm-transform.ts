@@ -165,6 +165,74 @@ export async function transformImports(
 }
 
 /**
+ * Generate CSS variables for a specific design system theme
+ */
+function generateThemeCSS(theme: string = 'default'): string {
+  const themes = {
+    'default': {
+      '--radius': '0.625rem',
+      '--background': 'oklch(1 0 0)',
+      '--foreground': 'oklch(0.145 0 0)',
+      '--card': 'oklch(1 0 0)',
+      '--card-foreground': 'oklch(0.145 0 0)',
+      '--popover': 'oklch(1 0 0)',
+      '--popover-foreground': 'oklch(0.145 0 0)',
+      '--primary': 'oklch(0.205 0 0)',
+      '--primary-foreground': 'oklch(0.985 0 0)',
+      '--secondary': 'oklch(0.97 0 0)',
+      '--secondary-foreground': 'oklch(0.205 0 0)',
+      '--muted': 'oklch(0.97 0 0)',
+      '--muted-foreground': 'oklch(0.556 0 0)',
+      '--accent': 'oklch(0.97 0 0)',
+      '--accent-foreground': 'oklch(0.205 0 0)',
+      '--destructive': 'oklch(0.577 0.245 27.325)',
+      '--destructive-foreground': 'oklch(0.985 0 0)',
+      '--border': 'oklch(0.922 0 0)',
+      '--input': 'oklch(0.922 0 0)',
+      '--ring': 'oklch(0.708 0 0)',
+      '--chart-1': 'oklch(0.646 0.222 41.116)',
+      '--chart-2': 'oklch(0.6 0.118 184.704)',
+      '--chart-3': 'oklch(0.398 0.07 227.392)',
+      '--chart-4': 'oklch(0.828 0.189 84.429)',
+      '--chart-5': 'oklch(0.769 0.188 70.08)',
+    },
+    'kaizen': {
+      '--radius': '0.375rem',
+      '--background': 'oklch(0.986 0 0)',
+      '--foreground': 'oklch(0.191 0 0)',
+      '--card': 'oklch(0.986 0 0)',
+      '--card-foreground': 'oklch(0.191 0 0)',
+      '--popover': 'oklch(0.986 0 0)',
+      '--popover-foreground': 'oklch(0.191 0 0)',
+      '--primary': 'oklch(0.417 0.176 279.321)', // Culture Amp purple
+      '--primary-foreground': 'oklch(0.986 0 0)',
+      '--secondary': 'oklch(0.951 0 0)',
+      '--secondary-foreground': 'oklch(0.191 0 0)',
+      '--muted': 'oklch(0.951 0 0)',
+      '--muted-foreground': 'oklch(0.478 0 0)',
+      '--accent': 'oklch(0.417 0.176 279.321)',
+      '--accent-foreground': 'oklch(0.986 0 0)',
+      '--destructive': 'oklch(0.577 0.245 27.325)',
+      '--destructive-foreground': 'oklch(0.986 0 0)',
+      '--border': 'oklch(0.882 0 0)',
+      '--input': 'oklch(0.882 0 0)',
+      '--ring': 'oklch(0.417 0.176 279.321)',
+      '--chart-1': 'oklch(0.417 0.176 279.321)',
+      '--chart-2': 'oklch(0.646 0.222 41.116)',
+      '--chart-3': 'oklch(0.6 0.118 184.704)',
+      '--chart-4': 'oklch(0.398 0.07 227.392)',
+      '--chart-5': 'oklch(0.828 0.189 84.429)',
+    }
+  };
+
+  const selectedTheme = themes[theme as keyof typeof themes] || themes.default;
+  
+  return Object.entries(selectedTheme)
+    .map(([key, value]) => `    ${key}: ${value};`)
+    .join('\n');
+}
+
+/**
  * Resolve relative import paths
  */
 function resolveRelativePath(
@@ -448,7 +516,7 @@ export async function createModuleSystem(prototypeId: string): Promise<ModuleSys
 /**
  * Generate HTML for iframe with bundled JavaScript and CSS
  */
-export function generateIframeHTML(moduleSystem: ModuleSystem, compiledCSS?: string): string {
+export function generateIframeHTML(moduleSystem: ModuleSystem, compiledCSS?: string, theme?: string): string {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -465,35 +533,60 @@ export function generateIframeHTML(moduleSystem: ModuleSystem, compiledCSS?: str
   
   <!-- Compiled Tailwind CSS (inline for CORS-free loading) -->
   <style>
-    ${compiledCSS || `
-      /* CSS Variables for shadcn/ui components */
+    /* CSS Variables for shadcn/ui components - ${theme || 'default'} theme */
+    :root {
+${generateThemeCSS(theme)}
+    }
+
+    /* Tailwind CSS variable mappings */
+    @supports (color: oklch(1 0 0)) {
       :root {
-        --radius: 0.625rem;
-        --background: oklch(1 0 0);
-        --foreground: oklch(0.145 0 0);
-        --card: oklch(1 0 0);
-        --card-foreground: oklch(0.145 0 0);
-        --popover: oklch(1 0 0);
-        --popover-foreground: oklch(0.145 0 0);
-        --primary: oklch(0.205 0 0);
-        --primary-foreground: oklch(0.985 0 0);
-        --secondary: oklch(0.97 0 0);
-        --secondary-foreground: oklch(0.205 0 0);
-        --muted: oklch(0.97 0 0);
-        --muted-foreground: oklch(0.556 0 0);
-        --accent: oklch(0.97 0 0);
-        --accent-foreground: oklch(0.205 0 0);
-        --destructive: oklch(0.577 0.245 27.325);
-        --destructive-foreground: oklch(0.985 0 0);
-        --border: oklch(0.922 0 0);
-        --input: oklch(0.922 0 0);
-        --ring: oklch(0.708 0 0);
-        --chart-1: oklch(0.646 0.222 41.116);
-        --chart-2: oklch(0.6 0.118 184.704);
-        --chart-3: oklch(0.398 0.07 227.392);
-        --chart-4: oklch(0.828 0.189 84.429);
-        --chart-5: oklch(0.769 0.188 70.08);
+        --color-background: var(--background);
+        --color-foreground: var(--foreground);
+        --color-card: var(--card);
+        --color-card-foreground: var(--card-foreground);
+        --color-popover: var(--popover);
+        --color-popover-foreground: var(--popover-foreground);
+        --color-primary: var(--primary);
+        --color-primary-foreground: var(--primary-foreground);
+        --color-secondary: var(--secondary);
+        --color-secondary-foreground: var(--secondary-foreground);
+        --color-muted: var(--muted);
+        --color-muted-foreground: var(--muted-foreground);
+        --color-accent: var(--accent);
+        --color-accent-foreground: var(--accent-foreground);
+        --color-destructive: var(--destructive);
+        --color-destructive-foreground: var(--destructive-foreground);
+        --color-border: var(--border);
+        --color-input: var(--input);
+        --color-ring: var(--ring);
+        --radius-sm: calc(var(--radius) - 4px);
+        --radius-md: calc(var(--radius) - 2px);
+        --radius-lg: var(--radius);
+        --radius-xl: calc(var(--radius) + 4px);
       }
+    }
+    
+    /* Fallback CSS if compilation failed */
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--background, #fafafa);
+      color: var(--foreground, #333);
+    }
+    
+    #root {
+      min-height: 100vh;
+      width: 100%;
+    }
+    
+    * {
+      box-sizing: border-box;
+    }
+
+    ${compiledCSS || `
+      /* Basic fallback styles if no compiled CSS */
 
       /* Tailwind CSS variable mappings */
       @supports (color: oklch(1 0 0)) {

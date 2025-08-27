@@ -7,6 +7,7 @@ export class CreationService {
    */
   async create(
     idea: string,
+    theme: string = 'default',
     onProgress?: CreationProgress
   ): Promise<CreationResult> {
     if (!idea.trim()) {
@@ -127,7 +128,7 @@ export class CreationService {
             messages: [...messages]
           };
         }
-      });
+      }, theme);
       
       return result;
     } catch (error) {

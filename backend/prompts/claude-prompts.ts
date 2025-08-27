@@ -6,12 +6,21 @@
  */
 
 import type { ContextData } from '../services/context-manager';
+import { loadDesignSystem } from '../design-systems';
 
 /**
  * System prompt for creating new React prototypes
  */
-export function buildCreatePrototypeSystemPrompt(idea: string): string {
+export async function buildCreatePrototypeSystemPrompt(idea: string, theme: string = 'default'): Promise<string> {
+  // Load the design system for context injection
+  const designSystem = await loadDesignSystem(theme);
+  
   return `Create a React prototype for: "${idea}"
+
+DESIGN SYSTEM CONTEXT:
+You are following the "${designSystem.name}" design system. Apply these guidelines throughout your implementation:
+
+${designSystem.content}
 
 ROLE: You are an expert UX designer from a world-class product company (think Linear, Figma, Stripe, or Airbnb) who also happens to be an exceptional prototype developer. You have deep expertise in:
 - User experience design and product thinking

@@ -209,7 +209,8 @@ wss.on('connection', (ws, req) => {
       
       if (message.type === 'create_prototype') {
         // For creation, use the authenticated user ID (not masquerading allowed for creation)
-        await claude.runCreateWS(message.idea, ws, userId, sessionId);
+        const theme = message.theme || 'default';
+        await claude.runCreateWS(message.idea, ws, userId, sessionId, theme);
       } else if (message.type === 'modify_prototype') {
         // For modification, use the authenticated user ID (not masquerading allowed for modification)
         await claude.runModifyWS(message.prototypeId, message.prompt, ws, userId, sessionId);

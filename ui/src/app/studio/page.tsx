@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useAuthReady } from '@/components/AuthenticatedApiProvider';
 import { apiClient, PrototypeData } from '@/lib/simple-api-client';
 import { Button } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Send } from 'lucide-react';
 
 export default function StudioPage() {
@@ -17,6 +18,7 @@ export default function StudioPage() {
   const [healthStatus, setHealthStatus] = useState<string | null>(null);
   const [checkingHealth, setCheckingHealth] = useState(false);
   const [charCount, setCharCount] = useState(0);
+  const [selectedTheme, setSelectedTheme] = useState<string>('default');
   const router = useRouter();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const { isAuthReady } = useAuthReady();
@@ -102,8 +104,8 @@ export default function StudioPage() {
       return;
     }
 
-    // Immediately navigate to creation page
-    router.push(`/prototype/creating?idea=${encodeURIComponent(idea.trim())}`);
+    // Immediately navigate to creation page with theme
+    router.push(`/prototype/creating?idea=${encodeURIComponent(idea.trim())}&theme=${selectedTheme}`);
   };
 
   const handleExampleClick = (example: string) => {
@@ -215,7 +217,7 @@ export default function StudioPage() {
                   </div>
                 )}
 
-                <div className="flex items-center">
+                <div className="flex items-center gap-3">
                   {/* Suggested Prompts - Show on left when not typing */}
                   <div className="flex flex-wrap gap-4 flex-1">
                     {!idea.trim() && exampleIdeas.slice(0, 3).map((example, index) => (
@@ -228,6 +230,25 @@ export default function StudioPage() {
                       </button>
                     ))}
                   </div>
+
+                  {/* Theme selector - subtle, secondary */}
+                  <Select value={selectedTheme} onValueChange={setSelectedTheme}>
+                    <SelectTrigger className="w-[160px] h-12 border-neutral-200 text-sm text-neutral-600 bg-white/80 backdrop-blur-sm">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="default">
+                        <div>
+                          <div className="font-medium">Default</div>
+                        </div>
+                      </SelectItem>
+                      <SelectItem value="kaizen">
+                        <div>
+                          <div className="font-medium">Kaizen</div>
+                        </div>
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
                   
                   <Button
                     type="submit"

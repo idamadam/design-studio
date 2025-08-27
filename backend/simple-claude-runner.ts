@@ -57,8 +57,9 @@ export class SimpleClaudeRunner {
     systemPrompt: string;
     parentVersionId?: string | null;
     context?: any;
+    theme?: string;
   }): void {
-    const { operation, prompt, prototypeId, userId, sessionId, tempDir, systemPrompt, parentVersionId, context } = params;
+    const { operation, prompt, prototypeId, userId, sessionId, tempDir, systemPrompt, parentVersionId, context, theme } = params;
     
     this.operationState = {
       runId: randomUUID(),
@@ -81,6 +82,7 @@ export class SimpleClaudeRunner {
       // User context
       userId,
       sessionId,
+      theme,
       
       // Operation results
       success: false,
@@ -178,8 +180,9 @@ export class SimpleClaudeRunner {
     ws: WebSocket;
     userId?: string | null;
     sessionId?: string | null;
+    theme?: string;
   }): Promise<string | void> {
-    const { operation, prompt, prototypeId, ws, userId, sessionId } = params;
+    const { operation, prompt, prototypeId, ws, userId, sessionId, theme } = params;
     
     this.log(`🔌 [WS] WebSocket ${operation} started`);
 
@@ -217,7 +220,7 @@ export class SimpleClaudeRunner {
       }
     } else {
       // Create operation
-      systemPrompt = buildCreatePrototypeSystemPrompt(prompt);
+      systemPrompt = await buildCreatePrototypeSystemPrompt(prompt, theme || 'default');
     }
 
     // Initialize operation state
@@ -230,7 +233,8 @@ export class SimpleClaudeRunner {
       tempDir,
       systemPrompt,
       parentVersionId,
-      context
+      context,
+      theme
     });
 
     // Initialize message tracking for this operation
@@ -320,9 +324,9 @@ export class SimpleClaudeRunner {
             
             // Save to database
             if (operation === 'create') {
-              versionId = await this.storageService.savePrototype(id, prompt, mainCode, undefined, allFiles, compiled, this.operationState!.finalResponse, prompt, this.operationState!.userId || undefined);
+              versionId = await this.storageService.savePrototype(id, prompt, mainCode, undefined, allFiles, compiled, this.operationState!.finalResponse, prompt, this.operationState!.userId || undefined, this.operationState!.theme);
             } else {
-              versionId = await this.storageService.addPrototypeVersion(prototypeId!, prompt, allFiles, compiled, this.operationState!.finalResponse);
+              versionId = await this.storageService.addPrototypeVersion(prototypeId!, prompt, allFiles, compiled, this.operationState!.finalResponse, this.operationState!.theme);
             }
             
             // Update operation state with version ID
@@ -412,13 +416,14 @@ export class SimpleClaudeRunner {
   }
 
   // Legacy API methods for backward compatibility
-  async runCreateWS(idea: string, ws: WebSocket, userId?: string | null, sessionId?: string | null): Promise<string> {
+  async runCreateWS(idea: string, ws: WebSocket, userId?: string | null, sessionId?: string | null, theme?: string): Promise<string> {
     const result = await this.runOperation({
       operation: 'create',
       prompt: idea,
       ws,
       userId,
-      sessionId
+      sessionId,
+      theme
     });
     return result as string;
   }

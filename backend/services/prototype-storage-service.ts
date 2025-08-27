@@ -23,13 +23,14 @@ export class PrototypeStorageService {
     compiled?: {js: string, css: string}, 
     finalResponse?: string, 
     prompt?: string,
-    userId?: string
+    userId?: string,
+    designSystem?: string
   ): Promise<string> {
     const { SimpleDatabase } = await import('../simple-database');
     const db = new SimpleDatabase(); // Will use DB_PATH env var if set
     
     try {
-      const versionId = await db.savePrototype(id, title, code, description, files, compiled, finalResponse, prompt, userId);
+      const versionId = await db.savePrototype(id, title, code, description, files, compiled, finalResponse, prompt, userId, designSystem);
       this.log('💾 [Storage] Saved new prototype:', { id, title, versionId, userId });
       return versionId;
     } finally {
@@ -61,13 +62,14 @@ export class PrototypeStorageService {
     prompt: string, 
     files: Record<string, string>, 
     compiled?: {js: string, css: string}, 
-    finalResponse?: string
+    finalResponse?: string,
+    designSystem?: string
   ): Promise<string> {
     const { SimpleDatabase } = await import('../simple-database');
     const db = new SimpleDatabase(); // Will use DB_PATH env var if set
     
     try {
-      const versionId = await db.addPrototypeVersion(prototypeId, prompt, files, compiled, finalResponse);
+      const versionId = await db.addPrototypeVersion(prototypeId, prompt, files, compiled, finalResponse, designSystem);
       this.log('📝 [Storage] Added prototype version:', { prototypeId, versionId });
       return versionId;
     } finally {

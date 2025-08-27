@@ -96,6 +96,7 @@ function AuthenticatedPrototypePage() {
   // Creation mode state
   const isCreating = prototypeId === 'creating' && !actualPrototypeId;
   const creationIdea = searchParams.get('idea') || '';
+  const creationTheme = searchParams.get('theme') || 'default';
   const creating = hookCreating;
   
   // Use actualPrototypeId if we have it (after creation), otherwise use the URL parameter
@@ -138,7 +139,7 @@ function AuthenticatedPrototypePage() {
       return;
     }
 
-    await createPrototype(creationIdea, async (result) => {
+    await createPrototype(creationIdea, creationTheme, async (result) => {
       if (result.success && result.prototypeId) {
         // 1. Clear errors immediately
         setLastError(null);

@@ -8,6 +8,7 @@ export interface PrototypeData {
   files_json?: string;
   files?: Record<string, string>;
   compiled_css?: string;
+  design_system?: string;
   created_at: string;
   updated_at: string;
   last_modified?: string;
@@ -197,8 +198,8 @@ export class SimpleApiClient {
     return headers;
   }
 
-  async createPrototype(idea: string, onUpdate: (event: StreamEvent) => void): Promise<string> {
-    return this.handleWebSocket('create_prototype', { idea }, onUpdate);
+  async createPrototype(idea: string, onUpdate: (event: StreamEvent) => void, theme?: string): Promise<string> {
+    return this.handleWebSocket('create_prototype', { idea, theme: theme || 'default' }, onUpdate);
   }
 
   async modifyPrototype(id: string, prompt: string, onUpdate: (event: StreamEvent) => void): Promise<void> {
