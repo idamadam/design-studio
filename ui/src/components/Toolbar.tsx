@@ -7,15 +7,17 @@ import { Badge } from "./ui/badge";
 import { ChevronRight, Home, Palette, Maximize, Minimize } from "lucide-react";
 // TODO: Re-implement getPrototype function when needed
 import ViewportControls, { ViewportSize } from "./ViewportControls";
+import MasqueradeDropdown from "./MasqueradeDropdown";
 
 interface ToolbarProps {
   onViewportChange?: (viewport: ViewportSize) => void;
   currentViewport?: ViewportSize;
   onFullscreenToggle?: () => void;
   isFullscreen?: boolean;
+  onMasqueradeChange?: (userId: string | null) => void;
 }
 
-export default function Toolbar({ onViewportChange, currentViewport, onFullscreenToggle, isFullscreen }: ToolbarProps) {
+export default function Toolbar({ onViewportChange, currentViewport, onFullscreenToggle, isFullscreen, onMasqueradeChange }: ToolbarProps) {
   const pathname = usePathname();
   const isPrototypePage = pathname.startsWith("/prototype/");
   const isIterationPage = pathname.split("/").length === 4 && pathname.split("/")[3] !== "compare";
@@ -64,6 +66,8 @@ export default function Toolbar({ onViewportChange, currentViewport, onFullscree
                 </Link>
               </Button>
             )}
+            
+            <MasqueradeDropdown onMasqueradeChange={onMasqueradeChange} />
             
             <div className="h-8 w-8 rounded-full bg-neutral-100 flex items-center justify-center">
               <span className="text-sm font-medium text-neutral-600">D</span>
@@ -120,6 +124,8 @@ export default function Toolbar({ onViewportChange, currentViewport, onFullscree
             )}
             
             <div className="flex items-center space-x-2">
+              <MasqueradeDropdown onMasqueradeChange={onMasqueradeChange} />
+              
               <div className="h-8 w-8 rounded-full bg-neutral-100 flex items-center justify-center">
                 <span className="text-sm font-medium text-neutral-600">D</span>
               </div>

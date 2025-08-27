@@ -8,6 +8,9 @@ declare module 'express-serve-static-core' {
       userId: string;
       sessionId: string;
       orgId?: string;
+      isAdmin: boolean;
+      effectiveUserId: string;
+      isMasquerading: boolean;
     };
   }
 }
@@ -69,16 +72,34 @@ export const requireAuth = async (req: Request, res: Response, next: NextFunctio
         return;
       }
 
+      // Check if user is admin based on environment variable
+      const adminUserIds = process.env.ADMIN_USER_IDS?.split(',') || [];
+      const isAdmin = adminUserIds.includes(userId);
+      
+      // Handle admin masquerading
+      const masqueradeUserId = req.query.as_user as string;
+      const isMasquerading = !!(isAdmin && masqueradeUserId && masqueradeUserId !== userId);
+      const effectiveUserId = isMasquerading ? masqueradeUserId : userId;
+      
+      // Debug logging for masquerade
+      if (masqueradeUserId) {
+        console.log(`🎭 Auth middleware - masquerade request: ${masqueradeUserId}, isAdmin: ${isAdmin}, isMasquerading: ${isMasquerading}`);
+      }
+
       // Add auth context to request for use in route handlers
       req.auth = {
         userId,
         sessionId,
         orgId,
+        isAdmin,
+        effectiveUserId,
+        isMasquerading,
       };
 
       // Log successful authentication (for debugging)
       const timestamp = new Date().toISOString();
-      console.log(`✅ [${timestamp}] Authenticated user: ${userId} - ${req.method} ${req.path}`);
+      const masqueradeInfo = isMasquerading ? ` (masquerading as ${masqueradeUserId})` : '';
+      console.log(`✅ [${timestamp}] Authenticated user: ${userId}${masqueradeInfo} - ${req.method} ${req.path}`);
 
       next();
     } catch (tokenError: unknown) {

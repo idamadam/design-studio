@@ -77,18 +77,67 @@ const warn = (...args: unknown[]): void => {
   if (!isTestEnvironment) console.warn(...args);
 };
 
+export interface UserInfo {
+  user_id: string;
+  prototype_count: number;
+  last_activity: string;
+}
+
 export class SimpleApiClient {
   private baseUrl: string;
   private getToken: (() => Promise<string | null>) | null = null;
+  private masqueradeUserId: string | null = null;
 
   constructor() {
     // Smart API URL detection
     this.baseUrl = this.getApiUrl();
+    
+    // Restore masquerade state from localStorage
+    if (typeof window !== 'undefined') {
+      const savedMasqueradeUserId = localStorage.getItem('masquerade_user_id');
+      if (savedMasqueradeUserId && savedMasqueradeUserId !== 'null') {
+        this.masqueradeUserId = savedMasqueradeUserId;
+        log(`🎭 Restored masquerade state: ${savedMasqueradeUserId}`);
+      }
+    }
   }
 
   // Set the token provider function (will be called from React components)
   setTokenProvider(tokenProvider: (() => Promise<string | null>) | null) {
     this.getToken = tokenProvider;
+  }
+
+  // Masquerading functionality
+  setMasqueradeUser(userId: string | null) {
+    this.masqueradeUserId = userId;
+    
+    // Persist masquerade state to localStorage
+    if (typeof window !== 'undefined') {
+      if (userId) {
+        localStorage.setItem('masquerade_user_id', userId);
+      } else {
+        localStorage.removeItem('masquerade_user_id');
+      }
+    }
+    
+    log(`🎭 ${userId ? `Now masquerading as: ${userId}` : 'Stopped masquerading'}`);
+  }
+
+  getMasqueradeUser(): string | null {
+    return this.masqueradeUserId;
+  }
+
+  isMasquerading(): boolean {
+    return this.masqueradeUserId !== null;
+  }
+
+  // Helper to add masquerade parameter to URLs
+  private addMasqueradeParam(url: string): string {
+    if (!this.masqueradeUserId) return url;
+    
+    const urlObj = new URL(url, this.baseUrl);
+    urlObj.searchParams.set('as_user', this.masqueradeUserId);
+    return urlObj.toString();
   }
 
   private getApiUrl(): string {
@@ -277,7 +326,8 @@ export class SimpleApiClient {
 
   async getAllPrototypes(): Promise<PrototypeData[]> {
     const headers = await this.getAuthHeaders();
-    return this.fetchWithRetry<PrototypeData[]>(`${this.baseUrl}/api/prototypes`, { headers });
+    const url = this.addMasqueradeParam(`${this.baseUrl}/api/prototypes`);
+    return this.fetchWithRetry<PrototypeData[]>(url, { headers });
   }
 
   // Helper method to add retry logic to fetch requests
@@ -328,7 +378,8 @@ export class SimpleApiClient {
 
   async getPrototype(id: string): Promise<PrototypeData> {
     const headers = await this.getAuthHeaders();
-    const response = await fetch(`${this.baseUrl}/api/prototypes/${id}`, {
+    const url = this.addMasqueradeParam(`${this.baseUrl}/api/prototypes/${id}`);
+    const response = await fetch(url, {
       headers
     });
     
@@ -511,6 +562,30 @@ export class SimpleApiClient {
       modules: data.modules,
       css: data.css
     };
+  }
+
+  // Admin: Get all users for masquerade dropdown (admin only)
+  async getAllUsers(): Promise<UserInfo[]> {
+    log(`🔐 Getting all users (admin only)`);
+    
+    const headers = await this.getAuthHeaders();
+    const response = await fetch(`${this.baseUrl}/api/admin/users`, {
+      headers
+    });
+    
+    if (!response.ok) {
+      if (response.status === 401) {
+        throw new Error('Authentication required');
+      }
+      if (response.status === 403) {
+        throw new Error('Admin access required');
+      }
+      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    }
+    
+    const users = await response.json();
+    log(`✅ Retrieved ${users.length} users`);
+    return users;
   }
 
   // Health check method for connectivity testing

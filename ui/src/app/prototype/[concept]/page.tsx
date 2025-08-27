@@ -377,6 +377,11 @@ function AuthenticatedPrototypePage() {
         prototype={prototype}
         viewport={viewport}
         setViewport={setViewport}
+        prototypeId={effectivePrototypeId}
+        currentVersionId={prototype?.current_version_id}
+        viewingVersionId={viewingVersionId}
+        refreshTrigger={iframeRefreshKey}
+        onVersionSelect={handleVersionSwitch}
       />
 
       {/* Main Content - Seamless chrome layout */}
