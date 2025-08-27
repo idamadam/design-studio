@@ -320,7 +320,7 @@ export class SimpleClaudeRunner {
             
             // Save to database
             if (operation === 'create') {
-              versionId = await this.storageService.savePrototype(id, prompt, mainCode, undefined, allFiles, compiled, this.operationState!.finalResponse, prompt);
+              versionId = await this.storageService.savePrototype(id, prompt, mainCode, undefined, allFiles, compiled, this.operationState!.finalResponse, prompt, this.operationState!.userId || undefined);
             } else {
               versionId = await this.storageService.addPrototypeVersion(prototypeId!, prompt, allFiles, compiled, this.operationState!.finalResponse);
             }

@@ -56,9 +56,9 @@ app.get('/health', (_req, res) => {
 // See WebSocket connection handling below for streaming operations
 
 // List all prototypes (PROTECTED)
-app.get('/api/prototypes', requireAuth, async (_req, res) => {
+app.get('/api/prototypes', requireAuth, async (req, res) => {
   try {
-    const prototypes = await db.getAllPrototypes();
+    const prototypes = await db.getAllPrototypes(req.auth?.effectiveUserId);
     return res.json(prototypes);
   } catch (error) {
     console.error('Failed to get prototypes:', error);
@@ -69,7 +69,7 @@ app.get('/api/prototypes', requireAuth, async (_req, res) => {
 // Get single prototype (PROTECTED)
 app.get('/api/prototypes/:id', requireAuth, async (req, res) => {
   try {
-    const prototype = await db.getPrototype(req.params.id);
+    const prototype = await db.getPrototype(req.params.id, req.auth?.effectiveUserId);
     
     if (!prototype) {
       return res.status(404).json({ error: 'Prototype not found' });
@@ -156,6 +156,22 @@ app.get('/api/versions/:id/compiled', requireAuth, async (req, res) => {
   }
 });
 
+// Get all users for admin masquerade dropdown (ADMIN ONLY)
+app.get('/api/admin/users', requireAuth, async (req, res) => {
+  try {
+    // Check if user is admin
+    if (!req.auth?.isAdmin) {
+      return res.status(403).json({ error: 'Admin access required' });
+    }
+    
+    const users = await db.getAllUsers();
+    return res.json(users);
+  } catch (error) {
+    console.error('Failed to get users:', error);
+    return res.status(500).json({ error: 'Failed to get users' });
+  }
+});
+
 const PORT = parseInt(process.env.PORT || '3001', 10);
 
 // Create HTTP server with WebSocket support
@@ -192,8 +208,10 @@ wss.on('connection', (ws, req) => {
       }
       
       if (message.type === 'create_prototype') {
+        // For creation, use the authenticated user ID (not masquerading allowed for creation)
         await claude.runCreateWS(message.idea, ws, userId, sessionId);
       } else if (message.type === 'modify_prototype') {
+        // For modification, use the authenticated user ID (not masquerading allowed for modification)
         await claude.runModifyWS(message.prototypeId, message.prompt, ws, userId, sessionId);
       } else if (message.type === 'retry_with_error') {
         // Handle retry with error context for intelligent fixes

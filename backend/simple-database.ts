@@ -43,6 +43,7 @@ export class SimpleDatabase {
         id TEXT PRIMARY KEY,
         title TEXT NOT NULL,
         description TEXT,
+        user_id TEXT,
         current_version_id TEXT,
         version_count INTEGER DEFAULT 0,
         version_ids TEXT DEFAULT '[]',
@@ -186,18 +187,63 @@ export class SimpleDatabase {
     } catch (error) {
       console.error('Migration error (populate final_response):', error);
     }
+
+    // Migration: Add user_id column to prototypes if it doesn't exist
+    try {
+      this.db.exec(`ALTER TABLE prototypes ADD COLUMN user_id TEXT;`);
+      if (process.env.NODE_ENV !== 'test') {
+        console.log('📄 Added user_id column to prototypes table');
+      }
+    } catch (error) {
+      // Column already exists, ignore error
+      if (!(error as Error).message.includes('duplicate column name')) {
+        console.error('Migration error (add user_id):', error);
+      }
+    }
+
+    // Migration: Populate user_id for existing prototypes using admin user ID
+    try {
+      const adminUserIds = process.env.ADMIN_USER_IDS?.split(',') || [];
+      const defaultUserId = adminUserIds[0]; // Use first admin as default owner
+
+      if (defaultUserId) {
+        const result = this.db.prepare(`
+          UPDATE prototypes 
+          SET user_id = ? 
+          WHERE user_id IS NULL
+        `).run(defaultUserId);
+        
+        if (process.env.NODE_ENV !== 'test' && (result as any).changes > 0) {
+          console.log(`📄 Assigned ${(result as any).changes} existing prototypes to admin user: ${defaultUserId}`);
+        }
+      } else {
+        console.warn('⚠️  No ADMIN_USER_IDS configured - existing prototypes will remain unassigned');
+      }
+    } catch (error) {
+      console.error('Migration error (populate user_id):', error);
+    }
+
+    // Migration: Add index on user_id column after column is added
+    try {
+      this.db.exec(`CREATE INDEX IF NOT EXISTS idx_prototypes_user ON prototypes(user_id);`);
+      if (process.env.NODE_ENV !== 'test') {
+        console.log('📄 Added index on prototypes.user_id column');
+      }
+    } catch (error) {
+      console.error('Migration error (add user_id index):', error);
+    }
   }
 
-  async savePrototype(id: string, title: string, code: string, description?: string, files?: Record<string, string>, compiled?: {js: string, css: string}, finalResponse?: string, prompt?: string): Promise<string> {
+  async savePrototype(id: string, title: string, code: string, description?: string, files?: Record<string, string>, compiled?: {js: string, css: string}, finalResponse?: string, prompt?: string, userId?: string): Promise<string> {
     // Convert single code to files format if no files provided
     const finalFiles = files || { 'App.tsx': code };
     const versionId = randomUUID();
     
     // Step 1: Create prototype metadata without current_version_id (to avoid FK constraint)
     this.db.prepare(`
-      INSERT INTO prototypes (id, title, description, created_at, updated_at)
-      VALUES (?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-    `).run(id, title, description || '');
+      INSERT INTO prototypes (id, title, description, user_id, created_at, updated_at)
+      VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+    `).run(id, title, description || '', userId);
     
     // Step 2: Create initial version with compiled assets
     this.db.prepare(`
@@ -232,28 +278,53 @@ export class SimpleDatabase {
     return versionId;
   }
 
-  async getPrototype(id: string): Promise<any> {
-    const stmt = this.db.prepare(`
-      SELECT p.*, f.files_json, f.compiled_js, f.compiled_css, f.compilation_timestamp, f.created_at as last_modified, f.prompt as last_prompt
-      FROM prototypes p
-      JOIN prototype_files f ON p.current_version_id = f.id
-      WHERE p.id = ?
-    `);
+  async getPrototype(id: string, userId?: string): Promise<any> {
+    let stmt: any;
+    let result: any;
     
-    const result = stmt.get(id) as any;
+    if (userId) {
+      stmt = this.db.prepare(`
+        SELECT p.*, f.files_json, f.compiled_js, f.compiled_css, f.compilation_timestamp, f.created_at as last_modified, f.prompt as last_prompt
+        FROM prototypes p
+        JOIN prototype_files f ON p.current_version_id = f.id
+        WHERE p.id = ? AND p.user_id = ?
+      `);
+      result = stmt.get(id, userId) as any;
+    } else {
+      // Fallback for backward compatibility - no user filtering
+      stmt = this.db.prepare(`
+        SELECT p.*, f.files_json, f.compiled_js, f.compiled_css, f.compilation_timestamp, f.created_at as last_modified, f.prompt as last_prompt
+        FROM prototypes p
+        JOIN prototype_files f ON p.current_version_id = f.id
+        WHERE p.id = ?
+      `);
+      result = stmt.get(id) as any;
+    }
+    
     if (result && result.files_json) {
       result.files = JSON.parse(result.files_json);
     }
     return result;
   }
 
-  async getAllPrototypes(): Promise<any[]> {
-    const stmt = this.db.prepare(`
-      SELECT id, title, description, version_count, created_at, updated_at 
-      FROM prototypes 
-      ORDER BY updated_at DESC
-    `);
-    return stmt.all();
+  async getAllPrototypes(userId?: string): Promise<any[]> {
+    if (userId) {
+      const stmt = this.db.prepare(`
+        SELECT id, title, description, version_count, created_at, updated_at 
+        FROM prototypes 
+        WHERE user_id = ?
+        ORDER BY updated_at DESC
+      `);
+      return stmt.all(userId);
+    } else {
+      // Fallback for backward compatibility - return all prototypes
+      const stmt = this.db.prepare(`
+        SELECT id, title, description, version_count, created_at, updated_at 
+        FROM prototypes 
+        ORDER BY updated_at DESC
+      `);
+      return stmt.all();
+    }
   }
 
 
@@ -474,7 +545,7 @@ export class SimpleDatabase {
     success: boolean;
     final_response: string;
   }>> {
-    const results = await this.db.prepare(`
+    const results = this.db.prepare(`
       WITH versioned_runs AS (
         SELECT 
           lr.prompt, 
@@ -516,7 +587,7 @@ export class SimpleDatabase {
     const currentVersionId = prototypeResult?.current_version_id;
     
     // Get all versions from prototype_files with sequential numbering
-    const versions = await this.db.prepare(`
+    const versions = this.db.prepare(`
       SELECT 
         pf.id,
         pf.prompt,
@@ -548,6 +619,22 @@ export class SimpleDatabase {
       versions: formattedVersions,
       has_fallback_versions: hasFallbackVersions
     };
+  }
+
+  // Get all unique users for admin masquerade dropdown
+  async getAllUsers(): Promise<Array<{user_id: string, prototype_count: number, last_activity: string}>> {
+    const stmt = this.db.prepare(`
+      SELECT 
+        user_id,
+        COUNT(*) as prototype_count,
+        MAX(updated_at) as last_activity
+      FROM prototypes 
+      WHERE user_id IS NOT NULL
+      GROUP BY user_id
+      ORDER BY last_activity DESC
+    `);
+    
+    return stmt.all() as Array<{user_id: string, prototype_count: number, last_activity: string}>;
   }
 
   close(): void {

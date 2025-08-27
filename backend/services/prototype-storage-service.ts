@@ -22,14 +22,15 @@ export class PrototypeStorageService {
     files?: Record<string, string>, 
     compiled?: {js: string, css: string}, 
     finalResponse?: string, 
-    prompt?: string
+    prompt?: string,
+    userId?: string
   ): Promise<string> {
     const { SimpleDatabase } = await import('../simple-database');
     const db = new SimpleDatabase(); // Will use DB_PATH env var if set
     
     try {
-      const versionId = await db.savePrototype(id, title, code, description, files, compiled, finalResponse, prompt);
-      this.log('💾 [Storage] Saved new prototype:', { id, title, versionId });
+      const versionId = await db.savePrototype(id, title, code, description, files, compiled, finalResponse, prompt, userId);
+      this.log('💾 [Storage] Saved new prototype:', { id, title, versionId, userId });
       return versionId;
     } finally {
       db.close();
