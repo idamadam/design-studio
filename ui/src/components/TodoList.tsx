@@ -37,7 +37,7 @@ export default function TodoList({ todos, className = '' }: TodoListProps) {
           </div>
         );
       case 'in_progress':
-        return <div className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full" />;
+        return <div className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />;
       case 'pending':
         return (
           <div className="w-4 h-4 border-2 border-neutral-300 rounded-full transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] hover:border-blue-400 hover:bg-blue-50 cursor-pointer" />
@@ -72,6 +72,11 @@ export default function TodoList({ todos, className = '' }: TodoListProps) {
         @keyframes fadeIn {
           from { opacity: 0; transform: translateY(4px); }
           to { opacity: 1; transform: translateY(0); }
+        }
+        
+        @keyframes spin {
+          from { transform: rotate(0deg); }
+          to { transform: rotate(360deg); }
         }
       `}</style>
       <div className={`bg-white border border-neutral-200 rounded-xl max-w-full overflow-hidden ${className}`}>
