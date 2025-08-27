@@ -12,7 +12,7 @@ export type TransitionState = 'streaming' | 'preparing' | 'transforming' | 'comp
 
 export interface OutputPanelRef {
   refreshHistory: () => Promise<void>;
-  startTransition: (cleanup?: () => void) => Promise<void>;
+  startTransition: (cleanup?: () => void, overridePrototypeId?: string) => Promise<void>;
 }
 
 interface OutputPanelProps {
@@ -76,11 +76,12 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
   const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
   // Preload history data without updating UI (for smooth transitions)
-  const preloadHistory = useCallback(async () => {
-    if (!prototypeId) return [];
+  const preloadHistory = useCallback(async (overrideId?: string) => {
+    const targetId = overrideId || prototypeId;
+    if (!targetId) return [];
     
     try {
-      const historyData = await apiClient.getConversationHistory(prototypeId);
+      const historyData = await apiClient.getConversationHistory(targetId);
       return historyData.versions;
     } catch (error) {
       console.error('Failed to preload conversation history:', error);
@@ -89,14 +90,14 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
   }, [prototypeId]);
 
   // Staged transition implementation
-  const startTransition = useCallback(async (cleanup?: () => void) => {
+  const startTransition = useCallback(async (cleanup?: () => void, overridePrototypeId?: string) => {
     const reducedMotion = prefersReducedMotion();
     
     if (reducedMotion) {
       // Skip animations for users who prefer reduced motion
       setAriaAnnouncement('Processing complete, updating conversation history');
       setTransitionState('transforming');
-      const newHistory = await preloadHistory();
+      const newHistory = await preloadHistory(overridePrototypeId);
       setTransitionState('complete');
       setConversationHistory(newHistory);
       
@@ -123,7 +124,7 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
     setAriaAnnouncement('Processing complete, transitioning to final view');
     setTransitionState('transforming');
     // Preload history data during this stage
-    const newHistory = await preloadHistory();
+    const newHistory = await preloadHistory(overridePrototypeId);
     await sleep(500);
     
     // Stage 3: Completion (800-1000ms)
@@ -178,7 +179,7 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
   };
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 overflow-hidden pb-32">
+    <div className="flex-1 flex flex-col min-h-0 overflow-hidden pb-24">
       {/* Clear button - only show when there are streaming messages and not active */}
       {!modifying && !creating && messages.length > 0 && !isCreating && transitionState !== 'complete' && (
         <div className="flex justify-end mb-3 flex-shrink-0">
@@ -236,11 +237,21 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
               transitionState === 'preparing' && "opacity-70",
               transitionState === 'transforming' && "opacity-40 translate-y-[-8px] motion-reduce:translate-y-0"
             )}>
-              {messages.map((message, index) => (
-                <div key={index}>
-                  <MessageRenderer rawMessage={message} isLastMessage={index === messages.length - 1 && !modifying && !creating} />
-                </div>
-              ))}
+              {messages.map((message, index) => {
+                // Apply shimmer to the last few messages during active operations for better visibility
+                const isRecentMessage = index >= messages.length - 3; // Last 3 messages
+                const showShimmer = isRecentMessage && (modifying || creating);
+                
+                return (
+                  <div key={index}>
+                    <MessageRenderer 
+                      rawMessage={message} 
+                      isLastMessage={index === messages.length - 1 && !modifying && !creating}
+                      isLastToolCall={showShimmer}
+                    />
+                  </div>
+                );
+              })}
             </div>
           )}
           
@@ -281,7 +292,7 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
 
       {/* Conditional TodoList - positioned at bottom of messages */}
       {hasTodos && (
-        <div className="flex-shrink-0 px-2 pt-4 pb-2 animate-in slide-in-from-bottom duration-500 ease-out">
+        <div className="flex-shrink-0 px-2 pt-4 pb-1 animate-in slide-in-from-bottom duration-500 ease-out">
           <TodoList todos={todos} />
         </div>
       )}

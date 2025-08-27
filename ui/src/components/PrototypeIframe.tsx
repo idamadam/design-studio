@@ -76,24 +76,62 @@ export default function PrototypeIframe({
           }
           
         } else {
-          // Current version: Use current module system
+          // Current version: Try authenticated API first, fall back to public API
           console.log(`[PrototypeIframe] Loading current version of prototype ${prototypeId}`);
           
-          const prototype = await apiClient.getPrototype(prototypeId);
-          const files = apiClient.getFiles(prototype);
-          
-          if (!files || Object.keys(files).length === 0) {
-            throw new Error('No component files found in prototype');
+          try {
+            // Try authenticated API first
+            const prototype = await apiClient.getPrototype(prototypeId);
+            const files = apiClient.getFiles(prototype);
+            
+            if (!files || Object.keys(files).length === 0) {
+              throw new Error('No component files found in prototype');
+            }
+
+            const moduleSystem = await createModuleSystem(prototypeId);
+            
+            if (isCancelled) return;
+
+            moduleSystemRef.current = moduleSystem;
+            setLoading(false);
+            
+            console.log(`[PrototypeIframe] Current version of prototype ${prototypeId} loaded`);
+            
+          } catch (authError) {
+            console.log(`[PrototypeIframe] Auth failed, trying public API: ${authError instanceof Error ? authError.message : 'Unknown error'}`);
+            
+            // Fall back to public API
+            try {
+              const publicPrototype = await apiClient.getPublicPrototype(prototypeId);
+              
+              if (!publicPrototype.compiled_js) {
+                throw new Error('No compiled JavaScript found for this prototype');
+              }
+
+              const blob = new Blob([publicPrototype.compiled_js], { type: 'application/javascript' });
+              const mainModuleUrl = URL.createObjectURL(blob);
+
+              const moduleSystem = {
+                moduleUrls: new Map([['App.js', mainModuleUrl]]),
+                importMap: ESM_DEPENDENCIES,
+                mainModuleUrl,
+                preCompiled: true,
+                css: publicPrototype.compiled_css,
+                publicData: publicPrototype // Store public data for theme access
+              };
+
+              if (isCancelled) return;
+
+              moduleSystemRef.current = moduleSystem;
+              setLoading(false);
+              
+              console.log(`[PrototypeIframe] Public prototype ${prototypeId} loaded with pre-compiled assets`);
+              
+            } catch (publicError) {
+              console.error(`[PrototypeIframe] Both auth and public API failed:`, publicError);
+              throw publicError;
+            }
           }
-
-          const moduleSystem = await createModuleSystem(prototypeId);
-          
-          if (isCancelled) return;
-
-          moduleSystemRef.current = moduleSystem;
-          setLoading(false);
-          
-          console.log(`[PrototypeIframe] Current version of prototype ${prototypeId} loaded`);
         }
 
       } catch (err) {
@@ -127,20 +165,33 @@ export default function PrototypeIframe({
       const moduleSystem = moduleSystemRef.current!;
       
       try {
-        // Get CSS - either from pre-compiled assets or current prototype
+        // Get CSS and theme - either from pre-compiled assets or current prototype
         let compiledCSS = '';
+        let theme = 'default';
+        
+        // Get theme information - check if we have public data stored in module system
+        if (moduleSystem.publicData) {
+          theme = moduleSystem.publicData.design_system || 'default';
+        } else {
+          // Always fetch prototype to get theme information
+          const prototype = await apiClient.getPrototype(prototypeId);
+          theme = prototype.design_system || 'default';
+        }
         
         if (moduleSystem.preCompiled && moduleSystem.css) {
           compiledCSS = moduleSystem.css;
-          console.log(`[PrototypeIframe] Using pre-compiled CSS (${compiledCSS.length} chars)`);
+          console.log(`[PrototypeIframe] Using pre-compiled CSS (${compiledCSS.length} chars) with ${theme} theme`);
+        } else if (moduleSystem.publicData) {
+          compiledCSS = moduleSystem.publicData.compiled_css || '';
+          console.log(`[PrototypeIframe] Using public prototype CSS (${compiledCSS.length} chars) with ${theme} theme`);
         } else {
           const prototype = await apiClient.getPrototype(prototypeId);
           compiledCSS = prototype.compiled_css || '';
-          console.log(`[PrototypeIframe] Using current prototype CSS (${compiledCSS.length} chars)`);
+          console.log(`[PrototypeIframe] Using current prototype CSS (${compiledCSS.length} chars) with ${theme} theme`);
         }
         
-        // Generate HTML for iframe - same for both current and historical versions
-        const html = generateIframeHTML(moduleSystem, compiledCSS);
+        // Generate HTML for iframe with theme-specific CSS variables
+        const html = generateIframeHTML(moduleSystem, compiledCSS, theme);
         
         // Use blob URL instead of srcdoc to avoid CORS issues with external CSS
         const blob = new Blob([html], { type: 'text/html' });

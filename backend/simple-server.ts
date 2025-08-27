@@ -172,6 +172,37 @@ app.get('/api/admin/users', requireAuth, async (req, res) => {
   }
 });
 
+// PUBLIC API ENDPOINTS - No authentication required
+// Get prototype data for public sharing (latest version only)
+app.get('/api/public/prototypes/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    // Get prototype without user filtering (public access)
+    const prototype = await db.getPrototype(id);
+    
+    if (!prototype) {
+      return res.status(404).json({ error: 'Prototype not found' });
+    }
+    
+    // Return only the data needed for rendering (no user info, no edit capabilities)
+    const publicPrototype = {
+      id: prototype.id,
+      title: prototype.title,
+      description: prototype.description,
+      files: prototype.files,
+      compiled_js: prototype.compiled_js,
+      compiled_css: prototype.compiled_css,
+      design_system: prototype.design_system || 'default'
+    };
+    
+    return res.json(publicPrototype);
+  } catch (error) {
+    console.error('Failed to get public prototype:', error);
+    return res.status(500).json({ error: 'Failed to get prototype' });
+  }
+});
+
 const PORT = parseInt(process.env.PORT || '3001', 10);
 
 // Create HTTP server with WebSocket support
@@ -209,7 +240,8 @@ wss.on('connection', (ws, req) => {
       
       if (message.type === 'create_prototype') {
         // For creation, use the authenticated user ID (not masquerading allowed for creation)
-        await claude.runCreateWS(message.idea, ws, userId, sessionId);
+        const theme = message.theme || 'default';
+        await claude.runCreateWS(message.idea, ws, userId, sessionId, theme);
       } else if (message.type === 'modify_prototype') {
         // For modification, use the authenticated user ID (not masquerading allowed for modification)
         await claude.runModifyWS(message.prototypeId, message.prompt, ws, userId, sessionId);

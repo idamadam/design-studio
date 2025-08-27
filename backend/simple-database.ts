@@ -232,24 +232,50 @@ export class SimpleDatabase {
     } catch (error) {
       console.error('Migration error (add user_id index):', error);
     }
+
+    // Migration: Add design_system column to prototypes if it doesn't exist
+    try {
+      this.db.exec(`ALTER TABLE prototypes ADD COLUMN design_system TEXT DEFAULT 'default';`);
+      if (process.env.NODE_ENV !== 'test') {
+        console.log('📄 Added design_system column to prototypes table');
+      }
+    } catch (error) {
+      // Column already exists, ignore error
+      if (!(error as Error).message.includes('duplicate column name')) {
+        console.error('Migration error (add design_system):', error);
+      }
+    }
+
+    // Migration: Add design_system column to prototype_files if it doesn't exist
+    try {
+      this.db.exec(`ALTER TABLE prototype_files ADD COLUMN design_system TEXT DEFAULT 'default';`);
+      if (process.env.NODE_ENV !== 'test') {
+        console.log('📄 Added design_system column to prototype_files table');
+      }
+    } catch (error) {
+      // Column already exists, ignore error
+      if (!(error as Error).message.includes('duplicate column name')) {
+        console.error('Migration error (add design_system to files):', error);
+      }
+    }
   }
 
-  async savePrototype(id: string, title: string, code: string, description?: string, files?: Record<string, string>, compiled?: {js: string, css: string}, finalResponse?: string, prompt?: string, userId?: string): Promise<string> {
+  async savePrototype(id: string, title: string, code: string, description?: string, files?: Record<string, string>, compiled?: {js: string, css: string}, finalResponse?: string, prompt?: string, userId?: string, designSystem?: string): Promise<string> {
     // Convert single code to files format if no files provided
     const finalFiles = files || { 'App.tsx': code };
     const versionId = randomUUID();
     
     // Step 1: Create prototype metadata without current_version_id (to avoid FK constraint)
     this.db.prepare(`
-      INSERT INTO prototypes (id, title, description, user_id, created_at, updated_at)
-      VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-    `).run(id, title, description || '', userId);
+      INSERT INTO prototypes (id, title, description, user_id, design_system, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+    `).run(id, title, description || '', userId, designSystem || 'default');
     
     // Step 2: Create initial version with compiled assets
     this.db.prepare(`
-      INSERT INTO prototype_files (id, prototype_id, prompt, files_json, compiled_js, compiled_css, final_response, compilation_timestamp, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-    `).run(versionId, id, prompt || 'Initial version', JSON.stringify(finalFiles), compiled?.js || null, compiled?.css || null, finalResponse || null);
+      INSERT INTO prototype_files (id, prototype_id, prompt, files_json, compiled_js, compiled_css, final_response, compilation_timestamp, design_system, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, ?, CURRENT_TIMESTAMP)
+    `).run(versionId, id, prompt || 'Initial version', JSON.stringify(finalFiles), compiled?.js || null, compiled?.css || null, finalResponse || null, designSystem || 'default');
     
     // Step 3: Update current_version_id now that the version exists
     this.db.prepare(`
@@ -259,14 +285,14 @@ export class SimpleDatabase {
     return versionId;
   }
 
-  async addPrototypeVersion(prototypeId: string, prompt: string, files: Record<string, string>, compiled?: {js: string, css: string}, finalResponse?: string): Promise<string> {
+  async addPrototypeVersion(prototypeId: string, prompt: string, files: Record<string, string>, compiled?: {js: string, css: string}, finalResponse?: string, designSystem?: string): Promise<string> {
     const versionId = randomUUID();
     
     // Insert new version with compiled assets
     this.db.prepare(`
-      INSERT INTO prototype_files (id, prototype_id, prompt, files_json, compiled_js, compiled_css, final_response, compilation_timestamp, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-    `).run(versionId, prototypeId, prompt, JSON.stringify(files), compiled?.js || null, compiled?.css || null, finalResponse || null);
+      INSERT INTO prototype_files (id, prototype_id, prompt, files_json, compiled_js, compiled_css, final_response, compilation_timestamp, design_system, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, ?, CURRENT_TIMESTAMP)
+    `).run(versionId, prototypeId, prompt, JSON.stringify(files), compiled?.js || null, compiled?.css || null, finalResponse || null, designSystem || 'default');
     
     // Update current_version_id and updated_at
     this.db.prepare(`

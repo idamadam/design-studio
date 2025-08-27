@@ -96,6 +96,7 @@ function AuthenticatedPrototypePage() {
   // Creation mode state
   const isCreating = prototypeId === 'creating' && !actualPrototypeId;
   const creationIdea = searchParams.get('idea') || '';
+  const creationTheme = searchParams.get('theme') || 'default';
   const creating = hookCreating;
   
   // Use actualPrototypeId if we have it (after creation), otherwise use the URL parameter
@@ -138,7 +139,7 @@ function AuthenticatedPrototypePage() {
       return;
     }
 
-    await createPrototype(creationIdea, async (result) => {
+    await createPrototype(creationIdea, creationTheme, async (result) => {
       if (result.success && result.prototypeId) {
         // 1. Clear errors immediately
         setLastError(null);
@@ -163,7 +164,7 @@ function AuthenticatedPrototypePage() {
         
         // 4. Start smooth transition: staged message clearing and history refresh
         if (outputPanelRef.current) {
-          // Start the staged transition with cleanup callback
+          // Start the staged transition with cleanup callback and new prototype ID
           await outputPanelRef.current.startTransition(() => {
             clearCreationMessages(); // Clear creation messages
             clearTodos(); // Clear todo list
@@ -172,7 +173,15 @@ function AuthenticatedPrototypePage() {
             if (textareaRef.current) {
               textareaRef.current.focus();
             }
-          });
+          }, result.prototypeId);
+        } else {
+          // Fallback: clear immediately if ref is not available
+          clearCreationMessages();
+          clearTodos();
+          
+          if (textareaRef.current) {
+            textareaRef.current.focus();
+          }
         }
         
       } else if (result.error && result.error.type === 'compilation') {

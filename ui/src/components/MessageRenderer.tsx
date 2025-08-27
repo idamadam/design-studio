@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo } from 'react';
 import { useTodoContext } from '@/contexts/TodoContext';
 import SystemMessage from './SystemMessage';
-import { getToolLabelWithFile } from '@/lib/tool-labels';
+import { getToolLabelWithFile, getToolIcon } from '@/lib/tool-labels';
 import UserMessage from './messages/UserMessage';
 import AssistantMessage from './messages/AssistantMessage';
 
@@ -41,9 +41,10 @@ interface AssistantMessage {
 interface MessageRendererProps {
   rawMessage: string | object;
   isLastMessage?: boolean;
+  isLastToolCall?: boolean;
 }
 
-export default function MessageRenderer({ rawMessage, isLastMessage = false }: MessageRendererProps) {
+export default function MessageRenderer({ rawMessage, isLastMessage = false, isLastToolCall = false }: MessageRendererProps) {
   const { updateTodos } = useTodoContext();
   
   // Stable parsing using useMemo
@@ -95,7 +96,7 @@ export default function MessageRenderer({ rawMessage, isLastMessage = false }: M
 
   // Handle string messages first
   if (!isJsonMessage && typeof rawMessage === 'string') {
-    return <SystemMessage message={rawMessage} isLastMessage={isLastMessage} />;
+    return <SystemMessage message={rawMessage} isLastMessage={isLastMessage} isLastToolCall={isLastToolCall} />;
   }
 
   // Handle JSON messages
@@ -120,14 +121,14 @@ export default function MessageRenderer({ rawMessage, isLastMessage = false }: M
       const typedMessage = parsedMessage as Record<string, unknown>;
       const message = (typedMessage.userMessage as string) || (typedMessage.message as string) || 'Processing...';
       
-      return <SystemMessage message={message} isLastMessage={isLastMessage} />;
+      return <SystemMessage message={message} isLastMessage={isLastMessage} isLastToolCall={isLastToolCall} />;
     }
 
     const assistantMessage = parsedMessage as AssistantMessage;
 
     // System initialization message
     if (assistantMessage.type === 'system' && assistantMessage.subtype === 'init') {
-      return <SystemMessage message="Ready to assist" isLastMessage={isLastMessage} />;
+      return <SystemMessage message="Ready to assist" isLastMessage={isLastMessage} isLastToolCall={isLastToolCall} />;
     }
 
     // Assistant message
@@ -148,13 +149,21 @@ export default function MessageRenderer({ rawMessage, isLastMessage = false }: M
             {/* Show simplified tool usage with file-aware labels */}
             {toolUses.length > 0 && (
               <div className="space-y-3">
-                {toolUses.map((tool, index) => (
-                  <SystemMessage 
-                    key={index}
-                    message={getToolLabelWithFile(tool.name || 'Unknown', tool.input)}
-                    isLastMessage={isLastMessage}
-                  />
-                ))}
+                {toolUses.map((tool, index) => {
+                  const toolName = tool.name || 'Unknown';
+                  const Icon = getToolIcon(toolName);
+                  
+                  return (
+                    <SystemMessage 
+                      key={index}
+                      message={getToolLabelWithFile(toolName, tool.input)}
+                      isLastMessage={isLastMessage}
+                      isLastToolCall={isLastToolCall}
+                      icon={Icon || undefined}
+                      iconClassName="text-gray-500"
+                    />
+                  );
+                })}
               </div>
             )}
           </div>
@@ -172,13 +181,13 @@ export default function MessageRenderer({ rawMessage, isLastMessage = false }: M
       const isSuccess = !assistantMessage.is_error;
       const message = isSuccess ? 'Changes applied' : 'Unable to complete request';
       
-      return <SystemMessage message={message} isLastMessage={isLastMessage} />;
+      return <SystemMessage message={message} isLastMessage={isLastMessage} isLastToolCall={isLastToolCall} />;
     }
 
     // Fallback for unknown message types
-    return <SystemMessage message="Unexpected message format" isLastMessage={isLastMessage} />;
+    return <SystemMessage message="Unexpected message format" isLastMessage={isLastMessage} isLastToolCall={isLastToolCall} />;
   }
   
   // Final fallback
-  return <SystemMessage message={typeof rawMessage === 'string' ? rawMessage : JSON.stringify(rawMessage)} isLastMessage={isLastMessage} />;
+  return <SystemMessage message={typeof rawMessage === 'string' ? rawMessage : JSON.stringify(rawMessage)} isLastMessage={isLastMessage} isLastToolCall={isLastToolCall} />;
 }

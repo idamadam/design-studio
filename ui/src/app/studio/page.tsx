@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useAuthReady } from '@/components/AuthenticatedApiProvider';
 import { apiClient, PrototypeData } from '@/lib/simple-api-client';
 import { Button } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Send } from 'lucide-react';
 
 export default function StudioPage() {
@@ -16,18 +17,18 @@ export default function StudioPage() {
   const [retrying, setRetrying] = useState(false);
   const [healthStatus, setHealthStatus] = useState<string | null>(null);
   const [checkingHealth, setCheckingHealth] = useState(false);
-  const [charCount, setCharCount] = useState(0);
+  const [selectedTheme, setSelectedTheme] = useState<string>('default');
   const router = useRouter();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const { isAuthReady } = useAuthReady();
 
   const exampleIdeas = [
-    "A dashboard for tracking fitness goals with progress charts",
-    "A mobile app for ordering coffee with location-based pickup", 
-    "A kanban board for project management with drag and drop",
-    "A social media feed with infinite scroll and reactions",
-    "A video streaming interface with recommendations",
-    "An e-commerce product page with reviews and variants"
+    "Fitness dashboard with workout tracking",
+    "Coffee shop app with mobile ordering", 
+    "Task management board with drag and drop",
+    "Social feed with likes and comments",
+    "Video app with personalized recommendations",
+    "E-commerce page with customer reviews"
   ];
 
   // Load prototypes only when auth is ready
@@ -93,22 +94,21 @@ export default function StudioPage() {
 
     // Validate idea length and content
     if (idea.trim().length < 10) {
-      setError('Help us understand your vision with a bit more detail');
+      setError('Please add more detail (at least 10 characters)');
       return;
     }
 
     if (idea.trim().length > 500) {
-      setError('Love the enthusiasm! Try to keep it under 500 characters');
+      setError('Please keep descriptions under 500 characters');
       return;
     }
 
-    // Immediately navigate to creation page
-    router.push(`/prototype/creating?idea=${encodeURIComponent(idea.trim())}`);
+    // Immediately navigate to creation page with theme
+    router.push(`/prototype/creating?idea=${encodeURIComponent(idea.trim())}&theme=${selectedTheme}`);
   };
 
   const handleExampleClick = (example: string) => {
     setIdea(example);
-    setCharCount(example.length);
     setError(null);
     if (textareaRef.current) {
       textareaRef.current.focus();
@@ -118,7 +118,6 @@ export default function StudioPage() {
   const handleIdeaChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const value = e.target.value;
     setIdea(value);
-    setCharCount(value.length);
     setError(null);
   };
 
@@ -177,33 +176,86 @@ export default function StudioPage() {
                 {/* Heading and Description */}
                 <div className="text-left">
                   <h1 className="text-4xl font-bold text-neutral-900 tracking-tight mb-4 leading-tight">
-                    Bring your ideas to life
+                    Turn ideas into prototypes
                   </h1>
                   <p className="text-lg text-neutral-600 leading-relaxed font-light mb-8">
-                    Sketch out what you&apos;re imagining, and we&apos;ll help you build it into something real.
+                    Describe your concept and get a working prototype in minutes.
                   </p>
                 </div>
                 
-                <form onSubmit={handleCreate} className="space-y-8">
-                <div className="relative">
-                  <textarea
-                    ref={textareaRef}
-                    value={idea}
-                    onChange={handleIdeaChange}
-                    placeholder="What&apos;s brewing in your mind? Describe the experience you want to create..."
-                    className={`w-full h-48 px-10 py-8 text-xl leading-relaxed border border-neutral-200/50 rounded-3xl focus:outline-none focus:border-neutral-900 focus:ring-4 focus:ring-neutral-900/10 resize-none bg-white/80 backdrop-blur-sm transition-all duration-300 hover:bg-white hover:border-neutral-300/70 placeholder:text-neutral-400 shadow-sm hover:shadow-md ${
-                      error ? 'border-red-400 focus:border-red-500 focus:ring-red-500/10 bg-red-50/50' : ''
-                    }`}
-                    maxLength={500}
-                  />
-                  
-                  {/* Character Count - Subtle */}
-                  <div className="absolute bottom-6 right-8 text-base text-neutral-400 font-mono">
-                    {charCount}/500
+                <form onSubmit={handleCreate} className="space-y-4">
+                  <div className="relative">
+                    <textarea
+                      ref={textareaRef}
+                      value={idea}
+                      onChange={handleIdeaChange}
+                      placeholder="Describe the app or interface you want to build..."
+                      className={`w-full h-48 px-6 sm:px-10 py-6 sm:py-8 pb-20 text-lg sm:text-xl leading-relaxed border border-neutral-200/50 rounded-3xl focus:outline-none focus:border-neutral-900 focus:ring-4 focus:ring-neutral-900/10 resize-none bg-white/80 backdrop-blur-sm transition-all duration-300 hover:bg-white hover:border-neutral-300/70 placeholder:text-neutral-400 shadow-sm hover:shadow-md ${
+                        error ? 'border-red-400 focus:border-red-500 focus:ring-red-500/10 bg-red-50/50' : ''
+                      }`}
+                      maxLength={3000}
+                      onKeyDown={(e) => {
+                        if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                          e.preventDefault();
+                          handleCreate(e);
+                        }
+                      }}
+                    />
+                    
+                    {/* Integrated Controls - Inside input bottom */}
+                    <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between">
+                      {/* Theme Selector - Left */}
+                      <Select value={selectedTheme} onValueChange={setSelectedTheme}>
+                        <SelectTrigger className="w-auto h-10 px-3 border-neutral-200 text-sm text-neutral-600 bg-white/80 backdrop-blur-sm rounded-full hover:bg-white hover:border-neutral-300 transition-all duration-200">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="default">
+                            <div className="flex items-center gap-2">
+                              <div className="w-2 h-2 rounded-full bg-neutral-400"></div>
+                              <span>Default</span>
+                            </div>
+                          </SelectItem>
+                          <SelectItem value="kaizen">
+                            <div className="flex items-center gap-2">
+                              <div className="w-2 h-2 rounded-full bg-purple-500"></div>
+                              <span>Kaizen</span>
+                            </div>
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                      
+                      {/* Build Button - Right */}
+                      <Button
+                        type="submit"
+                        disabled={!idea.trim() || idea.trim().length < 10}
+                        className="flex items-center space-x-2 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 disabled:bg-neutral-300 h-10 px-6 text-sm font-semibold rounded-full transition-all duration-200 hover:shadow-lg hover:shadow-neutral-900/20 hover:scale-105 text-white"
+                      >
+                        <Send className="h-4 w-4" />
+                        <span>Build</span>
+                      </Button>
+                    </div>
                   </div>
-                </div>
+                </form>
 
-                {/* Error Message */}
+                {/* Example prompts - Underneath input */}
+                {!idea.trim() && (
+                  <div className="mt-4 transition-all duration-200">
+                    <div className="flex flex-wrap gap-3 justify-center">
+                      {exampleIdeas.map((example, index) => (
+                        <button
+                          key={index}
+                          onClick={() => handleExampleClick(example)}
+                          className="px-4 py-2 text-sm text-neutral-600 hover:text-neutral-900 border border-neutral-200 hover:border-neutral-300 rounded-full transition-all duration-200 hover:bg-neutral-50 bg-white/80 backdrop-blur-sm"
+                        >
+                          {example}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Error Message - Above input for better visual hierarchy */}
                 {error && (
                   <div className="flex items-start space-x-3 text-red-800 text-sm bg-red-50/80 backdrop-blur-sm border border-red-200/50 rounded-2xl p-6 shadow-sm">
                     <div className="w-5 h-5 rounded-full bg-red-200 flex items-center justify-center flex-shrink-0 mt-0.5">
@@ -215,37 +267,15 @@ export default function StudioPage() {
                   </div>
                 )}
 
-                <div className="flex items-center">
-                  {/* Suggested Prompts - Show on left when not typing */}
-                  <div className="flex flex-wrap gap-4 flex-1">
-                    {!idea.trim() && exampleIdeas.slice(0, 3).map((example, index) => (
-                      <button
-                        key={index}
-                        onClick={() => handleExampleClick(example)}
-                        className="px-6 py-4 text-base text-neutral-600 hover:text-neutral-900 border border-neutral-200 hover:border-neutral-300 rounded-full transition-all duration-300 hover:bg-neutral-50 hover:scale-105"
-                      >
-                        {example.split(' ').slice(0, 4).join(' ')}...
-                      </button>
-                    ))}
-                  </div>
-                  
-                  <Button
-                    type="submit"
-                    disabled={!idea.trim() || idea.trim().length < 10}
-                    className="flex items-center space-x-3 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 disabled:bg-neutral-300 h-16 !px-12 text-xl font-semibold rounded-full transition-all duration-300 hover:shadow-lg hover:shadow-neutral-900/20 hover:scale-105 text-white"
-                  >
-                    <Send className="h-5 w-5" />
-                    <span>Build</span>
-                  </Button>
-                </div>
-              </form>
+                {/* Spacer for better layout */}
+                <div className="mt-8"></div>
 
               {/* Your Studio - Below input */}
               <div className="mt-16">
                 <div className="mb-8">
                   <h2 className="text-xl font-semibold text-neutral-900 mb-1">Your prototypes</h2>
                   <p className="text-neutral-500 text-sm">
-                    {prototypes.length > 0 ? 'Pick up where you left off' : 'Your creations will live here'}
+                    {prototypes.length > 0 ? 'Continue working on your prototypes' : 'Your prototypes will appear here'}
                   </p>
                 </div>
 
@@ -313,8 +343,8 @@ export default function StudioPage() {
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
                       </svg>
                     </div>
-                    <p className="text-sm text-neutral-500 mb-2">Your canvas awaits</p>
-                    <p className="text-xs text-neutral-400">Start creating something amazing</p>
+                    <p className="text-sm text-neutral-500 mb-2">Ready to create</p>
+                    <p className="text-xs text-neutral-400">Describe your first idea above</p>
                   </div>
                 )}
               </div>

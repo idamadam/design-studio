@@ -25,6 +25,7 @@ export interface OperationState {
   // User context
   userId?: string | null;
   sessionId?: string | null;
+  theme?: string;
   
   // Operation results
   success: boolean;

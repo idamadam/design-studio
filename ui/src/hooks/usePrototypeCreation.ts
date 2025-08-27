@@ -25,6 +25,7 @@ export function usePrototypeCreation() {
 
   const createPrototype = useCallback(async (
     idea: string,
+    theme: string = 'default',
     onComplete?: (result: { success: boolean; prototypeId?: string; error?: PrototypeCreationState['error'] }) => void
   ) => {
     if (!idea || !creationService.isValidIdea(idea)) {
@@ -57,7 +58,7 @@ export function usePrototypeCreation() {
     setMessages([userMessage]);
 
     try {
-      const result = await creationService.create(idea, (message: string) => {
+      const result = await creationService.create(idea, theme, (message: string) => {
         // Stream progress updates to UI
         // Try to parse as JSON first to handle structured messages (like user commands)
         let parsedMessage: string | object = message;
