@@ -141,7 +141,7 @@ export default function CreationProgress({ output, creating, onReset }: Creation
                   className="animate-in fade-in-0 slide-in-from-bottom-1 duration-200"
                   style={{ animationDelay: `${index * 50}ms` }}
                 >
-                  <MessageRenderer rawMessage={line} isLastMessage={index === array.length - 1} />
+                  <MessageRenderer rawMessage={line} isLastMessage={index === array.length - 1} isLastToolCall={false} />
                 </div>
               ))}
               {creating && (

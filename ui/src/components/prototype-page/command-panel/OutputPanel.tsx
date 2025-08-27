@@ -237,11 +237,21 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
               transitionState === 'preparing' && "opacity-70",
               transitionState === 'transforming' && "opacity-40 translate-y-[-8px] motion-reduce:translate-y-0"
             )}>
-              {messages.map((message, index) => (
-                <div key={index}>
-                  <MessageRenderer rawMessage={message} isLastMessage={index === messages.length - 1 && !modifying && !creating} />
-                </div>
-              ))}
+              {messages.map((message, index) => {
+                // Apply shimmer to the last few messages during active operations for better visibility
+                const isRecentMessage = index >= messages.length - 3; // Last 3 messages
+                const showShimmer = isRecentMessage && (modifying || creating);
+                
+                return (
+                  <div key={index}>
+                    <MessageRenderer 
+                      rawMessage={message} 
+                      isLastMessage={index === messages.length - 1 && !modifying && !creating}
+                      isLastToolCall={showShimmer}
+                    />
+                  </div>
+                );
+              })}
             </div>
           )}
           
