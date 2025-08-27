@@ -1,3 +1,24 @@
+import { 
+  FileText, FilePlus, FileEdit, Files, 
+  Search, FolderSearch, FolderOpen,
+  ListTodo, Globe, SearchCode,
+  type LucideIcon
+} from 'lucide-react';
+
+// Icon mapping for each tool type
+export const toolIcons: Record<string, LucideIcon> = {
+  'Read': FileText,
+  'Write': FilePlus,
+  'Edit': FileEdit,
+  'MultiEdit': Files,
+  'Grep': Search,
+  'Glob': FolderSearch,
+  'LS': FolderOpen,
+  'TodoWrite': ListTodo,
+  'WebFetch': Globe,
+  'WebSearch': SearchCode
+};
+
 // Human-friendly labels for Claude's tools
 const toolLabels: Record<string, string> = {
   'Read': 'Reading files',
@@ -22,6 +43,29 @@ const toolCategories = {
 
 export function getToolLabel(toolName: string): string {
   return toolLabels[toolName] || `Working with ${toolName.toLowerCase()}`;
+}
+
+export function getToolIcon(toolName: string): LucideIcon | null {
+  return toolIcons[toolName] || null;
+}
+
+// Get semantic color class for TodoWrite states
+export function getTodoWriteColorClass(input?: Record<string, unknown>): string {
+  if (!input?.todos) return 'text-blue-500'; // Default state
+  
+  const todos = input.todos as Array<{
+    status: 'pending' | 'in_progress' | 'completed';
+    content: string;
+  }>;
+  
+  const completed = todos.filter(t => t.status === 'completed').length;
+  const inProgress = todos.filter(t => t.status === 'in_progress').length;
+  const total = todos.length;
+  
+  if (completed === total) return 'text-green-600'; // All complete
+  if (inProgress > 0) return 'text-amber-500'; // Working
+  if (completed > 0) return 'text-green-400'; // Progress
+  return 'text-blue-500'; // Created
 }
 
 function simplifyTaskName(task: string): string {
@@ -52,23 +96,23 @@ function getTodoWriteMessage(input?: Record<string, unknown>): string {
   
   // Generate appropriate message
   if (completed === 0 && inProgress === 0) {
-    return `📋 Created task plan with ${total} steps`;
+    return `Created task plan with ${total} steps`;
   }
   
   if (completed === total) {
-    return '🎉 All tasks completed';
+    return 'All tasks completed';
   }
   
   if (inProgress > 0) {
     const task = todos.find(t => t.status === 'in_progress');
-    return `🔄 Working on: ${simplifyTaskName(task?.content || 'task')}`;
+    return `Working on: ${simplifyTaskName(task?.content || 'task')}`;
   }
   
   if (completed > 3) {
-    return `✅ Completed ${completed} of ${total} tasks`;
+    return `Completed ${completed} of ${total} tasks`;
   }
   
-  return `✅ Progress: ${completed}/${total} tasks done`;
+  return `Progress: ${completed}/${total} tasks done`;
 }
 
 export function getToolLabelWithFile(toolName: string, input?: Record<string, unknown>): string {

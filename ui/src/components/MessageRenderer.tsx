@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo } from 'react';
 import { useTodoContext } from '@/contexts/TodoContext';
 import SystemMessage from './SystemMessage';
-import { getToolLabelWithFile } from '@/lib/tool-labels';
+import { getToolLabelWithFile, getToolIcon } from '@/lib/tool-labels';
 import UserMessage from './messages/UserMessage';
 import AssistantMessage from './messages/AssistantMessage';
 
@@ -149,14 +149,21 @@ export default function MessageRenderer({ rawMessage, isLastMessage = false, isL
             {/* Show simplified tool usage with file-aware labels */}
             {toolUses.length > 0 && (
               <div className="space-y-3">
-                {toolUses.map((tool, index) => (
-                  <SystemMessage 
-                    key={index}
-                    message={getToolLabelWithFile(tool.name || 'Unknown', tool.input)}
-                    isLastMessage={isLastMessage}
-                    isLastToolCall={isLastToolCall}
-                  />
-                ))}
+                {toolUses.map((tool, index) => {
+                  const toolName = tool.name || 'Unknown';
+                  const Icon = getToolIcon(toolName);
+                  
+                  return (
+                    <SystemMessage 
+                      key={index}
+                      message={getToolLabelWithFile(toolName, tool.input)}
+                      isLastMessage={isLastMessage}
+                      isLastToolCall={isLastToolCall}
+                      icon={Icon || undefined}
+                      iconClassName="text-gray-500"
+                    />
+                  );
+                })}
               </div>
             )}
           </div>
