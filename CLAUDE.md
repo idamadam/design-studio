@@ -12,6 +12,7 @@ Design Studio is a modern prototyping environment built for product designers to
 - **LLM-Ready Structure**: Organized folder structure optimized for AI-assisted code generation
 - **Modern Design System**: Inspired by Linear, Figma, and Airbnb's minimal aesthetic
 - **Top Toolbar Navigation**: Clean SaaS-style navigation for prototype switching
+- **User Scoping**: Private prototype spaces with admin masquerade for debugging
 
 ## Technical Stack
 
@@ -183,6 +184,7 @@ The consistent folder structure and naming conventions make it easy for LLMs to 
 **Quick Reference:**
 - **[Getting Started](docs/getting-started.md)** - Setup in 15 minutes
 - **[How It Works](docs/how-it-works.md)** - Current system architecture 
+- **[User Scoping & Masquerade](docs/user-scoping-and-masquerade.md)** - Private user spaces with admin debugging
 - **[Current ADRs](docs/decisions/)** - 6 active architectural decisions with implementation references
 
 **For Claude Code users:** This CLAUDE.md contains core project instructions. Check `/docs` for detailed technical documentation.
@@ -218,6 +220,9 @@ The consistent folder structure and naming conventions make it easy for LLMs to 
 - `ui/src/lib/simple-api-client.ts` - WebSocket and HTTP API client with authentication
 - `ui/src/components/AuthenticatedApiProvider.tsx` - Auth-aware API setup and token management
 - `ui/src/components/PrototypeIframe.tsx` - ESM prototype rendering
+- `ui/src/components/MasqueradeDropdown.tsx` - Admin user switching interface
+- `ui/src/components/MasqueradeProvider.tsx` - Context provider for masquerade state
+- `ui/src/components/ClientHeader.tsx` - Client-side header with auth integration
 - `ui/src/lib/esm-transform.ts` - CDN dependency management
 - `ui/src/middleware.ts` - Clerk authentication middleware with enhanced route matching
 
