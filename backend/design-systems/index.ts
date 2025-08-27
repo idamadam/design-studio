@@ -1,5 +1,5 @@
-import * as fs from 'fs';
-import * as path from 'path';
+import { defaultDesignSystem } from './default';
+import { kaizenDesignSystem } from './kaizen';
 
 export interface DesignSystem {
   id: string;
@@ -8,35 +8,31 @@ export interface DesignSystem {
   content: string;
 }
 
-const DESIGN_SYSTEMS_DIR = __dirname;
+const DESIGN_SYSTEMS: Record<string, string> = {
+  default: defaultDesignSystem,
+  kaizen: kaizenDesignSystem,
+};
 
 /**
  * Load a design system by ID
  */
 export async function loadDesignSystem(id: string): Promise<DesignSystem> {
-  const filePath = path.join(DESIGN_SYSTEMS_DIR, `${id}.md`);
+  const content = DESIGN_SYSTEMS[id];
   
-  if (!fs.existsSync(filePath)) {
+  if (!content) {
     console.warn(`Design system '${id}' not found, falling back to default`);
-    return loadDesignSystem('default');
-  }
-  
-  try {
-    const content = fs.readFileSync(filePath, 'utf-8');
-    return {
-      id,
-      name: getDisplayName(id),
-      description: getDescription(id),
-      content
-    };
-  } catch (error) {
-    console.error(`Failed to load design system '${id}':`, error);
-    // Fallback to default
     if (id !== 'default') {
       return loadDesignSystem('default');
     }
-    throw new Error(`Failed to load default design system: ${error}`);
+    throw new Error(`Default design system not found`);
   }
+  
+  return {
+    id,
+    name: getDisplayName(id),
+    description: getDescription(id),
+    content
+  };
 }
 
 /**

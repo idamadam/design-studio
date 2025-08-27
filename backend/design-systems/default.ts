@@ -1,4 +1,4 @@
-# Default Design System
+export const defaultDesignSystem = `# Default Design System
 
 Clean, modern interface design using shadcn/ui components with neutral colors and professional typography.
 
@@ -19,4 +19,4 @@ Clean, modern interface design using shadcn/ui components with neutral colors an
 
 ## Key Characteristics
 
-This is the standard shadcn/ui theme. Use standard component patterns and avoid overly stylized or brand-specific design choices. Focus on clarity, usability, and timeless design patterns.
+This is the standard shadcn/ui theme. Use standard component patterns and avoid overly stylized or brand-specific design choices. Focus on clarity, usability, and timeless design patterns.`;

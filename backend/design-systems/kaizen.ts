@@ -1,10 +1,10 @@
-## Design System Specification
+export const kaizenDesignSystem = `## Design System Specification
 
 When creating UI, you must adhere to this design system to match the style of the Kaizen design system.
 
 ### Colors
 
-```css
+\`\`\`css
 --color-purple-500: #844587;  /* Primary */
 --color-purple-600: #5F3361;  /* Header Background */
 --color-blue-400: #008BD6;    /* Secondary/Interactive */
@@ -21,11 +21,11 @@ When creating UI, you must adhere to this design system to match the style of th
 --color-gray-500: #878792;
 --color-gray-600: #524E56;
 --color-black: #000000;
-```
+\`\`\`
 
 ### Typography
 
-```css
+\`\`\`css
 /* Font Families */
 --font-primary: "Inter", "Noto Sans", Helvetica, Arial, sans-serif;
 --font-secondary: "Tiempos Headline", Georgia, serif;
@@ -41,23 +41,23 @@ When creating UI, you must adhere to this design system to match the style of th
 --font-weight-normal: 400;
 --font-weight-medium: 500;
 --font-weight-semibold: 600;
-```
+\`\`\`
 
 ### Spacing
 
-```css
+\`\`\`css
 --spacing-xs: 0.375rem;  /* 6px */
 --spacing-sm: 0.75rem;   /* 12px */
 --spacing-md: 1.5rem;    /* 24px */
 --spacing-lg: 2.25rem;   /* 36px */
 --spacing-xl: 3rem;      /* 48px */
-```
+\`\`\`
 
 ## Component Implementation Guidelines
 
 ### Page Header
 
-```jsx
+\`\`\`jsx
 <header style={{ backgroundColor: '#5F3361' }} className="w-full text-white p-6">
   <div className="max-w-7xl mx-auto">
     <nav className="flex items-center justify-between">
@@ -73,11 +73,11 @@ When creating UI, you must adhere to this design system to match the style of th
     </h1>
   </div>
 </header>
-```
+\`\`\`
 
 ### Cards
 
-```jsx
+\`\`\`jsx
 <Card className="bg-white shadow-sm rounded-lg">
   <CardHeader>
     <h2 className="text-[1.75rem] font-semibold text-gray-900">
@@ -91,55 +91,55 @@ When creating UI, you must adhere to this design system to match the style of th
     {/* Card Actions */}
   </CardFooter>
 </Card>
-```
+\`\`\`
 
 ### Form Elements
 
 #### Labels
 
-```jsx
+\`\`\`jsx
 <Label
   htmlFor="field-id"
   className="text-sm text-gray-600"
 >
   Label Text
 </Label>
-```
+\`\`\`
 
 #### Input Fields
 
-```jsx
+\`\`\`jsx
 <Input
   id="field-id"
   className="w-full border border-[#CDCDD0] rounded-[7px] px-3 py-2"
 />
-```
+\`\`\`
 
 #### Textareas
 
-```jsx
+\`\`\`jsx
 <Textarea
   id="field-id"
   className="w-full min-h-[120px] border border-[#CDCDD0] rounded-[7px] px-3 py-2"
 />
-```
+\`\`\`
 
 ### Buttons
 
 #### Primary Button
 
-```jsx
+\`\`\`jsx
 <Button
   className="text-white rounded" 
   style={{ backgroundColor: '#0168B3' }}
 >
   Primary Button
 </Button>
-```
+\`\`\`
 
 #### Secondary Button
 
-```jsx
+\`\`\`jsx
 <Button
   variant="outline" 
   style={{ 
@@ -151,11 +151,11 @@ When creating UI, you must adhere to this design system to match the style of th
 >
   Secondary button
 </Button>
-```
+\`\`\`
 
 #### Tertiary Button
 
-```jsx
+\`\`\`jsx
 <Button
   variant="tertiary" 
   style={{ 
@@ -166,11 +166,11 @@ When creating UI, you must adhere to this design system to match the style of th
 >
   Tertiary button
 </Button>
-```
+\`\`\`
 
 ### Status Indicators
 
-```jsx
+\`\`\`jsx
 // Success/Live Status
 <div className="px-3 py-2 inline-block rounded-md bg-[#E8F8F4] text-[#22594A]">
   Live
@@ -180,13 +180,13 @@ When creating UI, you must adhere to this design system to match the style of th
 <div className="px-3 py-2 inline-block rounded-md bg-[#FDEAEE] text-[#6C1E20]">
   Closed
 </div>
-```
+\`\`\`
 
 ## Layout Templates
 
 ### Form Layout
 
-```jsx
+\`\`\`jsx
 const FormLayout = () => (
   <div className="min-h-screen">
     {/* Header Component */}
@@ -201,11 +201,11 @@ const FormLayout = () => (
     </main>
   </div>
 );
-```
+\`\`\`
 
 ### List Layout
 
-```jsx
+\`\`\`jsx
 const ListLayout = () => (
   <div className="min-h-screen">
     <Header />
@@ -223,28 +223,28 @@ const ListLayout = () => (
     </main>
   </div>
 );
-```
+\`\`\`
 
 ## Common Patterns
 
 ### Grid Layout
 
-```jsx
+\`\`\`jsx
 <div className="grid grid-cols-2 gap-6">
   {/* Grid Items */}
 </div>
-```
+\`\`\`
 
 ### Spacing
 
-```jsx
+\`\`\`jsx
 <div className="space-y-6">  {/* Vertical Stack */}
 <div className="space-x-4">  {/* Horizontal Stack */}
-```
+\`\`\`
 
 ### Responsive Breakpoints
 
-```css
+\`\`\`css
 /* Mobile: 768px */
 @media (min-width: 768px) {
   /* Medium styles */
@@ -254,7 +254,7 @@ const ListLayout = () => (
 @media (min-width: 1080px) {
   /* Large styles */
 }
-```
+\`\`\`
 
 ## LLM Assistance Guidelines
 
@@ -273,4 +273,4 @@ When using an LLM to help with this codebase:
 - Use the provided font stack and size scale
 - Follow accessibility guidelines for contrast and interactive elements
 - Implement responsive designs using the defined breakpoints
-- Always use shadcn/ui components as base and style them according to the design system
+- Always use shadcn/ui components as base and style them according to the design system`;
