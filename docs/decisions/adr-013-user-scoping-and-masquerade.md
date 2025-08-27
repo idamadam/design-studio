@@ -1,8 +1,13 @@
-# User Scoping and Admin Masquerade
+# ADR-013: User Scoping and Admin Masquerade
 
-## Overview
+## Status
+Accepted
 
-Design Studio implements user scoping to provide private prototype spaces for each user, along with an admin masquerade feature for debugging and user testing sessions.
+## Context
+Design Studio needed to evolve from a single-user prototype gallery to a multi-user system where each user has private prototype spaces, while still allowing administrators to debug user issues and conduct user testing sessions.
+
+## Decision
+We implement user scoping to provide private prototype spaces for each user, along with an admin masquerade feature for debugging and user testing sessions.
 
 ## Features
 

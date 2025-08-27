@@ -184,8 +184,7 @@ The consistent folder structure and naming conventions make it easy for LLMs to 
 **Quick Reference:**
 - **[Getting Started](docs/getting-started.md)** - Setup in 15 minutes
 - **[How It Works](docs/how-it-works.md)** - Current system architecture 
-- **[User Scoping & Masquerade](docs/user-scoping-and-masquerade.md)** - Private user spaces with admin debugging
-- **[Current ADRs](docs/decisions/)** - 6 active architectural decisions with implementation references
+- **[Current ADRs](docs/decisions/)** - 7 active architectural decisions with implementation references
 
 **For Claude Code users:** This CLAUDE.md contains core project instructions. Check `/docs` for detailed technical documentation.
 
