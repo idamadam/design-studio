@@ -91,6 +91,15 @@ export class SimpleApiClient {
   constructor() {
     // Smart API URL detection
     this.baseUrl = this.getApiUrl();
+    
+    // Restore masquerade state from localStorage
+    if (typeof window !== 'undefined') {
+      const savedMasqueradeUserId = localStorage.getItem('masquerade_user_id');
+      if (savedMasqueradeUserId && savedMasqueradeUserId !== 'null') {
+        this.masqueradeUserId = savedMasqueradeUserId;
+        log(`🎭 Restored masquerade state: ${savedMasqueradeUserId}`);
+      }
+    }
   }
 
   // Set the token provider function (will be called from React components)
@@ -101,6 +110,16 @@ export class SimpleApiClient {
   // Masquerading functionality
   setMasqueradeUser(userId: string | null) {
     this.masqueradeUserId = userId;
+    
+    // Persist masquerade state to localStorage
+    if (typeof window !== 'undefined') {
+      if (userId) {
+        localStorage.setItem('masquerade_user_id', userId);
+      } else {
+        localStorage.removeItem('masquerade_user_id');
+      }
+    }
+    
     log(`🎭 ${userId ? `Now masquerading as: ${userId}` : 'Stopped masquerading'}`);
   }
 

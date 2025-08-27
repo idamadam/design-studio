@@ -26,7 +26,14 @@ export default function MasqueradeDropdown({ onMasqueradeChange }: MasqueradeDro
   const [users, setUsers] = useState<UserInfo[]>([]);
   const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [masqueradeUserId, setMasqueradeUserId] = useState<string | null>(null);
+  const [masqueradeUserId, setMasqueradeUserId] = useState<string | null>(() => {
+    // Initialize from localStorage
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('masquerade_user_id');
+      return saved && saved !== 'null' ? saved : null;
+    }
+    return null;
+  });
 
   useEffect(() => {
     const checkAdminAndLoadUsers = async () => {
@@ -60,7 +67,17 @@ export default function MasqueradeDropdown({ onMasqueradeChange }: MasqueradeDro
     }
   }, [currentUserId, getToken]);
 
+  // Ensure API client masquerade state matches component state on load
+  useEffect(() => {
+    if (masqueradeUserId && apiClient.getMasqueradeUser() !== masqueradeUserId) {
+      apiClient.setMasqueradeUser(masqueradeUserId);
+    }
+  }, [masqueradeUserId]);
+
   const handleMasquerade = (userId: string | null) => {
+    console.log(`🎭 MasqueradeDropdown: Switching to user: ${userId}`);
+    console.log(`🎭 Current user: ${currentUserId}`);
+    
     setMasqueradeUserId(userId);
     apiClient.setMasqueradeUser(userId);
     

@@ -80,6 +80,11 @@ export const requireAuth = async (req: Request, res: Response, next: NextFunctio
       const masqueradeUserId = req.query.as_user as string;
       const isMasquerading = !!(isAdmin && masqueradeUserId && masqueradeUserId !== userId);
       const effectiveUserId = isMasquerading ? masqueradeUserId : userId;
+      
+      // Debug logging for masquerade
+      if (masqueradeUserId) {
+        console.log(`🎭 Auth middleware - masquerade request: ${masqueradeUserId}, isAdmin: ${isAdmin}, isMasquerading: ${isMasquerading}`);
+      }
 
       // Add auth context to request for use in route handlers
       req.auth = {

@@ -24,10 +24,13 @@ export function MasqueradeProvider({ children }: MasqueradeProviderProps) {
   const handleMasqueradeChange = useCallback((userId: string | null) => {
     console.log(`🎭 Masquerade changed to: ${userId || 'none'}`);
     
-    // Refresh the page to reload all data with new user context
-    // This is simpler than managing state across all components
+    // For now, just update local storage and let components handle the refresh
+    // You could add a more sophisticated state management system here if needed
     if (typeof window !== 'undefined') {
-      window.location.reload();
+      // Give components a moment to update before reloading
+      setTimeout(() => {
+        window.location.reload();
+      }, 100);
     }
   }, []);
 
