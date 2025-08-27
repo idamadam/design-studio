@@ -121,7 +121,6 @@ export default function TodoList({ todos, className = '' }: TodoListProps) {
         {progressPercentage === 100 && totalCount > 0 && (
           <div className="text-center mt-2 text-xs text-green-600 font-medium animate-fade-in opacity-0"
                style={{ animation: 'fadeIn 300ms ease-out 200ms forwards' }}>
-            Outstanding work! 🎯
           </div>
         )}
       </div>
