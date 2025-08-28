@@ -11,7 +11,7 @@ interface CommandPanelProps {
   isCreating: boolean;
   command: string;
   setCommand: (value: string) => void;
-  handleModify: (e: React.FormEvent) => void;
+  handleModify: (e: React.FormEvent, images?: Array<{id: string; filename: string; data: string; preview?: string; size: number}>) => void;
   handleCloseOutput: () => void;
   handleFixRequest: () => void;
   lastError: Record<string, unknown> | null;

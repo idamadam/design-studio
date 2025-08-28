@@ -1,12 +1,15 @@
 import { RefObject } from 'react';
 import { Button } from '@/components/ui/button';
-import { Send, Loader2 } from 'lucide-react';
+import { Send, Loader2, AlertCircle } from 'lucide-react';
+import { useImageUpload, ImageFile } from '@/hooks/useImageUpload';
+import ImageUploadButton from './ImageUploadButton';
+import ImagePreviewStrip from './ImagePreviewStrip';
 
 interface InputPanelProps {
   isCreating: boolean;
   command: string;
   setCommand: (value: string) => void;
-  handleModify: (e: React.FormEvent) => void;
+  handleModify: (e: React.FormEvent, images?: ImageFile[]) => void;
   handleFixRequest: () => void;
   lastError: Record<string, unknown> | null;
   lastErrorType: 'compilation' | 'runtime' | null;
@@ -26,12 +29,71 @@ export default function InputPanel({
   modifying,
   textareaRef
 }: InputPanelProps) {
+  const {
+    images,
+    error: imageError,
+    isProcessing,
+    addImages,
+    removeImage,
+    clearImages,
+    clearError,
+    hasImages,
+    canAddMore
+  } = useImageUpload();
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!modifying && (command.trim() || hasImages)) {
+      handleModify(e, hasImages ? images : undefined);
+      // Clear images after successful submission
+      if (hasImages) {
+        clearImages();
+      }
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      if (!modifying && (command.trim() || hasImages)) {
+        const formEvent = new Event('submit', { bubbles: true, cancelable: true }) as unknown as React.FormEvent;
+        handleSubmit(formEvent);
+      }
+    }
+  };
+
   return (
     <div className="absolute bottom-0 left-0 right-0 p-4">
       <div className="bg-white rounded-xl border border-neutral-200">
         <div className="p-4">
+          {/* Image upload error */}
+          {imageError && (
+            <div className="mb-3 p-2 bg-red-50 border border-red-200 rounded-lg flex items-start space-x-2 text-sm">
+              <AlertCircle className="h-4 w-4 text-red-500 mt-0.5 flex-shrink-0" />
+              <div className="flex-1">
+                <p className="text-red-700">{imageError.message}</p>
+                {imageError.filename && (
+                  <p className="text-red-600 text-xs mt-1">File: {imageError.filename}</p>
+                )}
+              </div>
+              <Button
+                type="button"
+                onClick={clearError}
+                className="h-6 w-6 p-0 bg-transparent hover:bg-red-100 text-red-500 rounded"
+              >
+                ×
+              </Button>
+            </div>
+          )}
+
+          {/* Image preview strip */}
+          <ImagePreviewStrip 
+            images={images}
+            onRemove={removeImage}
+          />
+
           {/* Chat input area */}
-          <form onSubmit={handleModify} className="space-y-3">
+          <form onSubmit={handleSubmit} className="space-y-3">
             <div className="relative">
               <textarea
                 ref={textareaRef}
@@ -44,32 +106,37 @@ export default function InputPanel({
                     textareaRef.current.style.height = Math.min(textareaRef.current.scrollHeight, 120) + 'px';
                   }
                 }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    if (!modifying && command.trim()) {
-                      const formEvent = new Event('submit', { bubbles: true, cancelable: true }) as unknown as React.FormEvent;
-                      handleModify(formEvent);
-                    }
-                  }
-                }}
-                placeholder="Type your message..."
-                className="w-full min-h-[44px] max-h-[120px] p-3 pr-12 text-sm border border-neutral-200 bg-neutral-50/50 rounded-lg focus:outline-none focus:border-neutral-400 focus:ring-1 focus:ring-neutral-400 focus:bg-white resize-none leading-relaxed transition-all overflow-hidden"
+                onKeyDown={handleKeyDown}
+                placeholder={hasImages ? "Add a message for your images..." : "Type your message..."}
+                className="w-full min-h-[44px] max-h-[120px] p-3 pr-20 text-sm border border-neutral-200 bg-neutral-50/50 rounded-lg focus:outline-none focus:border-neutral-400 focus:ring-1 focus:ring-neutral-400 focus:bg-white resize-none leading-relaxed transition-all overflow-hidden"
                 disabled={modifying}
                 rows={1}
               />
-              {/* Send button integrated into textarea */}
-              <Button
-                type="submit"
-                disabled={isCreating || modifying || !command.trim()}
-                className="absolute right-2 bottom-2 h-8 w-8 p-0 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 disabled:bg-neutral-300 rounded-md transition-colors text-white"
-              >
-                {modifying ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Send className="h-4 w-4" />
-                )}
-              </Button>
+              
+              {/* Button container */}
+              <div className="absolute right-2 bottom-2 flex items-center space-x-1">
+                {/* Image upload button */}
+                <ImageUploadButton
+                  onFilesSelected={addImages}
+                  disabled={modifying}
+                  isProcessing={isProcessing}
+                  canAddMore={canAddMore}
+                  size="sm"
+                />
+                
+                {/* Send button */}
+                <Button
+                  type="submit"
+                  disabled={isCreating || modifying || (!command.trim() && !hasImages)}
+                  className="h-8 w-8 p-0 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 disabled:bg-neutral-300 rounded-md transition-colors text-white"
+                >
+                  {modifying ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Send className="h-4 w-4" />
+                  )}
+                </Button>
+              </div>
             </div>
             
             {/* Fix button - only show for compilation errors */}

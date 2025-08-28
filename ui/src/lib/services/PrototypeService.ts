@@ -1,5 +1,5 @@
 import { apiClient, StreamEvent } from '@/lib/simple-api-client';
-import { ModificationResult, ModificationProgress } from './types/service-types';
+import { ModificationResult, ModificationProgress, ServiceImageFile } from './types/service-types';
 
 export class PrototypeService {
   /**
@@ -8,7 +8,8 @@ export class PrototypeService {
   async modify(
     prototypeId: string, 
     command: string,
-    onProgress?: ModificationProgress
+    onProgress?: ModificationProgress,
+    images?: ServiceImageFile[]
   ): Promise<ModificationResult> {
     if (!command.trim()) {
       return {
@@ -33,6 +34,12 @@ export class PrototypeService {
     // let lastCompilationError: unknown = null;
 
     try {
+      // Convert ServiceImageFile to API format
+      const apiImages = images?.map(img => ({
+        filename: img.filename,
+        data: img.data
+      }));
+
       await apiClient.modifyPrototype(prototypeId, command.trim(), async (event: StreamEvent) => {
         if (event.type === 'output' && event.message) {
           // Filter out repetitive technical messages during compilation
@@ -130,7 +137,7 @@ export class PrototypeService {
             messages: [...messages]
           };
         }
-      });
+      }, apiImages);
       
       return result;
     } catch (error) {

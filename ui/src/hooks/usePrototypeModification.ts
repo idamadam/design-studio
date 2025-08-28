@@ -1,6 +1,7 @@
 import { useState, useCallback, useRef, useMemo } from 'react';
 import { PrototypeService } from '@/lib/services';
 import { ModificationResult } from '@/lib/services/types/service-types';
+import { ImageFile } from './useImageUpload';
 
 interface UsePrototypeModificationResult {
   // State
@@ -10,7 +11,7 @@ interface UsePrototypeModificationResult {
   lastModificationResult: ModificationResult | null;
   
   // Actions
-  modify: (prototypeId: string, command: string, onComplete?: (result: ModificationResult) => void) => Promise<void>;
+  modify: (prototypeId: string, command: string, onComplete?: (result: ModificationResult) => void, images?: ImageFile[]) => Promise<void>;
   setCommand: (command: string) => void;
   clearMessages: () => void;
   
@@ -35,7 +36,8 @@ export function usePrototypeModification(): UsePrototypeModificationResult {
   const modify = useCallback(async (
     prototypeId: string, 
     commandText: string,
-    onComplete?: (result: ModificationResult) => void
+    onComplete?: (result: ModificationResult) => void,
+    images?: ImageFile[]
   ) => {
     if (!commandText.trim() || isModifying) {
       return;
@@ -55,13 +57,22 @@ export function usePrototypeModification(): UsePrototypeModificationResult {
     setCommand('');
     
     try {
+      // Convert ImageFile to ServiceImageFile format
+      const serviceImages = images?.map(img => ({
+        id: img.id,
+        filename: img.filename,
+        data: img.data,
+        size: img.size
+      }));
+
       const result = await prototypeService.modify(
         prototypeId,
         commandText,
         (message: string) => {
           // Stream messages to UI in real-time
           setMessages(prev => [...prev, message]);
-        }
+        },
+        serviceImages
       );
       
       setLastModificationResult(result);
