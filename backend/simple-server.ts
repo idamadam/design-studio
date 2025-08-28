@@ -241,10 +241,12 @@ wss.on('connection', (ws, req) => {
       if (message.type === 'create_prototype') {
         // For creation, use the authenticated user ID (not masquerading allowed for creation)
         const theme = message.theme || 'default';
-        await claude.runCreateWS(message.idea, ws, userId, sessionId, theme);
+        const images = message.images || []; // Optional images array
+        await claude.runCreateWS(message.idea, ws, userId, sessionId, theme, images);
       } else if (message.type === 'modify_prototype') {
         // For modification, use the authenticated user ID (not masquerading allowed for modification)
-        await claude.runModifyWS(message.prototypeId, message.prompt, ws, userId, sessionId);
+        const images = message.images || []; // Optional images array
+        await claude.runModifyWS(message.prototypeId, message.prompt, ws, userId, sessionId, images);
       } else if (message.type === 'retry_with_error') {
         // Handle retry with error context for intelligent fixes
         await claude.runRetryWithError(message.prototypeId, message.errorContext, ws, userId, sessionId);
