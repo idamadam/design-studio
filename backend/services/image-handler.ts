@@ -35,7 +35,7 @@ export class ImageHandler {
     let metadata;
     try {
       metadata = await sharp(buffer).metadata();
-    } catch (error) {
+    } catch (_error) {
       throw new Error('Invalid image file - cannot be processed');
     }
     

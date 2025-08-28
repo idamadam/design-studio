@@ -22,7 +22,7 @@ describe('ImageHandler', () => {
     // Clean up test directory
     try {
       await fs.rm(testUploadDir, { recursive: true, force: true });
-    } catch (error) {
+    } catch (_error) {
       // Ignore cleanup errors
     }
   });
