@@ -8,7 +8,7 @@ interface ImageUploadButtonProps {
   disabled?: boolean;
   isProcessing?: boolean;
   canAddMore?: boolean;
-  attachedCount?: number;
+  hasAttachment?: boolean;
   className?: string;
   size?: 'sm' | 'md';
 }
@@ -18,7 +18,7 @@ export default function ImageUploadButton({
   disabled = false,
   isProcessing = false,
   canAddMore = true,
-  attachedCount = 0,
+  hasAttachment = false,
   className,
   size = 'md'
 }: ImageUploadButtonProps) {
@@ -41,11 +41,9 @@ export default function ImageUploadButton({
 
   const isDisabled = disabled || !canAddMore || isProcessing;
 
-  const hasAttachments = attachedCount > 0;
-
   const buttonSizes = {
-    sm: hasAttachments ? 'h-8 px-2' : 'h-8 w-8 p-0',
-    md: hasAttachments ? 'h-9 px-2' : 'h-9 w-9 p-0'
+    sm: 'h-8 w-8 p-0',
+    md: 'h-9 w-9 p-0'
   };
 
   const iconSizes = {
@@ -66,30 +64,23 @@ export default function ImageUploadButton({
           "hover:bg-neutral-100 focus:bg-neutral-100",
           "disabled:opacity-50 disabled:cursor-not-allowed",
           !canAddMore && "text-neutral-400",
-          hasAttachments && "bg-neutral-50 border border-neutral-200",
+          hasAttachment && "bg-neutral-50 border border-neutral-200",
           className
         )}
         title={
           !canAddMore 
-            ? "Maximum number of images reached" 
+            ? "Replace current image" 
             : isProcessing 
-              ? "Processing images..." 
-              : hasAttachments
-                ? `${attachedCount} image${attachedCount === 1 ? '' : 's'} attached`
-                : "Add images"
+              ? "Processing image..." 
+              : hasAttachment
+                ? "Replace image"
+                : "Add image"
         }
       >
         {isProcessing ? (
           <Loader2 className={cn(iconSizes[size], "animate-spin")} />
         ) : (
-          <div className="flex items-center space-x-1">
-            <Image className={iconSizes[size]} />
-            {hasAttachments && (
-              <span className="text-xs font-medium leading-none">
-                {attachedCount}
-              </span>
-            )}
-          </div>
+          <Image className={iconSizes[size]} aria-label="Upload image" />
         )}
       </Button>
       

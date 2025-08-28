@@ -14,7 +14,7 @@ export interface ImageReference {
 }
 
 export class ImageHandler {
-  private uploadDir = path.join(process.cwd(), 'uploads');
+  private uploadDir = path.join(process.cwd(), 'data/uploads');
   
   /**
    * Process and save an image from base64 data

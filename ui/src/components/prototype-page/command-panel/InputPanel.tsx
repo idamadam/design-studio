@@ -144,7 +144,7 @@ export default function InputPanel({
                   disabled={modifying}
                   isProcessing={isProcessing}
                   canAddMore={canAddMore}
-                  attachedCount={images.length}
+                  hasAttachment={hasImages}
                   size="sm"
                 />
                 

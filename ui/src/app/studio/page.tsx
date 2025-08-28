@@ -261,7 +261,7 @@ export default function StudioPage() {
                           onFilesSelected={addImages}
                           isProcessing={isProcessing}
                           canAddMore={canAddMore}
-                          attachedCount={images.length}
+                          hasAttachment={hasImages}
                           className="bg-white/80 backdrop-blur-sm border-neutral-200 text-neutral-600 hover:bg-white hover:border-neutral-300"
                         />
                         

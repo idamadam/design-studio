@@ -8,28 +8,26 @@ export interface ImageFile {
   size: number;
 }
 
-export interface ImageUploadError {
-  type: 'file_too_large' | 'invalid_format' | 'too_many_files' | 'generic';
+interface ImageUploadError {
+  type: 'invalid_format' | 'file_too_large' | 'conversion_error' | 'generic' | 'no_file';
   message: string;
   filename?: string;
 }
 
 interface UseImageUploadOptions {
-  maxFiles?: number;
   maxSizeBytes?: number;
   allowedTypes?: string[];
 }
 
 const defaultOptions: UseImageUploadOptions = {
-  maxFiles: 10,
-  maxSizeBytes: 5 * 1024 * 1024, // 5MB
+  maxSizeBytes: 10 * 1024 * 1024, // 10MB
   allowedTypes: ['image/jpeg', 'image/png', 'image/webp']
 };
 
 export function useImageUpload(options: UseImageUploadOptions = {}) {
   const config = useMemo(() => ({ ...defaultOptions, ...options }), [options]);
   
-  const [images, setImages] = useState<ImageFile[]>([]);
+  const [image, setImage] = useState<ImageFile | null>(null);
   const [error, setError] = useState<ImageUploadError | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
 
@@ -41,11 +39,10 @@ export function useImageUpload(options: UseImageUploadOptions = {}) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => {
-        if (typeof reader.result === 'string') {
-          resolve(reader.result);
-        } else {
-          reject(new Error('Failed to convert file to base64'));
-        }
+        const result = reader.result as string;
+        // Remove data URL prefix to get just the base64 data
+        const base64Data = result.split(',')[1];
+        resolve(base64Data);
       };
       reader.onerror = () => reject(new Error('Failed to read file'));
       reader.readAsDataURL(file);
@@ -81,63 +78,70 @@ export function useImageUpload(options: UseImageUploadOptions = {}) {
 
     try {
       const files = Array.from(fileList);
-
-      // Check total file count
-      if (config.maxFiles && images.length + files.length > config.maxFiles) {
+      
+      // Only process the first file for single image mode
+      const file = files[0];
+      if (!file) {
         throw {
-          type: 'too_many_files',
-          message: `Too many files. Maximum allowed: ${config.maxFiles}`
+          type: 'no_file',
+          message: 'No file provided'
         };
       }
 
-      const newImages: ImageFile[] = [];
-      
-      for (const file of files) {
-        // Validate file
-        const validationError = validateFile(file);
-        if (validationError) {
-          throw validationError;
-        }
-
-        try {
-          // Convert to base64
-          const base64Data = await convertToBase64(file);
-          
-          // Create preview URL
-          const preview = URL.createObjectURL(file);
-          
-          const imageFile: ImageFile = {
-            id: generateId(),
-            filename: file.name,
-            data: base64Data,
-            preview,
-            size: file.size
-          };
-
-          newImages.push(imageFile);
-        } catch {
-          throw {
-            type: 'generic' as const,
-            message: `Failed to process file: ${file.name}`,
-            filename: file.name
-          };
+      // If there's already an image, replace it
+      if (image) {
+        // Clean up previous preview URL
+        if (image.preview) {
+          URL.revokeObjectURL(image.preview);
         }
       }
 
-      setImages(prev => [...prev, ...newImages]);
-    } catch (uploadError) {
-      if (typeof uploadError === 'object' && uploadError !== null) {
-        setError(uploadError as ImageUploadError);
+      // Validate file
+      const validationError = validateFile(file);
+      if (validationError) {
+        throw validationError;
+      }
+
+      try {
+        // Convert to base64
+        const base64Data = await convertToBase64(file);
+        
+        // Create preview URL
+        const preview = URL.createObjectURL(file);
+        
+        const imageFile: ImageFile = {
+          id: generateId(),
+          filename: file.name,
+          data: base64Data,
+          preview: preview,
+          size: file.size
+        };
+        
+        setImage(imageFile);
+        
+      } catch (conversionError) {
+        console.error('Error converting file:', conversionError);
+        throw {
+          type: 'conversion_error',
+          message: `Failed to process ${file.name}`,
+          filename: file.name
+        };
+      }
+      
+    } catch (error: unknown) {
+      console.error('Error adding image:', error);
+      if (error && typeof error === 'object' && 'type' in error) {
+        setError(error as ImageUploadError);
       } else {
         setError({
           type: 'generic',
-          message: 'An unexpected error occurred while processing images'
+          message: 'An unexpected error occurred while processing image'
         });
       }
     } finally {
       setIsProcessing(false);
     }
-  }, [images.length, config.maxFiles, validateFile, convertToBase64, generateId]);
+  }, [image, validateFile, convertToBase64, generateId]);
 
   const handlePaste = useCallback((e: ClipboardEvent) => {
     const clipboardItems = e.clipboardData?.items;
@@ -163,57 +167,50 @@ export function useImageUpload(options: UseImageUploadOptions = {}) {
     }
   }, [addImages]);
 
-  const removeImage = useCallback((id: string) => {
-    setImages(prev => {
-      const updated = prev.filter(img => img.id !== id);
-      // Clean up preview URL for removed image
-      const removedImage = prev.find(img => img.id === id);
-      if (removedImage?.preview) {
-        URL.revokeObjectURL(removedImage.preview);
-      }
-      return updated;
-    });
+  const removeImage = useCallback(() => {
+    if (image?.preview) {
+      URL.revokeObjectURL(image.preview);
+    }
+    setImage(null);
     
-    // Clear error when removing images
+    // Clear error when removing image
     if (error) {
       setError(null);
     }
-  }, [error]);
+  }, [image, error]);
 
   const clearImages = useCallback(() => {
-    // Clean up all preview URLs
-    images.forEach(img => {
-      if (img.preview) {
-        URL.revokeObjectURL(img.preview);
-      }
-    });
+    // Clean up preview URLs
+    if (image?.preview) {
+      URL.revokeObjectURL(image.preview);
+    }
     
-    setImages([]);
+    setImage(null);
     setError(null);
-  }, [images]);
+  }, [image]);
 
   const clearError = useCallback(() => {
     setError(null);
   }, []);
 
-  // Get total size of selected images
-  const totalSize = images.reduce((acc, img) => acc + img.size, 0);
+  // Get size of selected image
+  const totalSize = image?.size || 0;
   const totalSizeMB = Math.round(totalSize / (1024 * 1024) * 10) / 10; // Round to 1 decimal
 
   return {
-    images,
+    image,
+    images: image ? [image] : [], // For backward compatibility
     error,
     isProcessing,
     totalSize,
     totalSizeMB,
-    maxFiles: config.maxFiles || 0,
     maxSizeMB: config.maxSizeBytes ? Math.round(config.maxSizeBytes / (1024 * 1024)) : 0,
     addImages,
     removeImage,
     clearImages,
     clearError,
     handlePaste,
-    hasImages: images.length > 0,
-    canAddMore: !config.maxFiles || images.length < config.maxFiles
+    hasImages: !!image,
+    canAddMore: !image
   };
 }
