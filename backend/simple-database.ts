@@ -3,6 +3,7 @@ import { randomUUID } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import type { RunData } from './types';
+import type { ImageReference } from './services/image-handler';
 
 export class SimpleDatabase {
   private db: Database.Database;
@@ -113,6 +114,19 @@ export class SimpleDatabase {
         FOREIGN KEY (version_id) REFERENCES prototype_files(id) ON DELETE CASCADE,
         FOREIGN KEY (parent_version_id) REFERENCES prototype_files(id) ON DELETE SET NULL
       );
+
+      CREATE TABLE IF NOT EXISTS prototype_images (
+        id TEXT PRIMARY KEY,
+        prototype_id TEXT,
+        version_id TEXT,
+        filename TEXT,
+        path TEXT,
+        mime_type TEXT,
+        size INTEGER,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (prototype_id) REFERENCES prototypes(id) ON DELETE CASCADE,
+        FOREIGN KEY (version_id) REFERENCES prototype_files(id) ON DELETE CASCADE
+      );
     `);
 
 
@@ -123,6 +137,11 @@ export class SimpleDatabase {
       CREATE INDEX IF NOT EXISTS idx_llm_runs_success ON llm_runs(success);
       CREATE INDEX IF NOT EXISTS idx_llm_runs_created ON llm_runs(created_at);
       CREATE INDEX IF NOT EXISTS idx_llm_runs_prototype_version ON llm_runs(prototype_id, version_id, created_at DESC);
+      
+      -- Indices for prototype_images performance
+      CREATE INDEX IF NOT EXISTS idx_images_prototype ON prototype_images(prototype_id);
+      CREATE INDEX IF NOT EXISTS idx_images_version ON prototype_images(version_id);
+      CREATE INDEX IF NOT EXISTS idx_images_prototype_version ON prototype_images(prototype_id, version_id);
     `);
 
     // Continue with triggers
@@ -661,6 +680,72 @@ export class SimpleDatabase {
     `);
     
     return stmt.all() as Array<{user_id: string, prototype_count: number, last_activity: string}>;
+  }
+
+  // Image handling methods
+  async saveImageReference(imageData: ImageReference): Promise<void> {
+    const stmt = this.db.prepare(`
+      INSERT INTO prototype_images (id, prototype_id, version_id, filename, path, mime_type, size)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `);
+    
+    stmt.run(
+      imageData.id,
+      imageData.prototype_id,
+      imageData.version_id,
+      imageData.filename,
+      imageData.path,
+      imageData.mime_type,
+      imageData.size
+    );
+  }
+
+  async getImageReference(imageId: string): Promise<ImageReference | null> {
+    const stmt = this.db.prepare(`
+      SELECT id, prototype_id, version_id, filename, path, mime_type, size, created_at
+      FROM prototype_images 
+      WHERE id = ?
+    `);
+    
+    return stmt.get(imageId) as ImageReference | null;
+  }
+
+  async getImagesByVersion(versionId: string): Promise<ImageReference[]> {
+    const stmt = this.db.prepare(`
+      SELECT id, prototype_id, version_id, filename, path, mime_type, size, created_at
+      FROM prototype_images 
+      WHERE version_id = ?
+      ORDER BY created_at ASC
+    `);
+    
+    return stmt.all(versionId) as ImageReference[];
+  }
+
+  async getImagesByPrototype(prototypeId: string): Promise<ImageReference[]> {
+    const stmt = this.db.prepare(`
+      SELECT id, prototype_id, version_id, filename, path, mime_type, size, created_at
+      FROM prototype_images 
+      WHERE prototype_id = ?
+      ORDER BY created_at DESC
+    `);
+    
+    return stmt.all(prototypeId) as ImageReference[];
+  }
+
+  async deleteImageReferences(prototypeId: string): Promise<void> {
+    const stmt = this.db.prepare(`
+      DELETE FROM prototype_images WHERE prototype_id = ?
+    `);
+    
+    stmt.run(prototypeId);
+  }
+
+  async deleteImageReferencesByVersion(versionId: string): Promise<void> {
+    const stmt = this.db.prepare(`
+      DELETE FROM prototype_images WHERE version_id = ?
+    `);
+    
+    stmt.run(versionId);
   }
 
   close(): void {

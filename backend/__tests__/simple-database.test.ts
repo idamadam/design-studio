@@ -26,7 +26,8 @@ describe('SimpleDatabase', () => {
       expect(tableNames).toContain('prototypes')
       expect(tableNames).toContain('prototype_files')
       expect(tableNames).toContain('llm_runs')
-      expect(tableNames).toHaveLength(3)
+      expect(tableNames).toContain('prototype_images')
+      expect(tableNames).toHaveLength(4)
       
       database.close()
     })

@@ -6,7 +6,10 @@ import { useAuthReady } from '@/components/AuthenticatedApiProvider';
 import { apiClient, PrototypeData } from '@/lib/simple-api-client';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Send } from 'lucide-react';
+import { Send, AlertCircle } from 'lucide-react';
+import { useImageUpload } from '@/hooks/useImageUpload';
+import ImageUploadButton from '@/components/prototype-page/command-panel/ImageUploadButton';
+import { InlineImagePills } from '@/components/prototype-page/command-panel/InlineImagePills';
 
 export default function StudioPage() {
   const [prototypes, setPrototypes] = useState<PrototypeData[]>([]);
@@ -21,6 +24,19 @@ export default function StudioPage() {
   const router = useRouter();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const { isAuthReady } = useAuthReady();
+  
+  // Image upload functionality
+  const {
+    images,
+    error: imageError,
+    isProcessing,
+    addImages,
+    removeImage,
+    clearError: clearImageError,
+    handlePaste,
+    hasImages,
+    canAddMore
+  } = useImageUpload();
 
   const exampleIdeas = [
     "Fitness dashboard with workout tracking",
@@ -44,6 +60,12 @@ export default function StudioPage() {
       textareaRef.current.focus();
     }
   }, []);
+
+  // Add paste event listener for image uploads
+  useEffect(() => {
+    document.addEventListener('paste', handlePaste);
+    return () => document.removeEventListener('paste', handlePaste);
+  }, [handlePaste]);
 
   const loadPrototypes = async (retry = false) => {
     if (retry) {
@@ -88,12 +110,12 @@ export default function StudioPage() {
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!idea.trim()) {
+    if (!idea.trim() && !hasImages) {
       return;
     }
 
-    // Validate idea length and content
-    if (idea.trim().length < 10) {
+    // Validate idea length and content (if provided)
+    if (idea.trim() && idea.trim().length < 10) {
       setError('Please add more detail (at least 10 characters)');
       return;
     }
@@ -103,8 +125,29 @@ export default function StudioPage() {
       return;
     }
 
-    // Immediately navigate to creation page with theme
-    router.push(`/prototype/creating?idea=${encodeURIComponent(idea.trim())}&theme=${selectedTheme}`);
+    // If we have images but no idea, require at least a basic description
+    if (hasImages && !idea.trim()) {
+      setError('Please add a description for your images');
+      return;
+    }
+
+    // Create URL with parameters including images if present
+    const params = new URLSearchParams({
+      idea: idea.trim(),
+      theme: selectedTheme
+    });
+
+    // Store images in sessionStorage for the creation page to pick up
+    if (hasImages) {
+      const imageData = images.map(img => ({
+        filename: img.filename,
+        data: img.data
+      }));
+      sessionStorage.setItem('creation-images', JSON.stringify(imageData));
+    }
+
+    // Navigate to creation page
+    router.push(`/prototype/creating?${params.toString()}`);
   };
 
   const handleExampleClick = (example: string) => {
@@ -202,33 +245,52 @@ export default function StudioPage() {
                       }}
                     />
                     
+                    {/* Inline Image Pills - Above controls */}
+                    {hasImages && (
+                      <div className="absolute bottom-16 left-6 right-20">
+                        <InlineImagePills images={images} onRemove={removeImage} />
+                      </div>
+                    )}
+                    
                     {/* Integrated Controls - Inside input bottom */}
                     <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between">
-                      {/* Theme Selector - Left */}
-                      <Select value={selectedTheme} onValueChange={setSelectedTheme}>
-                        <SelectTrigger className="w-auto h-10 px-3 border-neutral-200 text-sm text-neutral-600 bg-white/80 backdrop-blur-sm rounded-full hover:bg-white hover:border-neutral-300 transition-all duration-200">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="default">
-                            <div className="flex items-center gap-2">
-                              <div className="w-2 h-2 rounded-full bg-neutral-400"></div>
-                              <span>Default</span>
-                            </div>
-                          </SelectItem>
-                          <SelectItem value="kaizen">
-                            <div className="flex items-center gap-2">
-                              <div className="w-2 h-2 rounded-full bg-purple-500"></div>
-                              <span>Kaizen</span>
-                            </div>
-                          </SelectItem>
-                        </SelectContent>
-                      </Select>
+                      {/* Left side controls */}
+                      <div className="flex items-center space-x-2">
+                        {/* Image Upload Button */}
+                        <ImageUploadButton
+                          onFilesSelected={addImages}
+                          isProcessing={isProcessing}
+                          canAddMore={canAddMore}
+                          hasAttachment={hasImages}
+                          className="bg-white/80 backdrop-blur-sm border-neutral-200 text-neutral-600 hover:bg-white hover:border-neutral-300"
+                        />
+                        
+                        {/* Theme Selector */}
+                        <Select value={selectedTheme} onValueChange={setSelectedTheme}>
+                          <SelectTrigger className="w-auto h-10 px-3 border-neutral-200 text-sm text-neutral-600 bg-white/80 backdrop-blur-sm rounded-full hover:bg-white hover:border-neutral-300 transition-all duration-200">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="default">
+                              <div className="flex items-center gap-2">
+                                <div className="w-2 h-2 rounded-full bg-neutral-400"></div>
+                                <span>Default</span>
+                              </div>
+                            </SelectItem>
+                            <SelectItem value="kaizen">
+                              <div className="flex items-center gap-2">
+                                <div className="w-2 h-2 rounded-full bg-purple-500"></div>
+                                <span>Kaizen</span>
+                              </div>
+                            </SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
                       
                       {/* Build Button - Right */}
                       <Button
                         type="submit"
-                        disabled={!idea.trim() || idea.trim().length < 10}
+                        disabled={(!idea.trim() && !hasImages) || (idea.trim().length > 0 && idea.trim().length < 10)}
                         className="flex items-center space-x-2 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 disabled:bg-neutral-300 h-10 px-6 text-sm font-semibold rounded-full transition-all duration-200 hover:shadow-lg hover:shadow-neutral-900/20 hover:scale-105 text-white"
                       >
                         <Send className="h-4 w-4" />
@@ -254,6 +316,28 @@ export default function StudioPage() {
                     </div>
                   </div>
                 )}
+
+                {/* Image Upload Error */}
+                {imageError && (
+                  <div className="flex items-start space-x-3 text-red-800 text-sm bg-red-50/80 backdrop-blur-sm border border-red-200/50 rounded-2xl p-6 shadow-sm">
+                    <div className="w-5 h-5 rounded-full bg-red-200 flex items-center justify-center flex-shrink-0 mt-0.5">
+                      <AlertCircle className="w-3 h-3" />
+                    </div>
+                    <div className="flex-1">
+                      <p>{imageError.message}</p>
+                      {imageError.filename && (
+                        <p className="mt-1 text-xs text-red-600">File: {imageError.filename}</p>
+                      )}
+                    </div>
+                    <button
+                      onClick={clearImageError}
+                      className="text-red-500 hover:text-red-700 transition-colors"
+                    >
+                      ×
+                    </button>
+                  </div>
+                )}
+
 
                 {/* Error Message - Above input for better visual hierarchy */}
                 {error && (

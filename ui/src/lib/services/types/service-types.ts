@@ -2,6 +2,15 @@
 
 import { StreamEvent } from '@/lib/simple-api-client';
 
+// Image upload types (shared with hooks)
+export interface ServiceImageFile {
+  id: string;
+  filename: string;
+  data: string; // base64 encoded
+  preview?: string; // object URL for preview (optional for service layer)
+  size: number;
+}
+
 export interface ModificationResult {
   success: boolean;
   updatedPrototype?: unknown; // Will be typed more strictly later

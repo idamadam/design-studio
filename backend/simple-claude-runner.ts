@@ -7,6 +7,7 @@ import {
   WorkspaceService,
   PrototypeStorageService 
 } from './services';
+import { ImageHandler } from './services/image-handler';
 import type { RunData, OperationState, CompilationContext, OperationResult } from './types';
 import {
   buildCreatePrototypeSystemPrompt,
@@ -14,12 +15,18 @@ import {
   buildRuntimeErrorPrompt
 } from './prompts/claude-prompts';
 
+interface UploadedImage {
+  filename: string;
+  data: string; // base64 data
+}
+
 export class SimpleClaudeRunner {
   private compilationService: CompilationService;
   private claudeStreamingService: ClaudeStreamingService;
   private contextManager: ContextManager;
   private workspaceService: WorkspaceService;
   private storageService: PrototypeStorageService;
+  private imageHandler: ImageHandler;
   
   // Operation state for current execution
   private operationState: OperationState | null = null;
@@ -36,6 +43,7 @@ export class SimpleClaudeRunner {
     this.contextManager = contextManager || new ContextManager();
     this.workspaceService = workspaceService || new WorkspaceService();
     this.storageService = storageService || new PrototypeStorageService();
+    this.imageHandler = new ImageHandler();
   }
 
   private log(...args: any[]) {
@@ -181,13 +189,55 @@ export class SimpleClaudeRunner {
     userId?: string | null;
     sessionId?: string | null;
     theme?: string;
+    images?: UploadedImage[];
   }): Promise<string | void> {
-    const { operation, prompt, prototypeId, ws, userId, sessionId, theme } = params;
+    const { operation, prompt, prototypeId, ws, userId, sessionId, theme, images } = params;
     
     this.log(`🔌 [WS] WebSocket ${operation} started`);
 
     // Create workspace
     const tempDir = await this.workspaceService.createWorkspace();
+
+    // Process uploaded images if provided
+    const processedImages: any[] = [];
+    if (images && images.length > 0) {
+      this.log(`📷 Processing ${images.length} uploaded image(s)`);
+      
+      // Ensure upload directory exists
+      await this.imageHandler.ensureUploadDir();
+      
+      // We'll need a prototype ID for image processing
+      // For create operations, generate it now; for modify, use existing
+      const imagePrototypeId = prototypeId || randomUUID();
+      const tempVersionId = randomUUID(); // Temporary version ID for image processing
+      
+      for (const image of images) {
+        try {
+          const processed = await this.imageHandler.processImage(
+            image.data,
+            image.filename,
+            imagePrototypeId,
+            tempVersionId
+          );
+          
+          // Copy image to workspace for Claude
+          await this.imageHandler.copyToWorkspace(
+            processed.path,
+            tempDir,
+            image.filename
+          );
+          
+          processedImages.push(processed);
+          this.log(`✅ Processed image: ${image.filename} (${(processed.size / 1024).toFixed(1)}KB)`);
+        } catch (error) {
+          this.log(`❌ Failed to process image ${image.filename}:`, error);
+          ws.send(JSON.stringify({ 
+            type: 'output', 
+            message: `Warning: Could not process image "${image.filename}": ${error instanceof Error ? error.message : 'Unknown error'}. Continuing without this image.` 
+          }));
+        }
+      }
+    }
 
     // Setup for operation type
     let systemPrompt: string;
@@ -205,6 +255,15 @@ export class SimpleClaudeRunner {
       parentVersionId = prototype.current_version_id || null;
       context = await this.contextManager.getContextData(prototypeId!);
       systemPrompt = buildModifyPrototypeSystemPrompt(prompt, context || undefined);
+      
+      // Add image context to system prompt if images were processed
+      if (processedImages.length > 0) {
+        systemPrompt += '\n\nThe user has provided the following reference images in your workspace:\n';
+        processedImages.forEach(img => {
+          systemPrompt += `- ${img.filename}\n`;
+        });
+        systemPrompt += '\nUse these images as visual reference to guide your modifications.';
+      }
 
       // Log context usage for monitoring
       if (context && process.env.NODE_ENV !== 'test') {
@@ -221,6 +280,15 @@ export class SimpleClaudeRunner {
     } else {
       // Create operation
       systemPrompt = await buildCreatePrototypeSystemPrompt(prompt, theme || 'default');
+      
+      // Add image context to system prompt if images were processed
+      if (processedImages.length > 0) {
+        systemPrompt += '\n\nThe user has provided the following reference images in your workspace:\n';
+        processedImages.forEach(img => {
+          systemPrompt += `- ${img.filename}\n`;
+        });
+        systemPrompt += '\nUse these images as visual reference for the implementation.';
+      }
     }
 
     // Initialize operation state
@@ -332,6 +400,22 @@ export class SimpleClaudeRunner {
             // Update operation state with version ID
             this.operationState!.versionId = versionId;
             
+            // Save image references to database if images were processed
+            if (processedImages.length > 0) {
+              this.log(`💾 Saving ${processedImages.length} image reference(s) to database`);
+              const { SimpleDatabase } = await import('./simple-database');
+              const db = new SimpleDatabase();
+              
+              for (const image of processedImages) {
+                // Update with correct prototype ID and version ID
+                image.prototype_id = id;
+                image.version_id = versionId;
+                await db.saveImageReference(image);
+              }
+              
+              db.close();
+            }
+            
             ws.send(JSON.stringify({ type: 'complete', id }));
             
             // Log successful run to database
@@ -416,26 +500,28 @@ export class SimpleClaudeRunner {
   }
 
   // Legacy API methods for backward compatibility
-  async runCreateWS(idea: string, ws: WebSocket, userId?: string | null, sessionId?: string | null, theme?: string): Promise<string> {
+  async runCreateWS(idea: string, ws: WebSocket, userId?: string | null, sessionId?: string | null, theme?: string, images?: UploadedImage[]): Promise<string> {
     const result = await this.runOperation({
       operation: 'create',
       prompt: idea,
       ws,
       userId,
       sessionId,
-      theme
+      theme,
+      images
     });
     return result as string;
   }
 
-  async runModifyWS(prototypeId: string, prompt: string, ws: WebSocket, userId?: string | null, sessionId?: string | null): Promise<void> {
+  async runModifyWS(prototypeId: string, prompt: string, ws: WebSocket, userId?: string | null, sessionId?: string | null, images?: UploadedImage[]): Promise<void> {
     await this.runOperation({
       operation: 'modify',
       prompt,
       prototypeId,
       ws,
       userId,
-      sessionId
+      sessionId,
+      images
     });
   }
 

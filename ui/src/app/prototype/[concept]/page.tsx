@@ -139,6 +139,26 @@ function AuthenticatedPrototypePage() {
       return;
     }
 
+    // Get images from sessionStorage if available
+    let images;
+    try {
+      const storedImages = sessionStorage.getItem('creation-images');
+      if (storedImages) {
+        const parsedImages = JSON.parse(storedImages);
+        // Convert to ImageFile format (add missing properties)
+        images = parsedImages.map((img: {filename: string; data: string; size?: number}) => ({
+          id: Math.random().toString(36).substring(2, 15),
+          filename: img.filename,
+          data: img.data,
+          preview: '', // Empty preview since we don't need it for creation
+          size: img.size || 0
+        }));
+        sessionStorage.removeItem('creation-images'); // Clean up after using
+      }
+    } catch (e) {
+      console.warn('Failed to parse creation images from sessionStorage:', e);
+    }
+
     await createPrototype(creationIdea, creationTheme, async (result) => {
       if (result.success && result.prototypeId) {
         // 1. Clear errors immediately
@@ -189,7 +209,7 @@ function AuthenticatedPrototypePage() {
         setLastError(result.error.technicalDetails || null);
         setLastErrorType('compilation');
       }
-    });
+    }, images);
   }, [creationIdea, router, createPrototype, clearCreationMessages, clearTodos, textareaRef]);
 
   useEffect(() => {
@@ -218,10 +238,16 @@ function AuthenticatedPrototypePage() {
     }
   }, [messages.length, modifying, messagesEndRef]);
 
-  const handleModify = async (e: React.FormEvent) => {
+  const handleModify = async (e: React.FormEvent, images?: Array<{id: string; filename: string; data: string; preview?: string; size: number}>) => {
     e.preventDefault();
     
     if (!effectivePrototypeId) return;
+    
+    // Convert to proper ImageFile format if images provided
+    const processedImages = images?.map(img => ({
+      ...img,
+      preview: img.preview || '' // Ensure preview is always a string
+    }));
     
     await modify(effectivePrototypeId, command, async (result) => {
       if (result.success) {
@@ -268,7 +294,7 @@ function AuthenticatedPrototypePage() {
         setLastError(result.error.technicalDetails || null);
         setLastErrorType('compilation');
       }
-    });
+    }, processedImages);
   };
 
   const handleCloseOutput = () => {

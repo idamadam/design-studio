@@ -1,5 +1,5 @@
 import { apiClient, StreamEvent } from '@/lib/simple-api-client';
-import { CreationResult, CreationProgress } from './types/service-types';
+import { CreationResult, CreationProgress, ServiceImageFile } from './types/service-types';
 
 export class CreationService {
   /**
@@ -8,7 +8,8 @@ export class CreationService {
   async create(
     idea: string,
     theme: string = 'default',
-    onProgress?: CreationProgress
+    onProgress?: CreationProgress,
+    images?: ServiceImageFile[]
   ): Promise<CreationResult> {
     if (!idea.trim()) {
       return {
@@ -32,6 +33,12 @@ export class CreationService {
     let isInCompilationFlow = false;
 
     try {
+      // Convert ServiceImageFile to API format
+      const apiImages = images?.map(img => ({
+        filename: img.filename,
+        data: img.data
+      }));
+
       await apiClient.createPrototype(idea.trim(), async (event: StreamEvent) => {
         if (event.type === 'output' && event.message) {
           // Filter out repetitive technical messages during creation
@@ -128,7 +135,7 @@ export class CreationService {
             messages: [...messages]
           };
         }
-      }, theme);
+      }, theme, apiImages);
       
       return result;
     } catch (error) {

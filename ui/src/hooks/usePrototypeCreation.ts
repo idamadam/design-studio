@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef } from 'react';
 import { CreationService } from '@/lib/services/CreationService';
+import { ImageFile } from './useImageUpload';
 
 const creationService = new CreationService();
 
@@ -26,7 +27,8 @@ export function usePrototypeCreation() {
   const createPrototype = useCallback(async (
     idea: string,
     theme: string = 'default',
-    onComplete?: (result: { success: boolean; prototypeId?: string; error?: PrototypeCreationState['error'] }) => void
+    onComplete?: (result: { success: boolean; prototypeId?: string; error?: PrototypeCreationState['error'] }) => void,
+    images?: ImageFile[]
   ) => {
     if (!idea || !creationService.isValidIdea(idea)) {
       const errorResult = {
@@ -58,6 +60,14 @@ export function usePrototypeCreation() {
     setMessages([userMessage]);
 
     try {
+      // Convert ImageFile to ServiceImageFile format
+      const serviceImages = images?.map(img => ({
+        id: img.id,
+        filename: img.filename,
+        data: img.data,
+        size: img.size
+      }));
+
       const result = await creationService.create(idea, theme, (message: string) => {
         // Stream progress updates to UI
         // Try to parse as JSON first to handle structured messages (like user commands)
@@ -69,7 +79,7 @@ export function usePrototypeCreation() {
         }
         
         setMessages(prev => [...prev, parsedMessage]);
-      });
+      }, serviceImages);
 
       if (result.success && result.prototypeId) {
         // Success - clear errors and store prototype ID

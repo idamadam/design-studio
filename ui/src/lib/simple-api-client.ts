@@ -199,12 +199,30 @@ export class SimpleApiClient {
     return headers;
   }
 
-  async createPrototype(idea: string, onUpdate: (event: StreamEvent) => void, theme?: string): Promise<string> {
-    return this.handleWebSocket('create_prototype', { idea, theme: theme || 'default' }, onUpdate);
+  async createPrototype(
+    idea: string, 
+    onUpdate: (event: StreamEvent) => void, 
+    theme?: string, 
+    images?: Array<{filename: string; data: string}>
+  ): Promise<string> {
+    const payload: Record<string, unknown> = { idea, theme: theme || 'default' };
+    if (images && images.length > 0) {
+      payload.images = images;
+    }
+    return this.handleWebSocket('create_prototype', payload, onUpdate);
   }
 
-  async modifyPrototype(id: string, prompt: string, onUpdate: (event: StreamEvent) => void): Promise<void> {
-    await this.handleWebSocket('modify_prototype', { prototypeId: id, prompt }, onUpdate);
+  async modifyPrototype(
+    id: string, 
+    prompt: string, 
+    onUpdate: (event: StreamEvent) => void,
+    images?: Array<{filename: string; data: string}>
+  ): Promise<void> {
+    const payload: Record<string, unknown> = { prototypeId: id, prompt };
+    if (images && images.length > 0) {
+      payload.images = images;
+    }
+    await this.handleWebSocket('modify_prototype', payload, onUpdate);
   }
 
   /**

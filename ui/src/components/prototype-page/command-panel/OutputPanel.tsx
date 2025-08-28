@@ -2,8 +2,6 @@ import { RefObject, useState, useEffect, useImperativeHandle, forwardRef, useCal
 import { Button } from '@/components/ui/button';
 // import { Loader2 } from 'lucide-react';
 import MessageRenderer from '@/components/MessageRenderer';
-import TodoList from '@/components/TodoList';
-import { useTodoContext } from '@/contexts/TodoContext';
 import VersionMarker from '@/components/prototype-page/conversation/VersionMarker';
 import { apiClient, ConversationVersion } from '@/lib/simple-api-client';
 import { cn } from '@/lib/utils';
@@ -37,7 +35,6 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
   prototypeId,
   onVersionSwitch
 }, ref) => {
-  const { hasTodos, todos, clearTodos } = useTodoContext();
   const [conversationHistory, setConversationHistory] = useState<ConversationVersion[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
@@ -168,7 +165,6 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
   }, [messages.length, modifying, creating, transitionState]);
 
   const handleClear = () => {
-    clearTodos();
     handleCloseOutput();
   };
 
@@ -179,24 +175,21 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
   };
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 overflow-hidden pb-24">
-      {/* Clear button - only show when there are streaming messages and not active */}
-      {!modifying && !creating && messages.length > 0 && !isCreating && transitionState !== 'complete' && (
-        <div className="flex justify-end mb-3 flex-shrink-0">
-          <Button
-            variant="ghost"  
-            size="sm"
-            onClick={handleClear}
-            className="text-neutral-500 hover:text-neutral-700 hover:bg-neutral-100 h-7 px-3 rounded text-xs"
-          >
-            Clear
-          </Button>
-        </div>
-      )}
-      
-      {/* Messages area - conversation history + current messages */}
-      <div className="flex-1 overflow-y-auto overflow-x-hidden min-h-0 px-2">
-        <div className="space-y-4">
+    <div className="h-full overflow-y-auto overflow-x-hidden px-2">
+      <div className="space-y-4">
+        {/* Clear button - only show when there are streaming messages and not active */}
+        {!modifying && !creating && messages.length > 0 && !isCreating && transitionState !== 'complete' && (
+          <div className="flex justify-end">
+            <Button
+              variant="ghost"  
+              size="sm"
+              onClick={handleClear}
+              className="text-neutral-500 hover:text-neutral-700 hover:bg-neutral-100 h-7 px-3 rounded text-xs"
+            >
+              Clear
+            </Button>
+          </div>
+        )}
           {/* Loading state */}
           {historyLoading && (
             <div className="flex items-center justify-center py-8">
@@ -287,24 +280,16 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
           )}
           
           <div ref={messagesEndRef} />
+          
+          {/* ARIA live region for screen reader announcements */}
+          <div 
+            aria-live="polite" 
+            aria-atomic="true"
+            className="sr-only"
+          >
+            {ariaAnnouncement}
+          </div>
         </div>
-      </div>
-
-      {/* Conditional TodoList - positioned at bottom of messages */}
-      {hasTodos && (
-        <div className="flex-shrink-0 px-2 pt-4 pb-1 animate-in slide-in-from-bottom duration-500 ease-out">
-          <TodoList todos={todos} />
-        </div>
-      )}
-      
-      {/* ARIA live region for screen reader announcements */}
-      <div 
-        aria-live="polite" 
-        aria-atomic="true"
-        className="sr-only"
-      >
-        {ariaAnnouncement}
-      </div>
     </div>
   );
 });
