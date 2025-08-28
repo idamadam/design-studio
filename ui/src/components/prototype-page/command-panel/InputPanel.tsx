@@ -1,9 +1,9 @@
-import { RefObject } from 'react';
+import { RefObject, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Send, Loader2, AlertCircle } from 'lucide-react';
 import { useImageUpload, ImageFile } from '@/hooks/useImageUpload';
 import ImageUploadButton from './ImageUploadButton';
-import ImagePreviewStrip from './ImagePreviewStrip';
+import { InlineImagePills } from './InlineImagePills';
 
 interface InputPanelProps {
   isCreating: boolean;
@@ -40,6 +40,17 @@ export default function InputPanel({
     hasImages,
     canAddMore
   } = useImageUpload();
+
+  // Auto-resize textarea when images are added/removed
+  useEffect(() => {
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto';
+      const minHeight = hasImages ? 80 : 44;
+      const maxHeight = hasImages ? 160 : 120;
+      const newHeight = Math.max(minHeight, Math.min(textareaRef.current.scrollHeight, maxHeight));
+      textareaRef.current.style.height = newHeight + 'px';
+    }
+  }, [hasImages, textareaRef]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -86,12 +97,6 @@ export default function InputPanel({
             </div>
           )}
 
-          {/* Image preview strip */}
-          <ImagePreviewStrip 
-            images={images}
-            onRemove={removeImage}
-          />
-
           {/* Chat input area */}
           <form onSubmit={handleSubmit} className="space-y-3">
             <div className="relative">
@@ -100,18 +105,29 @@ export default function InputPanel({
                 value={command}
                 onChange={(e) => {
                   setCommand(e.target.value);
-                  // Auto-resize textarea
+                  // Auto-resize textarea with space for images
                   if (textareaRef.current) {
                     textareaRef.current.style.height = 'auto';
-                    textareaRef.current.style.height = Math.min(textareaRef.current.scrollHeight, 120) + 'px';
+                    const minHeight = hasImages ? 80 : 44;
+                    const maxHeight = hasImages ? 160 : 120;
+                    const newHeight = Math.max(minHeight, Math.min(textareaRef.current.scrollHeight, maxHeight));
+                    textareaRef.current.style.height = newHeight + 'px';
                   }
                 }}
                 onKeyDown={handleKeyDown}
                 placeholder={hasImages ? "Add a message for your images..." : "Type your message..."}
-                className="w-full min-h-[44px] max-h-[120px] p-3 pr-20 text-sm border border-neutral-200 bg-neutral-50/50 rounded-lg focus:outline-none focus:border-neutral-400 focus:ring-1 focus:ring-neutral-400 focus:bg-white resize-none leading-relaxed transition-all overflow-hidden"
+                className={`w-full ${hasImages ? 'min-h-[80px] max-h-[160px]' : 'min-h-[44px] max-h-[120px]'} p-3 pr-20 text-sm border border-neutral-200 bg-neutral-50/50 rounded-lg focus:outline-none focus:border-neutral-400 focus:ring-1 focus:ring-neutral-400 focus:bg-white resize-none leading-relaxed transition-all overflow-hidden`}
                 disabled={modifying}
-                rows={1}
+                rows={hasImages ? 2 : 1}
+                style={{ paddingBottom: hasImages ? '40px' : '12px' }}
               />
+              
+              {/* Inline Image Pills - Above controls when images exist */}
+              {hasImages && (
+                <div className="absolute bottom-12 left-3 right-20">
+                  <InlineImagePills images={images} onRemove={removeImage} />
+                </div>
+              )}
               
               {/* Button container */}
               <div className="absolute right-2 bottom-2 flex items-center space-x-1">
@@ -121,6 +137,7 @@ export default function InputPanel({
                   disabled={modifying}
                   isProcessing={isProcessing}
                   canAddMore={canAddMore}
+                  attachedCount={images.length}
                   size="sm"
                 />
                 

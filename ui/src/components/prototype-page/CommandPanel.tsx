@@ -41,8 +41,8 @@ const CommandPanel = forwardRef<OutputPanelRef, CommandPanelProps>(({
 }, ref) => {
   return (
     <div className="w-96 flex flex-col h-full">
-      {/* Unified chat container */}
-      <div className="flex-1 flex flex-col min-h-0 p-4 relative">
+      {/* Unified chat container with extra bottom padding when images might be present */}
+      <div className="flex-1 flex flex-col min-h-0 p-4 relative pb-28">
         <OutputPanel
           ref={ref}
           messages={messages}

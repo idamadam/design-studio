@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { Button } from '@/components/ui/button';
-import { Paperclip, Loader2 } from 'lucide-react';
+import { Image, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface ImageUploadButtonProps {
@@ -8,6 +8,7 @@ interface ImageUploadButtonProps {
   disabled?: boolean;
   isProcessing?: boolean;
   canAddMore?: boolean;
+  attachedCount?: number;
   className?: string;
   size?: 'sm' | 'md';
 }
@@ -17,6 +18,7 @@ export default function ImageUploadButton({
   disabled = false,
   isProcessing = false,
   canAddMore = true,
+  attachedCount = 0,
   className,
   size = 'md'
 }: ImageUploadButtonProps) {
@@ -39,9 +41,11 @@ export default function ImageUploadButton({
 
   const isDisabled = disabled || !canAddMore || isProcessing;
 
+  const hasAttachments = attachedCount > 0;
+
   const buttonSizes = {
-    sm: 'h-8 w-8 p-0',
-    md: 'h-9 w-9 p-0'
+    sm: hasAttachments ? 'h-8 px-2' : 'h-8 w-8 p-0',
+    md: hasAttachments ? 'h-9 px-2' : 'h-9 w-9 p-0'
   };
 
   const iconSizes = {
@@ -62,6 +66,7 @@ export default function ImageUploadButton({
           "hover:bg-neutral-100 focus:bg-neutral-100",
           "disabled:opacity-50 disabled:cursor-not-allowed",
           !canAddMore && "text-neutral-400",
+          hasAttachments && "bg-neutral-50 border border-neutral-200",
           className
         )}
         title={
@@ -69,13 +74,22 @@ export default function ImageUploadButton({
             ? "Maximum number of images reached" 
             : isProcessing 
               ? "Processing images..." 
-              : "Add images"
+              : hasAttachments
+                ? `${attachedCount} image${attachedCount === 1 ? '' : 's'} attached`
+                : "Add images"
         }
       >
         {isProcessing ? (
           <Loader2 className={cn(iconSizes[size], "animate-spin")} />
         ) : (
-          <Paperclip className={iconSizes[size]} />
+          <div className="flex items-center space-x-1">
+            <Image className={iconSizes[size]} />
+            {hasAttachments && (
+              <span className="text-xs font-medium leading-none">
+                {attachedCount}
+              </span>
+            )}
+          </div>
         )}
       </Button>
       

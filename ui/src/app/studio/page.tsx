@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Send, AlertCircle } from 'lucide-react';
 import { useImageUpload } from '@/hooks/useImageUpload';
 import ImageUploadButton from '@/components/prototype-page/command-panel/ImageUploadButton';
-import ImagePreviewStrip from '@/components/prototype-page/command-panel/ImagePreviewStrip';
+import { InlineImagePills } from '@/components/prototype-page/command-panel/InlineImagePills';
 
 export default function StudioPage() {
   const [prototypes, setPrototypes] = useState<PrototypeData[]>([]);
@@ -238,6 +238,13 @@ export default function StudioPage() {
                       }}
                     />
                     
+                    {/* Inline Image Pills - Above controls */}
+                    {hasImages && (
+                      <div className="absolute bottom-16 left-6 right-20">
+                        <InlineImagePills images={images} onRemove={removeImage} />
+                      </div>
+                    )}
+                    
                     {/* Integrated Controls - Inside input bottom */}
                     <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between">
                       {/* Left side controls */}
@@ -247,6 +254,7 @@ export default function StudioPage() {
                           onFilesSelected={addImages}
                           isProcessing={isProcessing}
                           canAddMore={canAddMore}
+                          attachedCount={images.length}
                           className="bg-white/80 backdrop-blur-sm border-neutral-200 text-neutral-600 hover:bg-white hover:border-neutral-300"
                         />
                         
@@ -323,12 +331,6 @@ export default function StudioPage() {
                   </div>
                 )}
 
-                {/* Image Preview */}
-                {hasImages && (
-                  <div className="bg-white/80 backdrop-blur-sm border border-neutral-200/50 rounded-2xl p-4 shadow-sm">
-                    <ImagePreviewStrip images={images} onRemove={removeImage} />
-                  </div>
-                )}
 
                 {/* Error Message - Above input for better visual hierarchy */}
                 {error && (
