@@ -33,6 +33,7 @@ export default function StudioPage() {
     addImages,
     removeImage,
     clearError: clearImageError,
+    handlePaste,
     hasImages,
     canAddMore
   } = useImageUpload();
@@ -59,6 +60,12 @@ export default function StudioPage() {
       textareaRef.current.focus();
     }
   }, []);
+
+  // Add paste event listener for image uploads
+  useEffect(() => {
+    document.addEventListener('paste', handlePaste);
+    return () => document.removeEventListener('paste', handlePaste);
+  }, [handlePaste]);
 
   const loadPrototypes = async (retry = false) => {
     if (retry) {

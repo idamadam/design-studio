@@ -139,6 +139,30 @@ export function useImageUpload(options: UseImageUploadOptions = {}) {
     }
   }, [images.length, config.maxFiles, validateFile, convertToBase64, generateId]);
 
+  const handlePaste = useCallback((e: ClipboardEvent) => {
+    const clipboardItems = e.clipboardData?.items;
+    if (!clipboardItems) return;
+
+    const imageFiles: File[] = [];
+    
+    for (let i = 0; i < clipboardItems.length; i++) {
+      const item = clipboardItems[i];
+      if (item.type.startsWith('image/')) {
+        const file = item.getAsFile();
+        if (file) {
+          imageFiles.push(file);
+        }
+      }
+    }
+
+    if (imageFiles.length > 0) {
+      e.preventDefault();
+      const fileList = new DataTransfer();
+      imageFiles.forEach(file => fileList.items.add(file));
+      addImages(fileList.files);
+    }
+  }, [addImages]);
+
   const removeImage = useCallback((id: string) => {
     setImages(prev => {
       const updated = prev.filter(img => img.id !== id);
@@ -188,6 +212,7 @@ export function useImageUpload(options: UseImageUploadOptions = {}) {
     removeImage,
     clearImages,
     clearError,
+    handlePaste,
     hasImages: images.length > 0,
     canAddMore: !config.maxFiles || images.length < config.maxFiles
   };

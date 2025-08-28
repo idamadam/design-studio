@@ -37,6 +37,7 @@ export default function InputPanel({
     removeImage,
     clearImages,
     clearError,
+    handlePaste,
     hasImages,
     canAddMore
   } = useImageUpload();
@@ -51,6 +52,12 @@ export default function InputPanel({
       textareaRef.current.style.height = newHeight + 'px';
     }
   }, [hasImages, textareaRef]);
+
+  // Add paste event listener for image uploads
+  useEffect(() => {
+    document.addEventListener('paste', handlePaste);
+    return () => document.removeEventListener('paste', handlePaste);
+  }, [handlePaste]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
