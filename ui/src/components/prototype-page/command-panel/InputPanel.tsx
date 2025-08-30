@@ -1,10 +1,11 @@
 import { RefObject, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
-import { Send, AlertCircle } from 'lucide-react';
+import { Send, AlertCircle, RotateCcw } from 'lucide-react';
 import Spinner from '@/components/ui/spinner';
 import { useImageUpload, ImageFile } from '@/hooks/useImageUpload';
 import ImageUploadButton from './ImageUploadButton';
 import { InlineImagePills } from './InlineImagePills';
+import { VersionMetadata } from '@/lib/simple-api-client';
 
 interface InputPanelProps {
   isCreating: boolean;
@@ -16,6 +17,10 @@ interface InputPanelProps {
   lastErrorType: 'compilation' | 'runtime' | null;
   modifying: boolean;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
+  // History mode props
+  isInHistoryMode?: boolean;
+  viewingVersionData?: VersionMetadata | null;
+  onReturnToCurrent?: () => void;
 }
 
 
@@ -28,7 +33,10 @@ export default function InputPanel({
   lastError,
   lastErrorType,
   modifying,
-  textareaRef
+  textareaRef,
+  isInHistoryMode = false,
+  viewingVersionData = null,
+  onReturnToCurrent
 }: InputPanelProps) {
   const {
     images,
@@ -70,6 +78,28 @@ export default function InputPanel({
       }
     }
   };
+
+  // If in history mode, show return to current button instead
+  if (isInHistoryMode) {
+    return (
+      <div className="bg-white rounded-xl border border-neutral-200 p-4">
+        <div className="flex items-center justify-between mb-3">
+          <div className="text-sm text-neutral-600">
+            <span className="font-medium">Viewing Version {viewingVersionData?.version_number}</span>
+            <span className="text-neutral-500 ml-2">• Cannot edit in history mode</span>
+          </div>
+        </div>
+        
+        <Button
+          onClick={onReturnToCurrent}
+          className="w-full bg-blue-600 hover:bg-blue-700 text-white px-4 py-3 h-auto rounded-lg font-medium"
+        >
+          <RotateCcw className="h-4 w-4 mr-2" />
+          Return to Latest Version
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <div className="bg-white rounded-xl border border-neutral-200 p-4 space-y-3">

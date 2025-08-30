@@ -5,6 +5,7 @@ import OutputPanel, { OutputPanelRef } from './command-panel/OutputPanel';
 import InputPanel from './command-panel/InputPanel';
 import TodoList from '@/components/TodoList';
 import { useTodoContext } from '@/contexts/TodoContext';
+import { VersionMetadata } from '@/lib/simple-api-client';
 
 interface CommandPanelProps {
   messages: (string | object)[];
@@ -22,6 +23,10 @@ interface CommandPanelProps {
   messagesEndRef: RefObject<HTMLDivElement | null>;
   prototypeId: string | null;
   onVersionSwitch?: (versionId: string) => void;
+  // History mode props
+  isInHistoryMode?: boolean;
+  viewingVersionData?: VersionMetadata | null;
+  onReturnToCurrent?: () => void;
 }
 
 const CommandPanel = forwardRef<OutputPanelRef, CommandPanelProps>(({
@@ -39,10 +44,14 @@ const CommandPanel = forwardRef<OutputPanelRef, CommandPanelProps>(({
   textareaRef,
   messagesEndRef,
   prototypeId,
-  onVersionSwitch
+  onVersionSwitch,
+  // History mode props
+  isInHistoryMode = false,
+  viewingVersionData = null,
+  onReturnToCurrent
 }, ref) => {
   const { todos } = useTodoContext();
-  const hasTodos = todos.length > 0;
+  const hasTodos = todos.length > 0 && !isInHistoryMode; // Hide todos in history mode
 
   return (
     <div className="w-96 h-full flex flex-col p-4">
@@ -58,6 +67,8 @@ const CommandPanel = forwardRef<OutputPanelRef, CommandPanelProps>(({
           messagesEndRef={messagesEndRef}
           prototypeId={prototypeId}
           onVersionSwitch={onVersionSwitch}
+          isInHistoryMode={isInHistoryMode}
+          viewingVersionData={viewingVersionData}
         />
       </div>
 
@@ -83,6 +94,9 @@ const CommandPanel = forwardRef<OutputPanelRef, CommandPanelProps>(({
           lastErrorType={lastErrorType}
           modifying={modifying}
           textareaRef={textareaRef}
+          isInHistoryMode={isInHistoryMode}
+          viewingVersionData={viewingVersionData}
+          onReturnToCurrent={onReturnToCurrent}
         />
       </div>
     </div>

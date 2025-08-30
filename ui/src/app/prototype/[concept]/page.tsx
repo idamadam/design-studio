@@ -7,7 +7,6 @@ import { apiClient, PrototypeData, VersionMetadata } from '@/lib/simple-api-clie
 import { useAuthReady } from '@/components/AuthenticatedApiProvider';
 import PrototypeIframe from '@/components/PrototypeIframe';
 import { ViewportSize } from '@/components/ViewportControls';
-import HistoricalContextCard from '@/components/HistoricalContextCard';
 import { usePrototypeModification, useErrorRecovery, usePrototypeCreation, useVersionHistory } from '@/hooks';
 
 import UnauthenticatedPrototypePage from '@/components/prototype-page/UnauthenticatedPrototypePage';
@@ -15,7 +14,6 @@ import PrototypeErrorDisplay from '@/components/prototype-page/PrototypeErrorDis
 import PrototypeLoadingDisplay from '@/components/prototype-page/PrototypeLoadingDisplay';
 import CreatingPlaceholder from '@/components/prototype-page/CreatingPlaceholder';
 import RuntimeErrorDisplay from '@/components/prototype-page/RuntimeErrorDisplay';
-import HistoryModeHeader from '@/components/prototype-page/HistoryModeHeader';
 import PrototypeHeader from '@/components/prototype-page/PrototypeHeader';
 import CommandPanel from '@/components/prototype-page/CommandPanel';
 import { useTodoContext, TodoProvider } from '@/contexts/TodoContext';
@@ -68,8 +66,6 @@ function AuthenticatedPrototypePage() {
     isInHistoryMode,
     viewingVersionId,
     viewingVersionData,
-    isLoading: versionSwitching,
-    historyMetadata: historyMetadataForCard,
     liveMessage,
     switchToVersion,
     returnToCurrent
@@ -411,15 +407,6 @@ function AuthenticatedPrototypePage() {
 
   return (
     <div className="bg-white flex flex-col" style={{ height: 'calc(100vh - 4rem)' }}>
-      {/* History Mode Header Strip */}
-      {isInHistoryMode && viewingVersionData && (
-        <HistoryModeHeader
-          viewingVersionData={viewingVersionData}
-          prototype={prototype}
-          versionSwitching={versionSwitching}
-          onReturnToCurrent={handleReturnToCurrent}
-        />
-      )}
       
       {/* Header - Seamless chrome style */}
       <PrototypeHeader
@@ -436,45 +423,34 @@ function AuthenticatedPrototypePage() {
 
       {/* Main Content - Seamless chrome layout */}
       <div className="flex-1 flex bg-neutral-50/50 h-0">
-        {/* Command Panel / Historical Context Card */}
-        {isInHistoryMode && viewingVersionData ? (
-          <HistoricalContextCard
-            viewingVersionData={viewingVersionData}
-            historyMetadata={historyMetadataForCard || undefined}
-            totalVersions={prototype?.version_count || 1}
-            onReturnToCurrent={handleReturnToCurrent}
-            onVersionSelect={(versionId, versionMetadata) => {
-              handleVersionSwitch(versionId, versionMetadata);
+        {/* Unified Command Panel - always visible */}
+        <div className="flex flex-col h-full">
+          <CommandPanel
+            ref={outputPanelRef}
+            messages={messages}
+            modifying={modifying}
+            creating={creating}
+            isCreating={isCreating}
+            command={command}
+            setCommand={setCommand}
+            handleModify={handleModify}
+            handleCloseOutput={handleCloseOutput}
+            handleFixRequest={handleFixRequest}
+            lastError={lastError}
+            lastErrorType={lastErrorType}
+            textareaRef={textareaRef}
+            messagesEndRef={messagesEndRef}
+            prototypeId={effectivePrototypeId || null}
+            onVersionSwitch={(versionId: string) => {
+              if (effectivePrototypeId) {
+                switchToVersion(effectivePrototypeId, versionId, prototype);
+              }
             }}
-            isReturning={versionSwitching}
+            isInHistoryMode={isInHistoryMode}
+            viewingVersionData={viewingVersionData}
+            onReturnToCurrent={handleReturnToCurrent}
           />
-        ) : (
-          <div className="flex flex-col h-full">
-            
-            <CommandPanel
-              ref={outputPanelRef}
-              messages={messages}
-              modifying={modifying}
-              creating={creating}
-              isCreating={isCreating}
-              command={command}
-              setCommand={setCommand}
-              handleModify={handleModify}
-              handleCloseOutput={handleCloseOutput}
-              handleFixRequest={handleFixRequest}
-              lastError={lastError}
-              lastErrorType={lastErrorType}
-              textareaRef={textareaRef}
-              messagesEndRef={messagesEndRef}
-              prototypeId={effectivePrototypeId || null}
-              onVersionSwitch={(versionId: string) => {
-                if (effectivePrototypeId) {
-                  switchToVersion(effectivePrototypeId, versionId, prototype);
-                }
-              }}
-            />
-          </div>
-        )}
+        </div>
 
         {/* Prototype Preview - Natural integration */}
         <div className="flex-1 overflow-auto relative">

@@ -3,10 +3,9 @@ import { Button } from '@/components/ui/button';
 // import { Loader2 } from 'lucide-react';
 import MessageRenderer from '@/components/MessageRenderer';
 import VersionMarker from '@/components/prototype-page/conversation/VersionMarker';
-import { apiClient, ConversationVersion } from '@/lib/simple-api-client';
+import { apiClient, ConversationVersion, VersionMetadata } from '@/lib/simple-api-client';
 import { cn } from '@/lib/utils';
 
-export type TransitionState = 'streaming' | 'preparing' | 'transforming' | 'complete';
 
 export interface OutputPanelRef {
   refreshHistory: () => Promise<void>;
@@ -22,6 +21,9 @@ interface OutputPanelProps {
   messagesEndRef: RefObject<HTMLDivElement | null>;
   prototypeId: string | null;
   onVersionSwitch?: (versionId: string) => void;
+  // History mode props
+  isInHistoryMode?: boolean;
+  viewingVersionData?: VersionMetadata | null;
 }
 
 // Internal component that uses the TodoContext
@@ -33,20 +35,15 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
   handleCloseOutput,
   messagesEndRef,
   prototypeId,
-  onVersionSwitch
+  onVersionSwitch,
+  isInHistoryMode = false,
+  viewingVersionData = null
 }, ref) => {
   const [conversationHistory, setConversationHistory] = useState<ConversationVersion[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
-  const [transitionState, setTransitionState] = useState<TransitionState>('complete');
   const [ariaAnnouncement, setAriaAnnouncement] = useState<string>('');
   
-  // Check user's motion preference for accessibility
-  const prefersReducedMotion = useCallback(() => {
-    if (typeof window === 'undefined') return false;
-    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }, []);
-
   // Extract history loading logic into a reusable function
   const loadHistory = useCallback(async () => {
     if (!prototypeId) return;
@@ -71,9 +68,6 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
     }
   }, [prototypeId, messagesEndRef]);
 
-  // Utility function for staged delays
-  const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-
   // Preload history data without updating UI (for smooth transitions)
   const preloadHistory = useCallback(async (overrideId?: string) => {
     const targetId = overrideId || prototypeId;
@@ -88,51 +82,13 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
     }
   }, [prototypeId]);
 
-  // Staged transition implementation
+  // Simplified transition implementation
   const startTransition = useCallback(async (cleanup?: () => void, overridePrototypeId?: string) => {
-    const reducedMotion = prefersReducedMotion();
+    // Set announcement for screen readers
+    setAriaAnnouncement('Processing complete, updating conversation history');
     
-    if (reducedMotion) {
-      // Skip animations for users who prefer reduced motion
-      setAriaAnnouncement('Processing complete, updating conversation history');
-      setTransitionState('transforming');
-      const newHistory = await preloadHistory(overridePrototypeId);
-      setTransitionState('complete');
-      setConversationHistory(newHistory);
-      
-      // Auto-scroll to bottom after history update (reduced motion)
-      setTimeout(() => {
-        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-      }, 100);
-      
-      // Execute cleanup callback immediately
-      if (cleanup) {
-        cleanup();
-      }
-      
-      // Clear announcement after a brief delay
-      setTimeout(() => {
-        setAriaAnnouncement('');
-      }, 2000);
-      
-      return;
-    }
-    
-    // Full animation sequence for users who don't mind motion
-    // Stage 1: Preparation (0-300ms)
-    setAriaAnnouncement('Preparing to update conversation history');
-    setTransitionState('preparing');
-    await sleep(300);
-    
-    // Stage 2: Content Bridge (300-800ms) 
-    setAriaAnnouncement('Processing complete, transitioning to final view');
-    setTransitionState('transforming');
-    // Preload history data during this stage
+    // Load new history data and immediately update state
     const newHistory = await preloadHistory(overridePrototypeId);
-    await sleep(500);
-    
-    // Stage 3: Completion (800-1000ms)
-    setTransitionState('complete');
     setConversationHistory(newHistory);
     
     // Auto-scroll to bottom after history update
@@ -140,7 +96,7 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
       messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }, 100);
     
-    // Execute cleanup callback during completion stage
+    // Execute cleanup callback
     if (cleanup) {
       cleanup();
     }
@@ -148,8 +104,8 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
     // Clear announcement after completion
     setTimeout(() => {
       setAriaAnnouncement('');
-    }, 1000);
-  }, [preloadHistory, messagesEndRef, prefersReducedMotion]);
+    }, 2000);
+  }, [preloadHistory, messagesEndRef]);
 
   // Expose refreshHistory and startTransition via ref
   useImperativeHandle(ref, () => ({
@@ -162,19 +118,6 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
     loadHistory();
   }, [loadHistory]);
 
-  // Reset transition state when new operations begin
-  useEffect(() => {
-    if (modifying || creating) {
-      setTransitionState('streaming');
-    }
-  }, [modifying, creating]);
-
-  // Reset transition state when new streaming begins (only if messages exist AND we're in an operation)
-  useEffect(() => {
-    if (messages.length > 0 && (modifying || creating) && transitionState !== 'streaming') {
-      setTransitionState('streaming');
-    }
-  }, [messages.length, modifying, creating, transitionState]);
 
   const handleClear = () => {
     handleCloseOutput();
@@ -188,9 +131,21 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
 
   return (
     <div className="h-full overflow-y-auto overflow-x-hidden px-2">
+      {/* History mode indicator */}
+      {isInHistoryMode && viewingVersionData && (
+        <div className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+          <div className="flex items-center justify-between">
+            <div className="text-sm text-amber-800">
+              <span className="font-medium">Viewing Version {viewingVersionData.version_number}</span>
+              <span className="text-amber-600 ml-2">• History Mode</span>
+            </div>
+          </div>
+        </div>
+      )}
+      
       <div className="space-y-4">
         {/* Clear button - only show when there are streaming messages and not active */}
-        {!modifying && !creating && messages.length > 0 && !isCreating && transitionState !== 'complete' && (
+        {!modifying && !creating && messages.length > 0 && !isCreating && (
           <div className="flex justify-end">
             <Button
               variant="ghost"  
@@ -218,30 +173,41 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
           )}
           
           {/* Conversation history - show when we have history and not actively streaming */}
-          {!historyLoading && transitionState === 'complete' && conversationHistory.length > 0 && (
+          {!historyLoading && !modifying && !creating && conversationHistory.length > 0 && (
             <div>
-              {conversationHistory.map((version) => (
-                <VersionMarker
-                  key={version.id}
-                  versionNumber={version.version_number}
-                  prompt={version.prompt}
-                  finalResponse={version.final_response}
-                  isCurrent={version.is_current}
-                  hasFallback={!version.final_response}
-                  onViewVersion={() => handleVersionSwitch(version.id)}
-                />
-              ))}
+              {conversationHistory.map((version) => {
+                const isCurrentlyViewing = isInHistoryMode && viewingVersionData && version.id === viewingVersionData.id;
+                return (
+                  <div 
+                    key={version.id} 
+                    className={cn(
+                      "transition-all duration-200",
+                      isCurrentlyViewing && "bg-blue-50 -mx-2 px-2 py-2 rounded-lg border border-blue-200"
+                    )}
+                  >
+                    <VersionMarker
+                      versionNumber={version.version_number}
+                      prompt={version.prompt}
+                      finalResponse={version.final_response}
+                      isCurrent={version.is_current}
+                      hasFallback={!version.final_response}
+                      onViewVersion={() => handleVersionSwitch(version.id)}
+                    />
+                    {isCurrentlyViewing && (
+                      <div className="text-xs text-blue-600 font-medium mt-2 flex items-center">
+                        <div className="w-2 h-2 bg-blue-500 rounded-full mr-2"></div>
+                        Currently viewing this version
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           )}
           
-          {/* Streaming messages with transition animations */}
-          {messages.length > 0 && transitionState !== 'complete' && (
-            <div className={cn(
-              "space-y-3 transition-all ease-out motion-reduce:transition-none",
-              "duration-500 motion-reduce:duration-0",
-              transitionState === 'preparing' && "opacity-70",
-              transitionState === 'transforming' && "opacity-40 translate-y-[-8px] motion-reduce:translate-y-0"
-            )}>
+          {/* Streaming messages */}
+          {messages.length > 0 && (modifying || creating) && (
+            <div className="space-y-3">
               {messages.map((message, index) => {
                 // Apply shimmer to the last few messages during active operations for better visibility
                 const isRecentMessage = index >= messages.length - 3; // Last 3 messages
@@ -257,27 +223,6 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
                   </div>
                 );
               })}
-            </div>
-          )}
-          
-          {/* VersionMarker with entrance animation during transformation */}
-          {(transitionState === 'transforming') && conversationHistory.length > 0 && (
-            <div className={cn(
-              "transition-all ease-out motion-reduce:transition-none",
-              "duration-500 motion-reduce:duration-0 opacity-60 translate-y-2",
-              "motion-reduce:opacity-100 motion-reduce:translate-y-0"
-            )}>
-              {conversationHistory.map((version) => (
-                <VersionMarker
-                  key={version.id}
-                  versionNumber={version.version_number}
-                  prompt={version.prompt}
-                  finalResponse={version.final_response}
-                  isCurrent={version.is_current}
-                  hasFallback={!version.final_response}
-                  onViewVersion={() => handleVersionSwitch(version.id)}
-                />
-              ))}
             </div>
           )}
           
