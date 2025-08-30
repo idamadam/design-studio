@@ -60,19 +60,14 @@ export default function ViewportControls({ onViewportChange, initialViewport = '
         return (
           <Button
             key={viewport}
-            variant={isActive ? 'default' : 'ghost'}
+            variant={isActive ? 'secondary' : 'ghost'}
             size="sm"
             onClick={() => handleViewportChange(viewport)}
-            className={`
-              flex items-center gap-1 px-3 h-8 transition-all duration-200
-              ${isActive 
-                ? 'bg-blue-600 text-white shadow-sm border-blue-600' 
-                : 'hover:bg-neutral-100 text-neutral-600 hover:text-neutral-900'
-              }
-            `}
             title={`${config.label} (${config.dimensions})`}
+            aria-label={`Switch to ${config.label} viewport (${config.dimensions})`}
+            aria-pressed={isActive}
           >
-            <Icon className="h-3 w-3" />
+            <Icon className="h-4 w-4" />
             <span className="text-xs font-medium">{config.label}</span>
           </Button>
         );

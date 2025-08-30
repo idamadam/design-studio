@@ -1,6 +1,7 @@
 import ViewportControls, { ViewportSize } from '@/components/ViewportControls';
 import VersionDropdown from '@/components/VersionDropdown';
-import ShareButton from '@/components/ShareButton';
+import SharePopover from '@/components/SharePopover';
+import { Badge } from '@/components/ui/badge';
 import { VersionMetadata } from '@/lib/simple-api-client';
 
 interface PrototypeHeaderControlsProps {
@@ -25,9 +26,10 @@ export default function PrototypeHeaderControls({
   onVersionSelect
 }: PrototypeHeaderControlsProps) {
   return (
-    <div className="flex items-center space-x-4 flex-shrink-0">
-      {!isCreating && prototypeId && (
-        <>
+    <div className="flex items-center justify-between gap-4 flex-shrink-0">
+      {/* Secondary Controls Group */}
+      <div className="flex items-center gap-2">
+        {!isCreating && prototypeId && (
           <VersionDropdown
             prototypeId={prototypeId}
             onVersionSelect={onVersionSelect}
@@ -35,25 +37,31 @@ export default function PrototypeHeaderControls({
             currentVersionId={currentVersionId}
             viewingVersionId={viewingVersionId}
           />
-          <ShareButton 
-            prototypeId={prototypeId}
-            size="md"
-            variant="default"
-          />
-        </>
-      )}
-      {!isCreating && (
-        <div className="flex items-center space-x-3 bg-white border border-neutral-200 px-4 py-2 rounded-lg">
+        )}
+        
+        {!isCreating && (
           <ViewportControls 
             onViewportChange={setViewport}
             currentViewport={viewport}
           />
-        </div>
+        )}
+      </div>
+
+      {/* Primary Action / Status */}
+      {!isCreating && prototypeId && (
+        <SharePopover 
+          prototypeId={prototypeId}
+          size="md"
+        />
       )}
+      
       {isCreating && (
-        <div className="text-sm text-neutral-700 font-medium bg-neutral-100 border border-neutral-200 px-4 py-2 rounded-lg">
+        <Badge 
+          variant="secondary"
+          aria-label="Prototype is being created"
+        >
           Creating...
-        </div>
+        </Badge>
       )}
     </div>
   );
