@@ -57,10 +57,12 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
       const historyData = await apiClient.getConversationHistory(prototypeId);
       setConversationHistory(historyData.versions);
       
-      // Auto-scroll to bottom after history loads
-      setTimeout(() => {
-        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-      }, 100);
+      // Auto-scroll to bottom after history loads (only if we have versions)
+      if (historyData.versions.length > 0) {
+        setTimeout(() => {
+          messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+        }, 100);
+      }
     } catch (error) {
       console.error('Failed to load conversation history:', error);
       setHistoryError('Failed to load conversation history');
@@ -98,6 +100,11 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
       setTransitionState('complete');
       setConversationHistory(newHistory);
       
+      // Auto-scroll to bottom after history update (reduced motion)
+      setTimeout(() => {
+        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+      }, 100);
+      
       // Execute cleanup callback immediately
       if (cleanup) {
         cleanup();
@@ -127,6 +134,11 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
     // Stage 3: Completion (800-1000ms)
     setTransitionState('complete');
     setConversationHistory(newHistory);
+    
+    // Auto-scroll to bottom after history update
+    setTimeout(() => {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }, 100);
     
     // Execute cleanup callback during completion stage
     if (cleanup) {

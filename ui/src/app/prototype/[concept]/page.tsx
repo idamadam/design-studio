@@ -174,6 +174,11 @@ function AuthenticatedPrototypePage() {
           const newPrototype = await apiClient.getPrototype(result.prototypeId);
           setPrototype(newPrototype);
           
+          // 4. Exit history mode if we're somehow in it (unlikely during creation but for consistency)
+          if (isInHistoryMode) {
+            await returnToCurrent(newPrototype);
+          }
+          
           // Trigger iframe refresh to load the new prototype
           setIframeRefreshKey(prev => prev + 1);
         } catch (error) {
@@ -210,7 +215,7 @@ function AuthenticatedPrototypePage() {
         setLastErrorType('compilation');
       }
     }, images);
-  }, [creationIdea, router, createPrototype, clearCreationMessages, clearTodos, textareaRef]);
+  }, [creationIdea, creationTheme, router, createPrototype, clearCreationMessages, clearTodos, textareaRef, isInHistoryMode, returnToCurrent]);
 
   useEffect(() => {
     // Wait for authentication to be ready before making API calls
@@ -263,6 +268,11 @@ function AuthenticatedPrototypePage() {
         try {
           const updatedPrototype = await apiClient.getPrototype(effectivePrototypeId);
           setPrototype(updatedPrototype);
+          
+          // 3. Exit history mode if we're viewing an older version
+          if (isInHistoryMode) {
+            await returnToCurrent(updatedPrototype);
+          }
           
           // Trigger smooth iframe refresh (compilation is already complete)
           setIframeRefreshKey(prev => prev + 1);
@@ -348,7 +358,12 @@ function AuthenticatedPrototypePage() {
           const updatedPrototype = await apiClient.getPrototype(effectivePrototypeId);
           setPrototype(updatedPrototype);
           
-          // 3. Trigger smooth iframe refresh (compilation is already complete)
+          // 3. Exit history mode if we're viewing an older version
+          if (isInHistoryMode) {
+            await returnToCurrent(updatedPrototype);
+          }
+          
+          // 4. Trigger smooth iframe refresh (compilation is already complete)
           setIframeRefreshKey(prev => prev + 1);
           console.log('Prototype iframe refreshed smoothly after fix');
         } catch (error) {
