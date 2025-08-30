@@ -65,7 +65,7 @@ const CommandPanel = forwardRef<OutputPanelRef, CommandPanelProps>(({
       <div className="flex-shrink-0 space-y-3">
         {/* TodoList slides in/out within stable footer */}
         <div className={`transition-all duration-500 ease-out ${
-          hasTodos ? 'opacity-100 max-h-96' : 'opacity-0 max-h-0 overflow-hidden'
+          hasTodos ? 'opacity-100' : 'opacity-0 max-h-0 overflow-hidden'
         }`}>
           <div className="px-2">
             <TodoList todos={todos} />
