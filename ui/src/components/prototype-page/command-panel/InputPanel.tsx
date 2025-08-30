@@ -85,8 +85,12 @@ export default function InputPanel({
       <div className="bg-white rounded-xl border border-neutral-200 p-4">
         <div className="flex items-center justify-between mb-3">
           <div className="text-sm text-neutral-600">
-            <span className="font-medium">Viewing Version {viewingVersionData?.version_number}</span>
-            <span className="text-neutral-500 ml-2">• Cannot edit in history mode</span>
+            <span className="font-medium">
+              {viewingVersionData?.version_number && viewingVersionData.version_number > 0 ? 
+                `Viewing Version ${viewingVersionData.version_number}` : 
+                'Viewing Historical Version'
+              }
+            </span>
           </div>
         </div>
         
