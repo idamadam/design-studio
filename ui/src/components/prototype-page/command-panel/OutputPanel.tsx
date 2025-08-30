@@ -4,7 +4,6 @@ import { Button } from '@/components/ui/button';
 import MessageRenderer from '@/components/MessageRenderer';
 import VersionMarker from '@/components/prototype-page/conversation/VersionMarker';
 import { apiClient, ConversationVersion, VersionMetadata } from '@/lib/simple-api-client';
-import { cn } from '@/lib/utils';
 
 
 export interface OutputPanelRef {
@@ -207,21 +206,14 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
                     ref={(el) => {
                       versionRefs.current[version.id] = el;
                     }}
-                    className={cn(
-                      "transition-all duration-300 ease-out",
-                      isCurrentlyViewing && "relative"
-                    )}
+                    className={isCurrentlyViewing ? "relative" : ""}
                   >
                     {/* Elegant left border indicator for currently viewing */}
                     {isCurrentlyViewing && (
                       <div className="absolute left-0 top-0 bottom-0 w-1 bg-blue-500 rounded-full"></div>
                     )}
                     
-                    <div className={cn(
-                      "transition-all duration-300",
-                      isCurrentlyViewing && "pl-4 opacity-100",
-                      !isCurrentlyViewing && "opacity-75 hover:opacity-100"
-                    )}>
+                    <div className={isCurrentlyViewing ? "pl-4" : ""}>
                       <VersionMarker
                         versionNumber={version.version_number}
                         prompt={version.prompt}
