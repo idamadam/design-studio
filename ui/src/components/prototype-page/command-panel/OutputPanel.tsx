@@ -1,4 +1,4 @@
-import { RefObject, useState, useEffect, useImperativeHandle, forwardRef, useCallback } from 'react';
+import { RefObject, useState, useEffect, useImperativeHandle, forwardRef, useCallback, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 // import { Loader2 } from 'lucide-react';
 import MessageRenderer from '@/components/MessageRenderer';
@@ -44,6 +44,20 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [ariaAnnouncement, setAriaAnnouncement] = useState<string>('');
   
+  // Refs for version markers to enable scrolling to specific versions
+  const versionRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  
+  // Function to scroll to a specific version marker
+  const scrollToVersion = useCallback((versionId: string) => {
+    const versionElement = versionRefs.current[versionId];
+    if (versionElement) {
+      versionElement.scrollIntoView({ 
+        behavior: 'smooth', 
+        block: 'center' // Center the version in the view
+      });
+    }
+  }, []);
+  
   // Extract history loading logic into a reusable function
   const loadHistory = useCallback(async () => {
     if (!prototypeId) return;
@@ -54,10 +68,16 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
       const historyData = await apiClient.getConversationHistory(prototypeId);
       setConversationHistory(historyData.versions);
       
-      // Auto-scroll to bottom after history loads (only if we have versions)
+      // Smart scrolling: 
+      // - If in history mode and we have a viewing version, scroll to that version
+      // - Otherwise, scroll to bottom if not in history mode
       if (historyData.versions.length > 0) {
         setTimeout(() => {
-          messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+          if (isInHistoryMode && viewingVersionData) {
+            scrollToVersion(viewingVersionData.id);
+          } else if (!isInHistoryMode) {
+            messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+          }
         }, 100);
       }
     } catch (error) {
@@ -66,7 +86,7 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
     } finally {
       setHistoryLoading(false);
     }
-  }, [prototypeId, messagesEndRef]);
+  }, [prototypeId, messagesEndRef, isInHistoryMode, viewingVersionData, scrollToVersion]);
 
   // Preload history data without updating UI (for smooth transitions)
   const preloadHistory = useCallback(async (overrideId?: string) => {
@@ -91,9 +111,15 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
     const newHistory = await preloadHistory(overridePrototypeId);
     setConversationHistory(newHistory);
     
-    // Auto-scroll to bottom after history update
+    // Smart scrolling: 
+    // - If in history mode and we have a viewing version, scroll to that version
+    // - Otherwise, scroll to bottom if not in history mode
     setTimeout(() => {
-      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+      if (isInHistoryMode && viewingVersionData) {
+        scrollToVersion(viewingVersionData.id);
+      } else if (!isInHistoryMode) {
+        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+      }
     }, 100);
     
     // Execute cleanup callback
@@ -105,7 +131,7 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
     setTimeout(() => {
       setAriaAnnouncement('');
     }, 2000);
-  }, [preloadHistory, messagesEndRef]);
+  }, [preloadHistory, messagesEndRef, isInHistoryMode, viewingVersionData, scrollToVersion]);
 
   // Expose refreshHistory and startTransition via ref
   useImperativeHandle(ref, () => ({
@@ -131,14 +157,12 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
 
   return (
     <div className="h-full overflow-y-auto overflow-x-hidden px-2">
-      {/* History mode indicator */}
+      {/* Subtle history mode indicator */}
       {isInHistoryMode && viewingVersionData && (
-        <div className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-lg">
-          <div className="flex items-center justify-between">
-            <div className="text-sm text-amber-800">
-              <span className="font-medium">Viewing Version {viewingVersionData.version_number}</span>
-              <span className="text-amber-600 ml-2">• History Mode</span>
-            </div>
+        <div className="mb-4 px-3 py-2 bg-neutral-50 border border-neutral-200 rounded-lg">
+          <div className="flex items-center text-sm text-neutral-600">
+            <div className="w-2 h-2 bg-blue-500 rounded-full mr-2"></div>
+            <span>Viewing Version {viewingVersionData.version_number}</span>
           </div>
         </div>
       )}
@@ -179,26 +203,34 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
                 const isCurrentlyViewing = isInHistoryMode && viewingVersionData && version.id === viewingVersionData.id;
                 return (
                   <div 
-                    key={version.id} 
+                    key={version.id}
+                    ref={(el) => {
+                      versionRefs.current[version.id] = el;
+                    }}
                     className={cn(
-                      "transition-all duration-200",
-                      isCurrentlyViewing && "bg-blue-50 -mx-2 px-2 py-2 rounded-lg border border-blue-200"
+                      "transition-all duration-300 ease-out",
+                      isCurrentlyViewing && "relative"
                     )}
                   >
-                    <VersionMarker
-                      versionNumber={version.version_number}
-                      prompt={version.prompt}
-                      finalResponse={version.final_response}
-                      isCurrent={version.is_current}
-                      hasFallback={!version.final_response}
-                      onViewVersion={() => handleVersionSwitch(version.id)}
-                    />
+                    {/* Elegant left border indicator for currently viewing */}
                     {isCurrentlyViewing && (
-                      <div className="text-xs text-blue-600 font-medium mt-2 flex items-center">
-                        <div className="w-2 h-2 bg-blue-500 rounded-full mr-2"></div>
-                        Currently viewing this version
-                      </div>
+                      <div className="absolute left-0 top-0 bottom-0 w-1 bg-blue-500 rounded-full"></div>
                     )}
+                    
+                    <div className={cn(
+                      "transition-all duration-300",
+                      isCurrentlyViewing && "pl-4 opacity-100",
+                      !isCurrentlyViewing && "opacity-75 hover:opacity-100"
+                    )}>
+                      <VersionMarker
+                        versionNumber={version.version_number}
+                        prompt={version.prompt}
+                        finalResponse={version.final_response}
+                        isCurrent={version.is_current}
+                        hasFallback={!version.final_response}
+                        onViewVersion={() => handleVersionSwitch(version.id)}
+                      />
+                    </div>
                   </div>
                 );
               })}
