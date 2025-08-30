@@ -54,50 +54,54 @@ const CommandPanel = forwardRef<OutputPanelRef, CommandPanelProps>(({
   const hasTodos = todos.length > 0 && !isInHistoryMode; // Hide todos in history mode
 
   return (
-    <div className="w-96 h-full flex flex-col p-4">
-      {/* Output panel - scrollable area that takes remaining space */}
-      <div className="flex-1 min-h-0">
-        <OutputPanel
-          ref={ref}
-          messages={messages}
-          modifying={modifying}
-          creating={creating}
-          isCreating={isCreating}
-          handleCloseOutput={handleCloseOutput}
-          messagesEndRef={messagesEndRef}
-          prototypeId={prototypeId}
-          onVersionSwitch={onVersionSwitch}
-          isInHistoryMode={isInHistoryMode}
-          viewingVersionData={viewingVersionData}
-        />
-      </div>
-
-      {/* Fixed footer - always exists to prevent layout shift */}
-      <div className="flex-shrink-0 space-y-3">
-        {/* TodoList slides in/out within stable footer */}
-        <div className={`transition-all duration-500 ease-out ${
-          hasTodos ? 'opacity-100' : 'opacity-0 max-h-0 overflow-hidden'
-        }`}>
-          <div className="px-2">
-            <TodoList todos={todos} />
-          </div>
+    <div className="w-96 h-full flex flex-col">
+      
+      {/* Main content area - flex-1 with proper height constraints */}
+      <div className="flex-1 flex flex-col min-h-0 p-4">
+        {/* Output panel - scrollable area that takes remaining space */}
+        <div className="flex-1 min-h-0">
+          <OutputPanel
+            ref={ref}
+            messages={messages}
+            modifying={modifying}
+            creating={creating}
+            isCreating={isCreating}
+            handleCloseOutput={handleCloseOutput}
+            messagesEndRef={messagesEndRef}
+            prototypeId={prototypeId}
+            onVersionSwitch={onVersionSwitch}
+            isInHistoryMode={isInHistoryMode}
+            viewingVersionData={viewingVersionData}
+          />
         </div>
 
-        {/* Input panel */}
-        <InputPanel
-          isCreating={isCreating}
-          command={command}
-          setCommand={setCommand}
-          handleModify={handleModify}
-          handleFixRequest={handleFixRequest}
-          lastError={lastError}
-          lastErrorType={lastErrorType}
-          modifying={modifying}
-          textareaRef={textareaRef}
-          isInHistoryMode={isInHistoryMode}
-          viewingVersionData={viewingVersionData}
-          onReturnToCurrent={onReturnToCurrent}
-        />
+        {/* Fixed footer - always exists to prevent layout shift */}
+        <div className="flex-shrink-0 space-y-3">
+          {/* TodoList slides in/out within stable footer */}
+          <div className={`transition-all duration-500 ease-out ${
+            hasTodos ? 'opacity-100' : 'opacity-0 max-h-0 overflow-hidden'
+          }`}>
+            <div className="px-2">
+              <TodoList todos={todos} />
+            </div>
+          </div>
+
+          {/* Input panel */}
+          <InputPanel
+            isCreating={isCreating}
+            command={command}
+            setCommand={setCommand}
+            handleModify={handleModify}
+            handleFixRequest={handleFixRequest}
+            lastError={lastError}
+            lastErrorType={lastErrorType}
+            modifying={modifying}
+            textareaRef={textareaRef}
+            isInHistoryMode={isInHistoryMode}
+            viewingVersionData={viewingVersionData}
+            onReturnToCurrent={onReturnToCurrent}
+          />
+        </div>
       </div>
     </div>
   );

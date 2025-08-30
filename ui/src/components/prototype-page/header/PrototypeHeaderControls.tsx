@@ -26,7 +26,7 @@ export default function PrototypeHeaderControls({
   onVersionSelect
 }: PrototypeHeaderControlsProps) {
   return (
-    <div className="flex items-center justify-between gap-4 flex-shrink-0">
+    <div className="flex items-center justify-between gap-4 flex-shrink-0 min-h-8">
       {/* Secondary Controls Group */}
       <div className="flex items-center gap-2">
         {!isCreating && prototypeId && (
@@ -38,6 +38,7 @@ export default function PrototypeHeaderControls({
             viewingVersionId={viewingVersionId}
           />
         )}
+        
         
         {!isCreating && (
           <ViewportControls 

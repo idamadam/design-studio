@@ -79,9 +79,40 @@ function AuthenticatedPrototypePage() {
     }
     return 'desktop';
   });
+  
+  // Panel state with smart defaults - auto-collapse on tablets
+  const [isPanelOpen, setIsPanelOpen] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('prototype-panel-open');
+      if (saved !== null) {
+        return JSON.parse(saved);
+      }
+      // Smart default: open on desktop (>= 1024px), closed on tablets
+      return window.innerWidth >= 1024;
+    }
+    return true; // Default to open on server
+  });
+  
   const [reloadPrototype, setReloadPrototype] = useState<(() => Promise<void>) | null>(null);
   const [iframeRefreshKey, setIframeRefreshKey] = useState(0);
   const [actualPrototypeId, setActualPrototypeId] = useState<string | null>(null);
+  
+  // Panel toggle function with persistence
+  const togglePanel = useCallback(() => {
+    setIsPanelOpen(prev => {
+      const newState = !prev;
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('prototype-panel-open', JSON.stringify(newState));
+      }
+      // Focus management: focus input when opening, return focus when closing
+      setTimeout(() => {
+        if (newState && textareaRef.current) {
+          textareaRef.current.focus();
+        }
+      }, 300); // Wait for transition to complete
+      return newState;
+    });
+  }, [textareaRef]);
   
   // Unified state getters that combine hook states
   const messages = hookMessages.length > 0 ? hookMessages : 
@@ -231,6 +262,19 @@ function AuthenticatedPrototypePage() {
       localStorage.setItem('prototype-viewport', viewport);
     }
   }, [viewport]);
+
+  // Keyboard shortcut for panel toggle (Cmd/Ctrl+B)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'b' && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        togglePanel();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [togglePanel]);
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
@@ -419,41 +463,56 @@ function AuthenticatedPrototypePage() {
         viewingVersionId={viewingVersionId}
         refreshTrigger={iframeRefreshKey}
         onVersionSelect={handleVersionSwitch}
+        isPanelOpen={isPanelOpen}
+        onTogglePanel={togglePanel}
       />
 
       {/* Main Content - Seamless chrome layout */}
-      <div className="flex-1 flex bg-neutral-50/50 h-0">
-        {/* Unified Command Panel - always visible */}
-        <div className="flex flex-col h-full">
-          <CommandPanel
-            ref={outputPanelRef}
-            messages={messages}
-            modifying={modifying}
-            creating={creating}
-            isCreating={isCreating}
-            command={command}
-            setCommand={setCommand}
-            handleModify={handleModify}
-            handleCloseOutput={handleCloseOutput}
-            handleFixRequest={handleFixRequest}
-            lastError={lastError}
-            lastErrorType={lastErrorType}
-            textareaRef={textareaRef}
-            messagesEndRef={messagesEndRef}
-            prototypeId={effectivePrototypeId || null}
-            onVersionSwitch={(versionId: string) => {
-              if (effectivePrototypeId) {
-                switchToVersion(effectivePrototypeId, versionId, prototype);
-              }
-            }}
-            isInHistoryMode={isInHistoryMode}
-            viewingVersionData={viewingVersionData}
-            onReturnToCurrent={handleReturnToCurrent}
-          />
+      <div className="flex-1 flex bg-neutral-50/50 h-0 relative">
+        {/* Chat Panel - conditionally visible with transition */}
+        <div 
+          className={`flex flex-col h-full transition-transform duration-300 ease-out ${
+            isPanelOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}
+          style={{ 
+            width: isPanelOpen ? '384px' : '0px',
+            minWidth: isPanelOpen ? '384px' : '0px'
+          }}
+        >
+          {isPanelOpen && (
+            <CommandPanel
+              ref={outputPanelRef}
+              messages={messages}
+              modifying={modifying}
+              creating={creating}
+              isCreating={isCreating}
+              command={command}
+              setCommand={setCommand}
+              handleModify={handleModify}
+              handleCloseOutput={handleCloseOutput}
+              handleFixRequest={handleFixRequest}
+              lastError={lastError}
+              lastErrorType={lastErrorType}
+              textareaRef={textareaRef}
+              messagesEndRef={messagesEndRef}
+              prototypeId={effectivePrototypeId || null}
+              onVersionSwitch={(versionId: string) => {
+                if (effectivePrototypeId) {
+                  switchToVersion(effectivePrototypeId, versionId, prototype);
+                }
+              }}
+              isInHistoryMode={isInHistoryMode}
+              viewingVersionData={viewingVersionData}
+              onReturnToCurrent={handleReturnToCurrent}
+            />
+          )}
         </div>
 
+
         {/* Prototype Preview - Natural integration */}
-        <div className="flex-1 overflow-auto relative">
+        <div className={`flex-1 overflow-auto relative transition-all duration-300 ease-out ${
+          isPanelOpen ? '' : 'ml-0'
+        }`}>
           <div className="h-full min-h-[600px] flex items-center justify-center p-4">
             {isCreating ? (
               <CreatingPlaceholder creationIdea={creationIdea} />
