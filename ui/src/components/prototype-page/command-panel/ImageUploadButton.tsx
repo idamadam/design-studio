@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { Button } from '@/components/ui/button';
-import { Image, Loader2 } from 'lucide-react';
+import { Image } from 'lucide-react';
+import Spinner from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
 
 interface ImageUploadButtonProps {
@@ -78,7 +79,7 @@ export default function ImageUploadButton({
         }
       >
         {isProcessing ? (
-          <Loader2 className={cn(iconSizes[size], "animate-spin")} />
+          <Spinner size={size} />
         ) : (
           <Image className={iconSizes[size]} aria-label="Upload image" />
         )}

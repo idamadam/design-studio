@@ -1,6 +1,7 @@
 import { RefObject, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
-import { Send, Loader2, AlertCircle } from 'lucide-react';
+import { Send, AlertCircle } from 'lucide-react';
+import Spinner from '@/components/ui/spinner';
 import { useImageUpload, ImageFile } from '@/hooks/useImageUpload';
 import ImageUploadButton from './ImageUploadButton';
 import { InlineImagePills } from './InlineImagePills';
@@ -142,7 +143,7 @@ export default function InputPanel({
                   className="h-8 w-8 p-0 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 disabled:bg-neutral-300 rounded-md transition-colors text-white"
                 >
                   {modifying ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <Spinner size="sm" />
                   ) : (
                     <Send className="h-4 w-4" />
                   )}
@@ -160,7 +161,7 @@ export default function InputPanel({
                 className="w-full flex items-center justify-center space-x-2 bg-amber-600 hover:bg-amber-700 disabled:opacity-50 h-9 rounded-lg transition-colors text-white font-medium text-sm"
               >
                 {modifying ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Spinner size="sm" />
                 ) : (
                   <span className="text-xs">🔧</span>
                 )}

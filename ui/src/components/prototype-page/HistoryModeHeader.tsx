@@ -1,7 +1,8 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { AlertTriangle, RotateCcw, Loader2 } from 'lucide-react';
+import { AlertTriangle, RotateCcw } from 'lucide-react';
+import Spinner from '@/components/ui/spinner';
 import { VersionMetadata } from '@/lib/simple-api-client';
 
 interface HistoryModeHeaderProps {
@@ -35,7 +36,7 @@ export default function HistoryModeHeader({
         >
           {versionSwitching ? (
             <>
-              <Loader2 className="h-4 w-4 animate-spin mr-2" />
+              <Spinner size="sm" className="mr-2" />
               Switching...
             </>
           ) : (
