@@ -18,17 +18,12 @@ export async function GET() {
       const filePath = path.join(uiComponentsPath, fileName);
       const fileContent = await fs.readFile(filePath, 'utf-8');
       
-      // Transform the content for WebContainer use
-      const transformedContent = transformComponentForWebContainer(fileContent);
-      
       components[fileName] = {
         file: {
-          contents: transformedContent
+          contents: fileContent
         }
       };
     }
-    
-    console.log(`[UI Components API] Serving ${tsxFiles.length} components:`, tsxFiles);
     
     return NextResponse.json({
       components,
@@ -45,10 +40,3 @@ export async function GET() {
   }
 }
 
-function transformComponentForWebContainer(content: string): string {
-  // Transform imports to work in WebContainer environment
-  return content
-    .replace(/^"use client";?\s*\n/gm, '') // Remove "use client" directives
-    .replace(/from\s+["']@\/lib\/utils["']/g, 'from "@/lib/utils"') // Ensure proper import path
-    .replace(/from\s+["']@\/components\/ui\/([^"']+)["']/g, 'from "@/components/ui/$1"'); // Fix any internal component imports
-}

@@ -7,7 +7,6 @@ import { apiClient, PrototypeData, VersionMetadata } from '@/lib/simple-api-clie
 import { useAuthReady } from '@/components/AuthenticatedApiProvider';
 import PrototypeIframe from '@/components/PrototypeIframe';
 import { ViewportSize } from '@/components/ViewportControls';
-import HistoricalContextCard from '@/components/HistoricalContextCard';
 import { usePrototypeModification, useErrorRecovery, usePrototypeCreation, useVersionHistory } from '@/hooks';
 
 import UnauthenticatedPrototypePage from '@/components/prototype-page/UnauthenticatedPrototypePage';
@@ -15,7 +14,6 @@ import PrototypeErrorDisplay from '@/components/prototype-page/PrototypeErrorDis
 import PrototypeLoadingDisplay from '@/components/prototype-page/PrototypeLoadingDisplay';
 import CreatingPlaceholder from '@/components/prototype-page/CreatingPlaceholder';
 import RuntimeErrorDisplay from '@/components/prototype-page/RuntimeErrorDisplay';
-import HistoryModeHeader from '@/components/prototype-page/HistoryModeHeader';
 import PrototypeHeader from '@/components/prototype-page/PrototypeHeader';
 import CommandPanel from '@/components/prototype-page/CommandPanel';
 import { useTodoContext, TodoProvider } from '@/contexts/TodoContext';
@@ -68,8 +66,6 @@ function AuthenticatedPrototypePage() {
     isInHistoryMode,
     viewingVersionId,
     viewingVersionData,
-    isLoading: versionSwitching,
-    historyMetadata: historyMetadataForCard,
     liveMessage,
     switchToVersion,
     returnToCurrent
@@ -83,9 +79,40 @@ function AuthenticatedPrototypePage() {
     }
     return 'desktop';
   });
+  
+  // Panel state with smart defaults - auto-collapse on tablets
+  const [isPanelOpen, setIsPanelOpen] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('prototype-panel-open');
+      if (saved !== null) {
+        return JSON.parse(saved);
+      }
+      // Smart default: open on desktop (>= 1024px), closed on tablets
+      return window.innerWidth >= 1024;
+    }
+    return true; // Default to open on server
+  });
+  
   const [reloadPrototype, setReloadPrototype] = useState<(() => Promise<void>) | null>(null);
   const [iframeRefreshKey, setIframeRefreshKey] = useState(0);
   const [actualPrototypeId, setActualPrototypeId] = useState<string | null>(null);
+  
+  // Panel toggle function with persistence
+  const togglePanel = useCallback(() => {
+    setIsPanelOpen(prev => {
+      const newState = !prev;
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('prototype-panel-open', JSON.stringify(newState));
+      }
+      // Focus management: focus input when opening, return focus when closing
+      setTimeout(() => {
+        if (newState && textareaRef.current) {
+          textareaRef.current.focus();
+        }
+      }, 300); // Wait for transition to complete
+      return newState;
+    });
+  }, [textareaRef]);
   
   // Unified state getters that combine hook states
   const messages = hookMessages.length > 0 ? hookMessages : 
@@ -174,6 +201,11 @@ function AuthenticatedPrototypePage() {
           const newPrototype = await apiClient.getPrototype(result.prototypeId);
           setPrototype(newPrototype);
           
+          // 4. Exit history mode if we're somehow in it (unlikely during creation but for consistency)
+          if (isInHistoryMode) {
+            await returnToCurrent(newPrototype);
+          }
+          
           // Trigger iframe refresh to load the new prototype
           setIframeRefreshKey(prev => prev + 1);
         } catch (error) {
@@ -210,7 +242,7 @@ function AuthenticatedPrototypePage() {
         setLastErrorType('compilation');
       }
     }, images);
-  }, [creationIdea, router, createPrototype, clearCreationMessages, clearTodos, textareaRef]);
+  }, [creationIdea, creationTheme, router, createPrototype, clearCreationMessages, clearTodos, textareaRef, isInHistoryMode, returnToCurrent]);
 
   useEffect(() => {
     // Wait for authentication to be ready before making API calls
@@ -230,6 +262,19 @@ function AuthenticatedPrototypePage() {
       localStorage.setItem('prototype-viewport', viewport);
     }
   }, [viewport]);
+
+  // Keyboard shortcut for panel toggle (Cmd/Ctrl+B)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'b' && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        togglePanel();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [togglePanel]);
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
@@ -263,6 +308,11 @@ function AuthenticatedPrototypePage() {
         try {
           const updatedPrototype = await apiClient.getPrototype(effectivePrototypeId);
           setPrototype(updatedPrototype);
+          
+          // 3. Exit history mode if we're viewing an older version
+          if (isInHistoryMode) {
+            await returnToCurrent(updatedPrototype);
+          }
           
           // Trigger smooth iframe refresh (compilation is already complete)
           setIframeRefreshKey(prev => prev + 1);
@@ -348,7 +398,12 @@ function AuthenticatedPrototypePage() {
           const updatedPrototype = await apiClient.getPrototype(effectivePrototypeId);
           setPrototype(updatedPrototype);
           
-          // 3. Trigger smooth iframe refresh (compilation is already complete)
+          // 3. Exit history mode if we're viewing an older version
+          if (isInHistoryMode) {
+            await returnToCurrent(updatedPrototype);
+          }
+          
+          // 4. Trigger smooth iframe refresh (compilation is already complete)
           setIframeRefreshKey(prev => prev + 1);
           console.log('Prototype iframe refreshed smoothly after fix');
         } catch (error) {
@@ -396,15 +451,6 @@ function AuthenticatedPrototypePage() {
 
   return (
     <div className="bg-white flex flex-col" style={{ height: 'calc(100vh - 4rem)' }}>
-      {/* History Mode Header Strip */}
-      {isInHistoryMode && viewingVersionData && (
-        <HistoryModeHeader
-          viewingVersionData={viewingVersionData}
-          prototype={prototype}
-          versionSwitching={versionSwitching}
-          onReturnToCurrent={handleReturnToCurrent}
-        />
-      )}
       
       {/* Header - Seamless chrome style */}
       <PrototypeHeader
@@ -417,25 +463,23 @@ function AuthenticatedPrototypePage() {
         viewingVersionId={viewingVersionId}
         refreshTrigger={iframeRefreshKey}
         onVersionSelect={handleVersionSwitch}
+        isPanelOpen={isPanelOpen}
+        onTogglePanel={togglePanel}
       />
 
       {/* Main Content - Seamless chrome layout */}
-      <div className="flex-1 flex bg-neutral-50/50 h-0">
-        {/* Command Panel / Historical Context Card */}
-        {isInHistoryMode && viewingVersionData ? (
-          <HistoricalContextCard
-            viewingVersionData={viewingVersionData}
-            historyMetadata={historyMetadataForCard || undefined}
-            totalVersions={prototype?.version_count || 1}
-            onReturnToCurrent={handleReturnToCurrent}
-            onVersionSelect={(versionId, versionMetadata) => {
-              handleVersionSwitch(versionId, versionMetadata);
-            }}
-            isReturning={versionSwitching}
-          />
-        ) : (
-          <div className="flex flex-col h-full">
-            
+      <div className="flex-1 flex bg-neutral-50/50 h-0 relative">
+        {/* Chat Panel - conditionally visible with transition */}
+        <div 
+          className={`flex flex-col h-full transition-transform duration-300 ease-out ${
+            isPanelOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}
+          style={{ 
+            width: isPanelOpen ? '384px' : '0px',
+            minWidth: isPanelOpen ? '384px' : '0px'
+          }}
+        >
+          {isPanelOpen && (
             <CommandPanel
               ref={outputPanelRef}
               messages={messages}
@@ -457,12 +501,18 @@ function AuthenticatedPrototypePage() {
                   switchToVersion(effectivePrototypeId, versionId, prototype);
                 }
               }}
+              isInHistoryMode={isInHistoryMode}
+              viewingVersionData={viewingVersionData}
+              onReturnToCurrent={handleReturnToCurrent}
             />
-          </div>
-        )}
+          )}
+        </div>
+
 
         {/* Prototype Preview - Natural integration */}
-        <div className="flex-1 overflow-auto relative">
+        <div className={`flex-1 overflow-auto relative transition-all duration-300 ease-out ${
+          isPanelOpen ? '' : 'ml-0'
+        }`}>
           <div className="h-full min-h-[600px] flex items-center justify-center p-4">
             {isCreating ? (
               <CreatingPlaceholder creationIdea={creationIdea} />

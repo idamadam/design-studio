@@ -31,7 +31,7 @@ export const ESM_DEPENDENCIES = {
   'react-dom/client': 'https://esm.sh/react-dom@18.3.1/client',
   'react/jsx-runtime': 'https://esm.sh/react@18.3.1/jsx-runtime',
   
-  // Radix UI components (comprehensive set from WebContainer) - force React 18.3.1 compatibility
+  // Radix UI components - force React 18.3.1 compatibility
   '@radix-ui/react-slot': 'https://esm.sh/@radix-ui/react-slot@1.0.2?deps=react@18.3.1',
   '@radix-ui/react-avatar': 'https://esm.sh/@radix-ui/react-avatar@1.0.4?deps=react@18.3.1',
   '@radix-ui/react-checkbox': 'https://esm.sh/@radix-ui/react-checkbox@1.0.4?deps=react@18.3.1',

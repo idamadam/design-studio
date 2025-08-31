@@ -24,9 +24,29 @@ export default function PrototypeIframe({
 }: PrototypeIframeProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [showLoadingState, setShowLoadingState] = useState(false);
   
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const moduleSystemRef = useRef<ModuleSystem | null>(null);
+
+  // Timer to show loading state only if loading takes longer than expected
+  useEffect(() => {
+    let timer: NodeJS.Timeout;
+    
+    if (loading) {
+      // Show loading state after 800ms if still loading
+      timer = setTimeout(() => {
+        setShowLoadingState(true);
+      }, 800);
+    } else {
+      // Hide loading state immediately when loading completes
+      setShowLoadingState(false);
+    }
+    
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
+  }, [loading]);
 
   // Initialize data first (like the original working version)
   // Include refreshKey in dependencies to trigger re-initialization
@@ -270,8 +290,27 @@ export default function PrototypeIframe({
     return () => window.removeEventListener('message', handleMessage);
   }, [onRuntimeError]);
 
-  // Skip loading state since it's too fast and causes flashing
-  // The iframe loads quickly enough that we don't need a loading indicator
+  // Loading state - only show if loading takes longer than 800ms
+  if (loading && showLoadingState) {
+    return (
+      <div className="w-full h-full min-h-[600px] relative flex justify-center">
+        <div 
+          className="relative border border-neutral-200 bg-neutral-50 rounded-lg shadow-sm overflow-hidden flex items-center justify-center"
+          style={{
+            width: viewport ? (viewport === 'desktop' ? '100%' : `${viewportSizes[viewport].width}px`) : '100%',
+            height: viewport ? (viewport === 'desktop' ? '100%' : `${viewportSizes[viewport].height}px`) : '100%',
+            minHeight: viewport ? (viewport === 'desktop' ? '600px' : `${viewportSizes[viewport].height}px`) : '600px',
+            maxWidth: viewport ? (viewport === 'desktop' ? '100%' : `${viewportSizes[viewport].width}px`) : '100%'
+          }}
+        >
+          <div className="flex flex-col items-center space-y-3">
+            <div className="w-6 h-6 border-2 border-neutral-300 border-t-neutral-600 rounded-full animate-spin"></div>
+            <p className="text-sm text-neutral-500">Loading prototype...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   // Error state
   if (error) {

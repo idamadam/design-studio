@@ -1,17 +1,31 @@
 'use client';
 
 import { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Link, Check } from 'lucide-react';
+import { toast } from 'sonner';
 
 interface ShareButtonProps {
   prototypeId: string;
   size?: 'sm' | 'md';
-  variant?: 'default' | 'outline';
+}
+
+// Helper function to format URLs for display
+function formatUrl(url: string): string {
+  try {
+    const urlObj = new URL(url);
+    const pathParts = urlObj.pathname.split('/');
+    const lastPart = pathParts[pathParts.length - 1];
+    const shortId = lastPart.length > 8 ? `...${lastPart.slice(-8)}` : lastPart;
+    return `${urlObj.host}/share/${shortId}`;
+  } catch {
+    return url;
+  }
 }
 
 export default function ShareButton({ 
   prototypeId, 
-  size = 'md', 
-  variant = 'default' 
+  size = 'md'
 }: ShareButtonProps) {
   const [copied, setCopied] = useState(false);
 
@@ -22,6 +36,12 @@ export default function ShareButton({
       await navigator.clipboard.writeText(shareUrl);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
+      
+      // Show toast notification with the copied URL
+      toast.success('Link copied to clipboard!', {
+        description: formatUrl(shareUrl),
+        duration: 4000
+      });
     } catch (error) {
       // Fallback for browsers that don't support clipboard API
       console.error('Failed to copy to clipboard:', error);
@@ -38,53 +58,44 @@ export default function ShareButton({
         document.execCommand('copy');
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
+        
+        toast.success('Link copied to clipboard!', {
+          description: formatUrl(shareUrl),
+          duration: 4000
+        });
       } catch (fallbackError) {
         console.error('Fallback copy failed:', fallbackError);
-        alert(`Could not copy automatically. Please copy this link manually:\n${shareUrl}`);
+        toast.error('Failed to copy link', {
+          description: 'Please copy this link manually:',
+          action: {
+            label: 'Show URL',
+            onClick: () => alert(`Copy this link manually:\n${shareUrl}`)
+          }
+        });
       }
       
       document.body.removeChild(textArea);
     }
   };
 
-  const sizeClasses = {
-    sm: 'px-3 py-2 text-xs',
-    md: 'px-4 py-2 text-sm'
-  };
-
-  const variantClasses = {
-    default: 'bg-white border border-neutral-200 text-neutral-700 hover:bg-neutral-50',
-    outline: 'bg-transparent border border-neutral-300 text-neutral-600 hover:bg-neutral-50'
-  };
+  const buttonSize = size === 'sm' ? 'sm' : 'default';
 
   return (
-    <button
+    <Button
       onClick={handleShare}
-      className={`
-        ${sizeClasses[size]} 
-        ${variantClasses[variant]}
-        rounded-lg font-medium transition-all duration-200 
-        hover:scale-105 shadow-sm hover:shadow-md
-        flex items-center space-x-2
-        ${copied ? 'bg-green-50 border-green-200 text-green-700' : ''}
-      `}
-      title="Copy share link"
+      variant={copied ? 'secondary' : 'default'}
+      size={buttonSize}
+      className={copied ? 'text-green-700' : ''}
+      aria-label={copied ? 'Share link copied to clipboard' : 'Copy prototype share link'}
     >
-      <svg 
-        className={`${size === 'sm' ? 'w-3 h-3' : 'w-4 h-4'} ${copied ? 'text-green-600' : ''}`}
-        fill="none" 
-        stroke="currentColor" 
-        viewBox="0 0 24 24"
-      >
-        {copied ? (
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-        ) : (
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.367 2.684 3 3 0 00-5.367-2.684z" />
-        )}
-      </svg>
+      {copied ? (
+        <Check className="h-4 w-4" />
+      ) : (
+        <Link className="h-4 w-4" />
+      )}
       <span>
-        {copied ? 'Copied!' : 'Share'}
+        {copied ? 'Copied!' : 'Copy link'}
       </span>
-    </button>
+    </Button>
   );
 }

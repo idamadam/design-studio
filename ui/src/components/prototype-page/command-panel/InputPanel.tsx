@@ -1,9 +1,11 @@
 import { RefObject, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
-import { Send, Loader2, AlertCircle } from 'lucide-react';
+import { Send, AlertCircle, RotateCcw } from 'lucide-react';
+import Spinner from '@/components/ui/spinner';
 import { useImageUpload, ImageFile } from '@/hooks/useImageUpload';
 import ImageUploadButton from './ImageUploadButton';
 import { InlineImagePills } from './InlineImagePills';
+import { VersionMetadata } from '@/lib/simple-api-client';
 
 interface InputPanelProps {
   isCreating: boolean;
@@ -15,6 +17,10 @@ interface InputPanelProps {
   lastErrorType: 'compilation' | 'runtime' | null;
   modifying: boolean;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
+  // History mode props
+  isInHistoryMode?: boolean;
+  viewingVersionData?: VersionMetadata | null;
+  onReturnToCurrent?: () => void;
 }
 
 
@@ -27,7 +33,10 @@ export default function InputPanel({
   lastError,
   lastErrorType,
   modifying,
-  textareaRef
+  textareaRef,
+  isInHistoryMode = false,
+  viewingVersionData = null,
+  onReturnToCurrent
 }: InputPanelProps) {
   const {
     images,
@@ -69,6 +78,32 @@ export default function InputPanel({
       }
     }
   };
+
+  // If in history mode, show return to current button instead
+  if (isInHistoryMode) {
+    return (
+      <div className="bg-white rounded-xl border border-neutral-200 p-4">
+        <div className="flex items-center justify-between mb-3">
+          <div className="text-sm text-neutral-600">
+            <span className="font-medium">
+              {viewingVersionData?.version_number && viewingVersionData.version_number > 0 ? 
+                `Viewing Version ${viewingVersionData.version_number}` : 
+                'Viewing Historical Version'
+              }
+            </span>
+          </div>
+        </div>
+        
+        <Button
+          onClick={onReturnToCurrent}
+          className="w-full bg-blue-600 hover:bg-blue-700 text-white px-4 py-3 h-auto rounded-lg font-medium"
+        >
+          <RotateCcw className="h-4 w-4 mr-2" />
+          Return to Latest Version
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <div className="bg-white rounded-xl border border-neutral-200 p-4 space-y-3">
@@ -142,7 +177,7 @@ export default function InputPanel({
                   className="h-8 w-8 p-0 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 disabled:bg-neutral-300 rounded-md transition-colors text-white"
                 >
                   {modifying ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <Spinner size="sm" />
                   ) : (
                     <Send className="h-4 w-4" />
                   )}
@@ -160,7 +195,7 @@ export default function InputPanel({
                 className="w-full flex items-center justify-center space-x-2 bg-amber-600 hover:bg-amber-700 disabled:opacity-50 h-9 rounded-lg transition-colors text-white font-medium text-sm"
               >
                 {modifying ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Spinner size="sm" />
                 ) : (
                   <span className="text-xs">🔧</span>
                 )}
