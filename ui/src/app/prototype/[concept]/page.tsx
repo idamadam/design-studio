@@ -16,6 +16,7 @@ import CreatingPlaceholder from '@/components/prototype-page/CreatingPlaceholder
 import RuntimeErrorDisplay from '@/components/prototype-page/RuntimeErrorDisplay';
 import PrototypeHeader from '@/components/prototype-page/PrototypeHeader';
 import CommandPanel from '@/components/prototype-page/CommandPanel';
+import TimelineBar from '@/components/prototype-page/TimelineBar';
 import { useTodoContext, TodoProvider } from '@/contexts/TodoContext';
 import { OutputPanelRef } from '@/components/prototype-page/command-panel/OutputPanel';
 
@@ -510,31 +511,38 @@ function AuthenticatedPrototypePage() {
 
 
         {/* Prototype Preview - Natural integration */}
-        <div className={`flex-1 overflow-auto relative transition-all duration-300 ease-out ${
+        <div className={`flex-1 flex flex-col relative transition-all duration-300 ease-out ${
           isPanelOpen ? '' : 'ml-0'
         }`}>
-          <div className="h-full min-h-[600px] flex items-center justify-center p-4">
-            {isCreating ? (
-              <CreatingPlaceholder creationIdea={creationIdea} />
-            ) : runtimeError ? (
-              <RuntimeErrorDisplay 
-                runtimeError={runtimeError}
-                modifying={modifying}
-                onFixRequest={handleFixRequest}
-                onDismiss={() => setRuntimeError(null)}
-                isHistoricalVersion={isInHistoryMode}
-              />
-            ) : (
-              <PrototypeIframe 
-                prototypeId={effectivePrototypeId as string}
-                viewingVersionId={viewingVersionId}
-                viewport={viewport}
-                refreshKey={iframeRefreshKey}
-                onReady={handlePrototypeReady}
-                onRuntimeError={handleRuntimeError}
-              />
-            )}
+          <div className="flex-1 overflow-auto">
+            <div className="h-full min-h-[600px] flex items-center justify-center p-4">
+              {isCreating ? (
+                <CreatingPlaceholder creationIdea={creationIdea} />
+              ) : runtimeError ? (
+                <RuntimeErrorDisplay 
+                  runtimeError={runtimeError}
+                  modifying={modifying}
+                  onFixRequest={handleFixRequest}
+                  onDismiss={() => setRuntimeError(null)}
+                  isHistoricalVersion={isInHistoryMode}
+                />
+              ) : (
+                <PrototypeIframe 
+                  prototypeId={effectivePrototypeId as string}
+                  viewingVersionId={viewingVersionId}
+                  viewport={viewport}
+                  refreshKey={iframeRefreshKey}
+                  onReady={handlePrototypeReady}
+                  onRuntimeError={handleRuntimeError}
+                />
+              )}
+            </div>
           </div>
+
+          {/* Timeline Bar - always visible at bottom */}
+          {!loading && !error && effectivePrototypeId && !isCreating && (
+            <TimelineBar />
+          )}
         </div>
       </div>
       
