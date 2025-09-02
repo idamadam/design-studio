@@ -1,11 +1,10 @@
 'use client';
 
-import { useEffect } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useEffect, useState, useRef } from 'react';
+import { ChevronLeft, ChevronRight, Eye } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useTimeline } from '@/hooks/useTimeline';
 import { cn } from '@/lib/utils';
-import { SCENARIOS } from './timeline/TimelineMoments';
 
 interface TimelineBarProps {
   className?: string;
@@ -16,18 +15,33 @@ export default function TimelineBar({ className }: TimelineBarProps) {
     moments,
     currentMoment,
     currentMomentIndex,
-    currentScenario,
     goToMoment,
     nextMoment,
     prevMoment,
-    changeScenario,
   } = useTimeline();
+
+  const [isMobile, setIsMobile] = useState(false);
+  const [hoverIndex, setHoverIndex] = useState<number | null>(null);
+  const [showDetails, setShowDetails] = useState(true);
+  const [touchStart, setTouchStart] = useState<number | null>(null);
+  const timelineRef = useRef<HTMLDivElement>(null);
+
+  // Responsive behavior
+  useEffect(() => {
+    const checkIsMobile = () => {
+      setIsMobile(window.innerWidth < 768);
+    };
+    
+    checkIsMobile();
+    window.addEventListener('resize', checkIsMobile);
+    return () => window.removeEventListener('resize', checkIsMobile);
+  }, []);
 
   // Keyboard navigation
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
-        return; // Don't interfere with text input
+        return;
       }
 
       switch (event.key) {
@@ -39,114 +53,225 @@ export default function TimelineBar({ className }: TimelineBarProps) {
           event.preventDefault();
           nextMoment();
           break;
-        case 'Escape':
-          // Could add escape functionality if needed
+        case ' ':
+          event.preventDefault();
+          // Space bar could toggle details panel
+          setShowDetails(!showDetails);
           break;
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [prevMoment, nextMoment]);
+  }, [prevMoment, nextMoment, showDetails]);
 
-  const progressPercentage = ((currentMomentIndex + 1) / moments.length) * 100;
+  const progressPercentage = moments.length > 1 ? (currentMomentIndex / (moments.length - 1)) * 100 : 0;
+
+  // Handle timeline click/drag
+  const handleTimelineInteraction = (event: React.MouseEvent | React.TouchEvent) => {
+    if (!timelineRef.current) return;
+
+    const rect = timelineRef.current.getBoundingClientRect();
+    const clientX = 'touches' in event ? event.touches[0].clientX : event.clientX;
+    const clickX = clientX - rect.left;
+    const percentage = Math.max(0, Math.min(100, (clickX / rect.width) * 100));
+    const targetIndex = Math.round((percentage / 100) * (moments.length - 1));
+    
+    goToMoment(targetIndex);
+  };
+
+  const handleMouseMove = (event: React.MouseEvent) => {
+    if (!timelineRef.current) return;
+
+    const rect = timelineRef.current.getBoundingClientRect();
+    const mouseX = event.clientX - rect.left;
+    const percentage = Math.max(0, Math.min(100, (mouseX / rect.width) * 100));
+    const hoverIdx = Math.round((percentage / 100) * (moments.length - 1));
+    
+    setHoverIndex(hoverIdx);
+  };
+
+  const handleMouseLeave = () => {
+    setHoverIndex(null);
+  };
+
+  // Touch handlers for swipe navigation
+  const handleTouchStart = (event: React.TouchEvent) => {
+    const touch = event.touches[0];
+    setTouchStart(touch.clientX);
+  };
+
+  const handleTouchMove = (event: React.TouchEvent) => {
+    if (!touchStart) return;
+    
+    const touch = event.touches[0];
+    const diff = touchStart - touch.clientX;
+    
+    // Prevent scrolling when swiping on timeline
+    if (Math.abs(diff) > 10) {
+      event.preventDefault();
+    }
+  };
+
+  const handleTouchEnd = (event: React.TouchEvent) => {
+    if (!touchStart) return;
+    
+    const touch = event.changedTouches[0];
+    const diff = touchStart - touch.clientX;
+    const minSwipeDistance = 50;
+    
+    if (Math.abs(diff) > minSwipeDistance) {
+      if (diff > 0) {
+        // Swipe left - next step
+        nextMoment();
+      } else {
+        // Swipe right - previous step
+        prevMoment();
+      }
+    }
+    
+    setTouchStart(null);
+  };
+
+  // Clean circular markers for each step
 
   return (
-    <div className={cn(
-      "bg-white border-t border-gray-200 shadow-sm px-4 py-3",
-      className
-    )}>
-      {/* Main Timeline Row */}
-      <div className="flex items-center gap-4">
-        {/* Timeline Label */}
-        <div className="text-sm font-medium text-gray-700 flex-shrink-0">
-          Timeline
-        </div>
+    <div className={cn("bg-white border-t border-gray-200 shadow-sm", className)}>
+      {/* Compact Context Panel */}
+      <div className={cn(
+        "px-6 py-3 border-b border-gray-200 transition-all duration-200",
+        !showDetails && isMobile && "py-2"
+      )}>
+        <div className="flex items-center justify-between">
+          <div className="flex-1 min-w-0">
+            {(!isMobile || showDetails) ? (
+              <div className="text-sm text-gray-700 truncate">
+                <span className="font-medium">Step {currentMomentIndex + 1}: {currentMoment?.title}</span>
+                <span className="text-gray-500 ml-2">— {currentMoment?.description}</span>
+              </div>
+            ) : (
+              <div className="text-sm font-medium text-gray-700 truncate">
+                Step {currentMomentIndex + 1}: {currentMoment?.title}
+              </div>
+            )}
+          </div>
 
-        {/* Navigation Controls */}
-        <div className="flex items-center gap-2">
+          {isMobile && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setShowDetails(!showDetails)}
+              className="ml-2 h-6 w-6 p-0 flex-shrink-0"
+            >
+              <Eye className="h-3 w-3" />
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Timeline Controls */}
+      <div 
+        className="px-6 py-4"
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+      >
+        <div className="flex items-center gap-4">
+          {/* Previous Button */}
           <Button
             variant="ghost"
             size="sm"
             onClick={prevMoment}
             disabled={currentMomentIndex === 0}
-            className="h-8 w-8 p-0 hover:bg-gray-100"
+            className={cn(
+              "p-0 hover:bg-gray-100 transition-colors duration-200",
+              isMobile ? "h-10 w-10" : "h-9 w-9"
+            )}
           >
-            <ChevronLeft className="h-4 w-4" />
+            <ChevronLeft className={isMobile ? "h-5 w-5" : "h-4 w-4"} />
           </Button>
-          
+
+          {/* Timeline Scrubber */}
+          <div className="flex-1 relative">
+            <div 
+              ref={timelineRef}
+              className="h-2 bg-gray-200 rounded-full relative cursor-pointer group hover:bg-gray-300 transition-colors duration-200"
+              onClick={handleTimelineInteraction}
+              onMouseMove={handleMouseMove}
+              onMouseLeave={handleMouseLeave}
+            >
+              {/* Progress Fill */}
+              <div 
+                className="h-full bg-blue-500 rounded-full transition-all duration-300 ease-out"
+                style={{ width: `${progressPercentage}%` }}
+              />
+
+              {/* Step Markers */}
+              {!isMobile && moments.map((moment, index) => {
+                const markerPosition = moments.length > 1 ? (index / (moments.length - 1)) * 100 : 0;
+                const isCurrent = index === currentMomentIndex;
+                const isPassed = index < currentMomentIndex;
+                
+                return (
+                  <button
+                    key={moment.id}
+                    onClick={() => goToMoment(index)}
+                    className={cn(
+                      "absolute top-1/2 rounded-full transform -translate-x-1/2 -translate-y-1/2 transition-colors duration-200 cursor-pointer",
+                      isCurrent && "w-3 h-3 bg-blue-500 border-2 border-white z-20",
+                      isPassed && "w-2 h-2 bg-blue-400 border-2 border-white z-10 hover:bg-blue-500",
+                      !isCurrent && !isPassed && "w-2 h-2 bg-gray-300 border-2 border-white z-10 hover:bg-gray-400"
+                    )}
+                    style={{ left: `${markerPosition}%` }}
+                    title={`Step ${index + 1}: ${moment.title}`}
+                  />
+                );
+              })}
+
+              {/* Scrubber Handle */}
+              <div 
+                className={cn(
+                  "absolute top-1/2 w-4 h-4 bg-blue-500 border-2 border-white rounded-full transform -translate-x-1/2 -translate-y-1/2 cursor-pointer"
+                )}
+                style={{ left: `${progressPercentage}%` }}
+              />
+
+              {/* Hover Preview Tooltip */}
+              {hoverIndex !== null && hoverIndex !== currentMomentIndex && !isMobile && (
+                <div 
+                  className="absolute bottom-4 transform -translate-x-1/2 z-10 pointer-events-none"
+                  style={{ 
+                    left: `${moments.length > 1 ? (hoverIndex / (moments.length - 1)) * 100 : 0}%` 
+                  }}
+                >
+                  <div className="bg-gray-900 text-white text-xs px-3 py-2 rounded-lg shadow-md whitespace-nowrap">
+                    Step {hoverIndex + 1}: {moments[hoverIndex]?.title}
+                  </div>
+                  <div className="w-2 h-2 bg-gray-900 transform rotate-45 mx-auto -mt-1" />
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Next Button */}
           <Button
             variant="ghost"
             size="sm"
             onClick={nextMoment}
             disabled={currentMomentIndex === moments.length - 1}
-            className="h-8 w-8 p-0 hover:bg-gray-100"
+            className={cn(
+              "p-0 hover:bg-gray-100 transition-colors duration-200",
+              isMobile ? "h-10 w-10" : "h-9 w-9"
+            )}
           >
-            <ChevronRight className="h-4 w-4" />
+            <ChevronRight className={isMobile ? "h-5 w-5" : "h-4 w-4"} />
           </Button>
-        </div>
 
-        {/* Scrubber Bar */}
-        <div className="flex-1 relative">
-          {/* Background Track */}
-          <div className="h-2 bg-gray-200 rounded-full relative">
-            {/* Progress Fill */}
-            <div 
-              className="h-full bg-blue-500 rounded-full transition-all duration-200"
-              style={{ width: `${progressPercentage}%` }}
-            />
-            
-            {/* Moment Dots */}
-            {moments.map((moment, index) => (
-              <button
-                key={moment.id}
-                onClick={() => goToMoment(index)}
-                className={cn(
-                  "absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full border-2 border-white transition-all duration-200 hover:scale-125",
-                  index === currentMomentIndex 
-                    ? "bg-blue-500 z-10" 
-                    : index < currentMomentIndex 
-                      ? "bg-blue-400" 
-                      : "bg-gray-300 hover:bg-gray-400"
-                )}
-                style={{ 
-                  left: `${(index / (moments.length - 1)) * 100}%`,
-                  transform: 'translateX(-50%) translateY(-50%)'
-                }}
-                title={moment.title}
-              />
-            ))}
+          {/* Step Counter */}
+          <div className="text-xs text-gray-500 font-mono flex-shrink-0 px-2 py-1 bg-gray-100 rounded-md">
+            {currentMomentIndex + 1}/{moments.length}
           </div>
         </div>
-
-        {/* Progress Counter */}
-        <div className="text-sm text-gray-500 flex-shrink-0 font-mono">
-          {currentMomentIndex + 1}/{moments.length}
-        </div>
-
-        {/* Scenario Selector */}
-        <button
-          onClick={() => {
-            const currentIndex = SCENARIOS.findIndex(s => s.id === currentScenario?.id);
-            const nextIndex = (currentIndex + 1) % SCENARIOS.length;
-            changeScenario(SCENARIOS[nextIndex]);
-          }}
-          className="text-sm text-blue-600 hover:text-blue-800 hover:underline flex-shrink-0"
-        >
-          {currentScenario?.name || 'Happy Path'}
-        </button>
-      </div>
-
-      {/* Current State Display */}
-      <div className="mt-2 text-center">
-        <div className="text-sm font-medium text-gray-900">
-          {currentMoment.title}
-        </div>
-        {currentMoment.description && (
-          <div className="text-xs text-gray-500 mt-0.5 truncate max-w-md mx-auto">
-            {currentMoment.description}
-          </div>
-        )}
       </div>
     </div>
   );

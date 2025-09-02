@@ -82,9 +82,9 @@ export default function InputPanel({
   // If in history mode, show return to current button instead
   if (isInHistoryMode) {
     return (
-      <div className="bg-white rounded-xl border border-neutral-200 p-4">
+      <div className="bg-gray-50 rounded-lg border border-gray-200 p-6 shadow-sm">
         <div className="flex items-center justify-between mb-3">
-          <div className="text-sm text-neutral-600">
+          <div className="text-sm text-gray-600">
             <span className="font-medium">
               {viewingVersionData?.version_number && viewingVersionData.version_number > 0 ? 
                 `Viewing Version ${viewingVersionData.version_number}` : 
@@ -96,7 +96,7 @@ export default function InputPanel({
         
         <Button
           onClick={onReturnToCurrent}
-          className="w-full bg-blue-600 hover:bg-blue-700 text-white px-4 py-3 h-auto rounded-lg font-medium"
+          className="w-full bg-blue-500 hover:bg-blue-600 text-white px-4 py-3 h-auto rounded-lg font-medium transition-colors duration-200"
         >
           <RotateCcw className="h-4 w-4 mr-2" />
           Return to Latest Version
@@ -106,7 +106,7 @@ export default function InputPanel({
   }
 
   return (
-    <div className="bg-white rounded-xl border border-neutral-200 p-4 space-y-3">
+    <div className="bg-gray-50 rounded-lg border border-gray-200 p-6 space-y-4 shadow-sm">
           {/* Image upload error */}
           {imageError && (
             <div className="mb-3 p-2 bg-red-50 border border-red-200 rounded-lg flex items-start space-x-2 text-sm">
@@ -153,7 +153,7 @@ export default function InputPanel({
                   }}
                   onKeyDown={handleKeyDown}
                   placeholder={hasImages ? "Add a message for your images..." : "Type your message..."}
-                  className="w-full min-h-[44px] max-h-[120px] p-3 pr-20 text-sm border border-neutral-200 bg-neutral-50/50 rounded-lg focus:outline-none focus:border-neutral-400 focus:ring-1 focus:ring-neutral-400 focus:bg-white resize-none leading-relaxed transition-all overflow-hidden"
+                  className="w-full min-h-[44px] max-h-[120px] p-3 pr-20 text-sm border border-gray-200 bg-gray-50 rounded-lg focus:outline-none focus:border-gray-400 focus:ring-1 focus:ring-gray-400 focus:bg-white resize-none leading-relaxed transition-colors duration-200 overflow-hidden"
                   disabled={modifying}
                   rows={1}
                 />
@@ -174,7 +174,7 @@ export default function InputPanel({
                 <Button
                   type="submit"
                   disabled={isCreating || modifying || (!command.trim() && !hasImages)}
-                  className="h-8 w-8 p-0 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 disabled:bg-neutral-300 rounded-md transition-colors text-white"
+                  className="h-9 w-9 p-0 bg-blue-500 hover:bg-blue-600 disabled:opacity-50 disabled:bg-gray-300 rounded-lg transition-colors duration-200 text-white"
                 >
                   {modifying ? (
                     <Spinner size="sm" />
