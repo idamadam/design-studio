@@ -278,10 +278,24 @@ function AuthenticatedPrototypePage() {
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [togglePanel]);
 
-  // Auto-scroll to bottom when new messages arrive
+  // Auto-scroll to bottom when new messages arrive - Chrome-safe implementation
   useEffect(() => {
     if (messagesEndRef.current && (messages.length > 0 || modifying)) {
-      messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
+      // Use requestAnimationFrame to ensure DOM is updated
+      requestAnimationFrame(() => {
+        const element = messagesEndRef.current;
+        if (element) {
+          // Find the scrollable container (OutputPanel)
+          const scrollContainer = element.closest('[data-scroll-container]') || 
+                                 element.closest('.overflow-y-auto') ||
+                                 element.parentElement;
+          
+          if (scrollContainer) {
+            // Use scrollTop instead of scrollIntoView for better Chrome compatibility
+            scrollContainer.scrollTop = scrollContainer.scrollHeight;
+          }
+        }
+      });
     }
   }, [messages.length, modifying, messagesEndRef]);
 
@@ -452,7 +466,7 @@ function AuthenticatedPrototypePage() {
   }
 
   return (
-    <div className="bg-white flex flex-col" style={{ height: 'calc(100vh - 4rem)' }}>
+    <div className="bg-white flex flex-col overflow-hidden" style={{ height: 'calc(100vh - 4rem)' }}>
       
       {/* Header - Seamless chrome style */}
       <PrototypeHeader
@@ -470,7 +484,7 @@ function AuthenticatedPrototypePage() {
       />
 
       {/* Main Content - Seamless chrome layout */}
-      <div className="flex-1 flex bg-neutral-50/50 h-0 relative">
+      <div className="flex-1 flex bg-neutral-50/50 min-h-0 overflow-hidden relative">
         {/* Chat Panel - conditionally visible with transition */}
         <div 
           className={`flex flex-col h-full transition-transform duration-300 ease-out ${

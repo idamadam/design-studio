@@ -46,14 +46,27 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
   // Refs for version markers to enable scrolling to specific versions
   const versionRefs = useRef<Record<string, HTMLDivElement | null>>({});
   
-  // Function to scroll to a specific version marker
+  // Function to scroll to a specific version marker - Chrome-safe implementation
   const scrollToVersion = useCallback((versionId: string) => {
     const versionElement = versionRefs.current[versionId];
     if (versionElement) {
-      versionElement.scrollIntoView({ 
-        behavior: 'smooth', 
-        block: 'center' // Center the version in the view
-      });
+      // Find the scroll container
+      const scrollContainer = versionElement.closest('[data-scroll-container]') || 
+                             versionElement.closest('.overflow-y-auto');
+      
+      if (scrollContainer) {
+        // Calculate position to center the element
+        const containerRect = scrollContainer.getBoundingClientRect();
+        const elementRect = versionElement.getBoundingClientRect();
+        const relativeTop = elementRect.top - containerRect.top + scrollContainer.scrollTop;
+        const targetScrollTop = relativeTop - (containerRect.height / 2) + (elementRect.height / 2);
+        
+        // Smooth scroll using scrollTo
+        scrollContainer.scrollTo({
+          top: Math.max(0, targetScrollTop),
+          behavior: 'smooth'
+        });
+      }
     }
   }, []);
   
@@ -74,8 +87,13 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
         setTimeout(() => {
           if (isInHistoryMode && viewingVersionData) {
             scrollToVersion(viewingVersionData.id);
-          } else if (!isInHistoryMode) {
-            messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+          } else if (!isInHistoryMode && messagesEndRef.current) {
+            // Chrome-safe scroll to bottom
+            const scrollContainer = messagesEndRef.current.closest('[data-scroll-container]') || 
+                                   messagesEndRef.current.closest('.overflow-y-auto');
+            if (scrollContainer) {
+              scrollContainer.scrollTop = scrollContainer.scrollHeight;
+            }
           }
         }, 100);
       }
@@ -116,8 +134,13 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
     setTimeout(() => {
       if (isInHistoryMode && viewingVersionData) {
         scrollToVersion(viewingVersionData.id);
-      } else if (!isInHistoryMode) {
-        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+      } else if (!isInHistoryMode && messagesEndRef.current) {
+        // Chrome-safe scroll to bottom
+        const scrollContainer = messagesEndRef.current.closest('[data-scroll-container]') || 
+                               messagesEndRef.current.closest('.overflow-y-auto');
+        if (scrollContainer) {
+          scrollContainer.scrollTop = scrollContainer.scrollHeight;
+        }
       }
     }, 100);
     
@@ -155,7 +178,7 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
   };
 
   return (
-    <div className="h-full overflow-y-auto overflow-x-hidden px-2">
+    <div className="h-full overflow-y-auto overflow-x-hidden px-2" data-scroll-container>
       {/* Subtle history mode indicator */}
       {isInHistoryMode && viewingVersionData && (
         <div className="mb-4 px-4 py-3 bg-gray-50 border border-gray-200 rounded-lg shadow-sm">
