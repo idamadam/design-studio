@@ -3,6 +3,8 @@
  * Handles multi-file prototype transformation for browser ESM execution
  */
 
+import type { PublicPrototypeData } from '@/types/timeline';
+
 export interface ModuleSystem {
   moduleUrls: Map<string, string>;
   importMap: Record<string, string>;
@@ -10,14 +12,7 @@ export interface ModuleSystem {
   preCompiled?: boolean;
   modules?: Record<string, string>;
   css?: string;
-  publicData?: {
-    id: string;
-    title: string;
-    files?: Record<string, string>;
-    compiled_js?: string;
-    compiled_css?: string;
-    design_system?: string;
-  };
+  publicData?: PublicPrototypeData;
 }
 
 /**
@@ -524,7 +519,7 @@ export async function createModuleSystem(prototypeId: string): Promise<ModuleSys
 /**
  * Generate HTML for iframe with bundled JavaScript and CSS
  */
-export function generateIframeHTML(moduleSystem: ModuleSystem, compiledCSS?: string, theme?: string): string {
+export function generateIframeHTML(moduleSystem: ModuleSystem, compiledCSS?: string, theme?: string, timelineData?: TimelineData | null): string {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -682,6 +677,11 @@ ${generateThemeCSS(theme)}
     
     console.log('[Design Studio] Bundled renderer error reporting initialized');
   </script>
+  
+  <!-- Timeline Controller Script -->
+  <script>
+    ${getTimelineControllerScript(timelineData)}
+  </script>
 </head>
 <body>
   <div id="root"></div>
@@ -767,6 +767,18 @@ export function cn(...inputs) {
 export default { cn };
 `;
 }
+
+import type { TimelineData } from '@/types/timeline';
+import { createTimelineControllerScript } from './timeline-controller-template';
+
+/**
+ * Get the timeline controller script for injection into prototypes
+ */
+function getTimelineControllerScript(timelineData?: TimelineData | null): string {
+  // Use the cleaner, more maintainable template
+  return createTimelineControllerScript(timelineData || null);
+}
+
 
 /**
  * Common hook: use-mobile

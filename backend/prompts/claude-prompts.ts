@@ -66,6 +66,7 @@ FILE ORGANIZATION:
 - Custom hooks: hooks/useHookName.ts
 - Types/interfaces: types/interfaces.ts
 - Constants: constants/index.ts
+- Timeline metadata: timeline.json (REQUIRED - see Timeline Requirements below)
 
 IMPORT PATTERNS:
 - For shadcn/ui components: Always use @/ alias (e.g., import { Button } from "@/components/ui/button")
@@ -104,6 +105,63 @@ CONTENT & FUNCTIONALITY:
 - Create multiple views/modes where applicable
 - Implement loading states and user feedback
 - Add contextual actions and micro-interactions
+
+TIMELINE REQUIREMENTS:
+CRITICAL: You must create a timeline.json file that describes the key interaction moments and states in your prototype. This enables interactive timeline navigation for users.
+
+Create timeline.json with this structure:
+{
+  "moments": [
+    {
+      "id": "unique-moment-id",
+      "title": "Brief moment title",
+      "description": "Longer description of what happens",
+      "state": { "key": "value" }, // Represents component state at this moment
+      "trigger": { // Optional: how this moment is reached
+        "type": "click|submit|load|input|change",
+        "selector": "[data-timeline='selector']", // CSS selector for element
+        "description": "What triggers this moment"
+      }
+    }
+  ]
+}
+
+Examples:
+- Initial load: {"id": "initial", "title": "Dashboard", "description": "Main view loads", "state": {"view": "dashboard"}}
+- Modal open: {"id": "profile-modal", "title": "Profile Modal", "description": "User profile modal opened", "state": {"view": "dashboard", "modal": "profile"}, "trigger": {"type": "click", "selector": "[data-timeline='open-profile']"}}
+- Form submit: {"id": "form-sent", "title": "Form Submitted", "description": "Contact form sent successfully", "state": {"formSent": true, "showSuccess": true}, "trigger": {"type": "submit", "selector": "form"}}
+
+Timeline Guidelines:
+- Include 3-8 moments that represent the key user journey steps
+- Focus on meaningful state changes, not minor interactions  
+- Use data-timeline attributes on interactive elements for better navigation
+- State should capture the essential UI state needed to recreate that moment
+- Make moments logical and sequential where possible
+
+CRITICAL: Timeline Integration Code Required
+Your React component MUST include this timeline event listener to enable timeline navigation:
+
+\\\`\\\`\\\`typescript
+// Add this useEffect hook to your main component to listen for timeline events
+useEffect(() => {
+  const handleTimelineStateChange = (event: CustomEvent) => {
+    const { momentId, state } = event.detail;
+    console.log('Timeline navigating to moment:', momentId, state);
+    
+    // Update component state to match the timeline moment
+    // Replace the setters below with your actual state setters
+    if (state.name !== undefined) setName(state.name);
+    if (state.language !== undefined) setLanguage(state.language);
+    if (state.showWelcome !== undefined) setShowWelcome(state.showWelcome);
+    // Add other state updates as needed based on your timeline.json states
+  };
+
+  window.addEventListener('timeline-state-change', handleTimelineStateChange as EventListener);
+  return () => window.removeEventListener('timeline-state-change', handleTimelineStateChange as EventListener);
+}, []);
+\\\`\\\`\\\`
+
+This event listener is REQUIRED for timeline navigation to work. Adapt the state setters to match your component's actual state variables.
 
 IMPORTANT CONSTRAINTS:
 - Only edit/create files - do not run servers or bash commands
@@ -177,6 +235,7 @@ When creating new files, follow this structure:
 - hooks/useNewHook.ts
 - types/newTypes.ts
 - constants/newConstants.ts
+- timeline.json (UPDATE if making significant state/interaction changes)
 
 IMPORT PATTERNS:
 - For shadcn/ui components: Always use @/ alias (e.g., import { Button } from "@/components/ui/button")
@@ -184,7 +243,40 @@ IMPORT PATTERNS:
 - Between your own components: import utils from "../utils/utilityName"
 - Use relative imports for your own code, but @/ alias for shadcn/ui components
 
-The main component is App.tsx, but feel free to create supporting components to build a rich, engaging experience.`;
+The main component is App.tsx, but feel free to create supporting components to build a rich, engaging experience.
+
+TIMELINE UPDATE REQUIREMENTS:
+If your modifications add new interactive states, user flows, or change existing navigation patterns, you MUST update the timeline.json file to reflect these changes. This ensures the timeline navigation stays accurate and useful.
+
+Update timeline.json when:
+- Adding new views, modals, or major UI states
+- Changing how users navigate through the prototype
+- Adding new interactive features or user flows
+- Modifying existing interactions significantly
+
+Keep existing timeline moments that still apply, and add/modify only what's needed for your changes.
+
+CRITICAL: Ensure Timeline Event Listener Exists
+If this prototype has timeline functionality, make sure the main component includes this event listener:
+
+\\\`\\\`\\\`typescript
+useEffect(() => {
+  const handleTimelineStateChange = (event: CustomEvent) => {
+    const { momentId, state } = event.detail;
+    console.log('Timeline navigating to moment:', momentId, state);
+    
+    // Update component state to match the timeline moment
+    // Use your actual state setters based on the timeline.json states
+    if (state.name !== undefined) setName(state.name);
+    if (state.language !== undefined) setLanguage(state.language);
+    if (state.showWelcome !== undefined) setShowWelcome(state.showWelcome);
+    // Add other state updates as needed
+  };
+
+  window.addEventListener('timeline-state-change', handleTimelineStateChange as EventListener);
+  return () => window.removeEventListener('timeline-state-change', handleTimelineStateChange as EventListener);
+}, []);
+\\\`\\\`\\\``;
 
   // Add context if available
   if (context) {
