@@ -97,6 +97,7 @@ function AuthenticatedPrototypePage() {
   const [reloadPrototype, setReloadPrototype] = useState<(() => Promise<void>) | null>(null);
   const [iframeRefreshKey, setIframeRefreshKey] = useState(0);
   const [actualPrototypeId, setActualPrototypeId] = useState<string | null>(null);
+  const [prototypeIframe, setPrototypeIframe] = useState<HTMLIFrameElement | null>(null);
   
   // Panel toggle function with persistence
   const togglePanel = useCallback(() => {
@@ -534,6 +535,7 @@ function AuthenticatedPrototypePage() {
                   refreshKey={iframeRefreshKey}
                   onReady={handlePrototypeReady}
                   onRuntimeError={handleRuntimeError}
+                  onIframeRef={setPrototypeIframe}
                 />
               )}
             </div>
@@ -541,7 +543,7 @@ function AuthenticatedPrototypePage() {
 
           {/* Timeline Bar - always visible at bottom */}
           {!loading && !error && effectivePrototypeId && !isCreating && (
-            <TimelineBar />
+            <TimelineBar prototypeIframe={prototypeIframe} />
           )}
         </div>
       </div>

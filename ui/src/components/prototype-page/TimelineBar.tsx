@@ -3,22 +3,28 @@
 import { useEffect, useState, useRef } from 'react';
 import { ChevronLeft, ChevronRight, Eye } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useTimeline } from '@/hooks/useTimeline';
+import { usePrototypeTimeline } from '@/hooks/usePrototypeTimeline';
 import { cn } from '@/lib/utils';
 
 interface TimelineBarProps {
   className?: string;
+  prototypeIframe?: HTMLIFrameElement | null;
 }
 
-export default function TimelineBar({ className }: TimelineBarProps) {
+export default function TimelineBar({ className, prototypeIframe }: TimelineBarProps) {
   const {
     moments,
     currentMoment,
     currentMomentIndex,
+    isLoading,
+    hasTimeline,
     goToMoment,
     nextMoment,
     prevMoment,
-  } = useTimeline();
+  } = usePrototypeTimeline({ 
+    prototypeIframe,
+    enabled: !!prototypeIframe 
+  });
 
   const [isMobile, setIsMobile] = useState(false);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
@@ -133,7 +139,10 @@ export default function TimelineBar({ className }: TimelineBarProps) {
     setTouchStart(null);
   };
 
-  // Clean circular markers for each step
+  // Early return if no timeline is available
+  if (!hasTimeline && !isLoading) {
+    return null; // Don't render the timeline bar if prototype doesn't have timeline support
+  }
 
   return (
     <div className={cn("bg-white border-t border-gray-200 shadow-sm", className)}>
@@ -144,14 +153,24 @@ export default function TimelineBar({ className }: TimelineBarProps) {
       )}>
         <div className="flex items-center justify-between">
           <div className="flex-1 min-w-0">
-            {(!isMobile || showDetails) ? (
-              <div className="text-sm text-gray-700 truncate">
-                <span className="font-medium">Step {currentMomentIndex + 1}: {currentMoment?.title}</span>
-                <span className="text-gray-500 ml-2">— {currentMoment?.description}</span>
+            {isLoading ? (
+              <div className="text-sm text-gray-500 truncate">
+                <span className="animate-pulse">Loading timeline...</span>
               </div>
+            ) : currentMoment ? (
+              (!isMobile || showDetails) ? (
+                <div className="text-sm text-gray-700 truncate">
+                  <span className="font-medium">Step {currentMomentIndex + 1}: {currentMoment.title}</span>
+                  <span className="text-gray-500 ml-2">— {currentMoment.description}</span>
+                </div>
+              ) : (
+                <div className="text-sm font-medium text-gray-700 truncate">
+                  Step {currentMomentIndex + 1}: {currentMoment.title}
+                </div>
+              )
             ) : (
-              <div className="text-sm font-medium text-gray-700 truncate">
-                Step {currentMomentIndex + 1}: {currentMoment?.title}
+              <div className="text-sm text-gray-500 truncate">
+                No timeline data available
               </div>
             )}
           </div>
@@ -182,7 +201,7 @@ export default function TimelineBar({ className }: TimelineBarProps) {
             variant="ghost"
             size="sm"
             onClick={prevMoment}
-            disabled={currentMomentIndex === 0}
+            disabled={isLoading || !hasTimeline || currentMomentIndex === 0}
             className={cn(
               "p-0 hover:bg-gray-100 transition-colors duration-200",
               isMobile ? "h-10 w-10" : "h-9 w-9"
@@ -258,7 +277,7 @@ export default function TimelineBar({ className }: TimelineBarProps) {
             variant="ghost"
             size="sm"
             onClick={nextMoment}
-            disabled={currentMomentIndex === moments.length - 1}
+            disabled={isLoading || !hasTimeline || currentMomentIndex === moments.length - 1}
             className={cn(
               "p-0 hover:bg-gray-100 transition-colors duration-200",
               isMobile ? "h-10 w-10" : "h-9 w-9"

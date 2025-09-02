@@ -12,6 +12,7 @@ interface PrototypeIframeProps {
   refreshKey?: number; // Force iframe re-initialization when this changes
   onReady?: (reload: () => Promise<void>) => void;
   onRuntimeError?: (errorInfo: Record<string, unknown>) => void;
+  onIframeRef?: (iframe: HTMLIFrameElement | null) => void; // Expose iframe ref to parent
 }
 
 export default function PrototypeIframe({ 
@@ -20,7 +21,8 @@ export default function PrototypeIframe({
   viewport,
   refreshKey,
   onReady,
-  onRuntimeError
+  onRuntimeError,
+  onIframeRef
 }: PrototypeIframeProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -174,8 +176,12 @@ export default function PrototypeIframe({
         cleanupModuleSystem(moduleSystemRef.current);
         moduleSystemRef.current = null;
       }
+      // Clear iframe reference on cleanup
+      if (onIframeRef) {
+        onIframeRef(null);
+      }
     };
-  }, [prototypeId, viewingVersionId, refreshKey]);
+  }, [prototypeId, viewingVersionId, refreshKey, onIframeRef]);
 
   // Initialize iframe after data is ready (separate useEffect like the original)
   useEffect(() => {
@@ -210,13 +216,41 @@ export default function PrototypeIframe({
           console.log(`[PrototypeIframe] Using current prototype CSS (${compiledCSS.length} chars) with ${theme} theme`);
         }
         
-        // Generate HTML for iframe with theme-specific CSS variables
-        const html = generateIframeHTML(moduleSystem, compiledCSS, theme);
+        // Extract timeline data if it exists
+        let timelineData = null;
+        try {
+          let timelineJson = moduleSystem.publicData?.files?.['timeline.json'];
+          
+          if (!timelineJson) {
+            // Try to get timeline from current prototype
+            const prototype = await apiClient.getPrototype(prototypeId);
+            const files = apiClient.getFiles(prototype);
+            timelineJson = files?.['timeline.json'];
+          }
+          
+          if (timelineJson) {
+            const parsed = JSON.parse(timelineJson);
+            if (parsed?.moments?.length > 0) {
+              timelineData = parsed;
+              console.log(`[PrototypeIframe] Timeline loaded with ${parsed.moments.length} moments`);
+            }
+          }
+        } catch (error) {
+          console.warn('[PrototypeIframe] Failed to load timeline data:', error);
+        }
+
+        // Generate HTML for iframe with theme-specific CSS variables and timeline data
+        const html = generateIframeHTML(moduleSystem, compiledCSS, theme, timelineData);
         
         // Use blob URL instead of srcdoc to avoid CORS issues with external CSS
         const blob = new Blob([html], { type: 'text/html' });
         const blobUrl = URL.createObjectURL(blob);
         iframeRef.current!.src = blobUrl;
+
+        // Expose iframe reference to parent
+        if (onIframeRef && iframeRef.current) {
+          onIframeRef(iframeRef.current);
+        }
         
         // Expose reload function after iframe is set up
         if (onReady) {
@@ -243,7 +277,7 @@ export default function PrototypeIframe({
     }
 
     initializeIframe();
-  }, [loading, error, prototypeId, viewingVersionId, onReady]);
+  }, [loading, error, prototypeId, viewingVersionId, onReady, onIframeRef]);
 
   // Handle runtime error messages from iframe
   useEffect(() => {
