@@ -551,6 +551,30 @@ export class SimpleDatabase {
     return stmt.all(days);
   }
 
+  async getUserDailyCost(userId: string): Promise<number> {
+    const stmt = this.db.prepare(`
+      SELECT COALESCE(SUM(total_cost), 0) as daily_cost
+      FROM llm_runs
+      WHERE user_id = ? 
+      AND DATE(created_at) = DATE('now')
+      AND success = 1
+    `);
+    const result = stmt.get(userId) as any;
+    return result?.daily_cost || 0;
+  }
+
+  async getUserMonthlyCost(userId: string): Promise<number> {
+    const stmt = this.db.prepare(`
+      SELECT COALESCE(SUM(total_cost), 0) as monthly_cost
+      FROM llm_runs
+      WHERE user_id = ? 
+      AND strftime('%Y-%m', created_at) = strftime('%Y-%m', 'now')
+      AND success = 1
+    `);
+    const result = stmt.get(userId) as any;
+    return result?.monthly_cost || 0;
+  }
+
   // Context management methods for ADR-011
   async getVersionCount(prototypeId: string): Promise<number> {
     const result = await this.db.prepare(`
@@ -621,6 +645,7 @@ export class SimpleDatabase {
       created_at: string;
       success: boolean;
       is_current: boolean;
+      cost?: number;
     }>;
     has_fallback_versions: boolean;
   }> {
@@ -631,7 +656,7 @@ export class SimpleDatabase {
     
     const currentVersionId = prototypeResult?.current_version_id;
     
-    // Get all versions from prototype_files with sequential numbering
+    // Get all versions from prototype_files with sequential numbering and cost data
     const versions = this.db.prepare(`
       SELECT 
         pf.id,
@@ -639,7 +664,8 @@ export class SimpleDatabase {
         pf.final_response,
         pf.created_at,
         ROW_NUMBER() OVER (ORDER BY pf.created_at ASC) as version_number,
-        CASE WHEN lr.success IS NULL THEN 1 ELSE lr.success END as success
+        CASE WHEN lr.success IS NULL THEN 1 ELSE lr.success END as success,
+        lr.total_cost
       FROM prototype_files pf
       LEFT JOIN llm_runs lr ON lr.version_id = pf.id AND lr.success = 1
       WHERE pf.prototype_id = ?
@@ -657,7 +683,8 @@ export class SimpleDatabase {
       final_response: version.final_response,
       created_at: version.created_at,
       success: Boolean(version.success),
-      is_current: version.id === currentVersionId
+      is_current: version.id === currentVersionId,
+      cost: version.total_cost ? parseFloat(version.total_cost.toFixed(4)) : undefined
     }));
 
     return {

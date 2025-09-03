@@ -118,6 +118,27 @@ app.get('/api/prototypes/:id/conversation-history', requireAuth, async (req, res
   }
 });
 
+// Get user usage stats (PROTECTED)
+app.get('/api/user/usage', requireAuth, async (req, res) => {
+  try {
+    const userId = req.auth!.effectiveUserId;
+    
+    // Get today's spending
+    const todaySpent = await db.getUserDailyCost(userId);
+    
+    // Get this month's spending
+    const monthSpent = await db.getUserMonthlyCost(userId);
+    
+    return res.json({
+      totalSpentToday: parseFloat(todaySpent.toFixed(2)),
+      totalSpentMonth: parseFloat(monthSpent.toFixed(2))
+    });
+  } catch (error) {
+    console.error('Failed to get user usage:', error);
+    return res.status(500).json({ error: 'Failed to get user usage' });
+  }
+});
+
 // Get specific prototype version files (PROTECTED) - for version switching
 app.get('/api/prototype-files/:versionId', requireAuth, async (req, res) => {
   try {

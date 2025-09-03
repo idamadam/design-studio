@@ -195,6 +195,11 @@ export class SimpleClaudeRunner {
     
     this.log(`🔌 [WS] WebSocket ${operation} started`);
 
+    // Check spending limits before processing
+    if (userId) {
+      await this.checkSpendingLimits(userId, ws);
+    }
+
     // Create workspace
     const tempDir = await this.workspaceService.createWorkspace();
 
@@ -536,5 +541,36 @@ export class SimpleClaudeRunner {
     
     // Use the existing modify method with the error-aware prompt
     await this.runModifyWS(prototypeId, errorPrompt, ws, userId, sessionId);
+  }
+
+  /**
+   * Check if user has exceeded their monthly spending limit
+   */
+  private async checkSpendingLimits(userId: string, ws: WebSocket): Promise<void> {
+    const monthlyLimit = parseFloat(process.env.MONTHLY_SPENDING_CAP || '100');
+    
+    // Get user's current monthly spending
+    const { SimpleDatabase } = await import('./simple-database');
+    const db = new SimpleDatabase();
+    const monthlySpent = await db.getUserMonthlyCost(userId);
+    
+    if (monthlySpent >= monthlyLimit) {
+      const errorMessage = `Monthly spending limit of $${monthlyLimit} has been reached. Current usage: $${monthlySpent.toFixed(2)}. Contact admin to increase limit.`;
+      
+      this.log(`💳 Spending limit reached for user ${userId}: $${monthlySpent.toFixed(2)} >= $${monthlyLimit}`);
+      
+      // Send error to frontend
+      ws.send(JSON.stringify({ 
+        type: 'error', 
+        message: errorMessage,
+        code: 'SPENDING_LIMIT_REACHED'
+      }));
+      
+      throw new Error(errorMessage);
+    }
+    
+    // Log spending status for monitoring
+    const percentUsed = ((monthlySpent / monthlyLimit) * 100).toFixed(1);
+    this.log(`💳 Spending check passed for user ${userId}: $${monthlySpent.toFixed(2)}/$${monthlyLimit} (${percentUsed}%)`);
   }
 }

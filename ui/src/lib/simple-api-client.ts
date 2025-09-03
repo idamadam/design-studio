@@ -63,6 +63,7 @@ export interface ConversationVersion {
   created_at: string;
   success: boolean;
   is_current: boolean;
+  cost?: number;
 }
 
 export interface ConversationHistoryData {
