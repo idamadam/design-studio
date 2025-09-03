@@ -138,6 +138,8 @@ Timeline Guidelines:
 - State should capture the essential UI state needed to recreate that moment
 - Make moments logical and sequential where possible
 
+IMPORTANT: When you create or update the timeline.json file, use your TodoWrite tool to report this task as "Creating timeline" or "Updating timeline" so it appears naturally in the user's progress tracking.
+
 CRITICAL: Timeline Integration Code Required
 Your React component MUST include this timeline event listener to enable timeline navigation:
 
@@ -145,15 +147,42 @@ Your React component MUST include this timeline event listener to enable timelin
 // Add this useEffect hook to your main component to listen for timeline events
 useEffect(() => {
   const handleTimelineStateChange = (event: CustomEvent) => {
-    const { momentId, state } = event.detail;
+    const { momentId, state, mergeStrategy } = event.detail;
     console.log('Timeline navigating to moment:', momentId, state);
     
-    // Update component state to match the timeline moment
-    // Replace the setters below with your actual state setters
+    // DEFENSIVE STATE UPDATES - Use these patterns to prevent "undefined" errors:
+    // For primitive values: Use nullish coalescing to keep current if undefined
     if (state.name !== undefined) setName(state.name);
     if (state.language !== undefined) setLanguage(state.language);
     if (state.showWelcome !== undefined) setShowWelcome(state.showWelcome);
-    // Add other state updates as needed based on your timeline.json states
+    
+    // For arrays: Preserve existing array if timeline state doesn't provide one
+    if (state.items !== undefined) setItems(state.items);
+    else if (mergeStrategy === 'defensive') {
+      // Keep current items if timeline moment doesn't specify them
+      // This prevents "currentOrder.items is undefined" errors
+    }
+    
+    // For objects: Merge with existing state instead of replacing
+    if (state.currentOrder !== undefined) {
+      setCurrentOrder(prev => ({
+        ...prev,           // Keep existing properties
+        ...state.currentOrder,  // Override with timeline state
+        items: state.currentOrder?.items ?? prev?.items ?? []  // Ensure items array exists
+      }));
+    }
+    
+    // For complex nested state, always provide fallbacks:
+    if (state.userProfile !== undefined) {
+      setUserProfile(prev => ({
+        name: state.userProfile?.name ?? prev?.name ?? '',
+        email: state.userProfile?.email ?? prev?.email ?? '',
+        preferences: {
+          ...prev?.preferences,
+          ...state.userProfile?.preferences
+        }
+      }));
+    }
   };
 
   window.addEventListener('timeline-state-change', handleTimelineStateChange as EventListener);
@@ -256,21 +285,49 @@ Update timeline.json when:
 
 Keep existing timeline moments that still apply, and add/modify only what's needed for your changes.
 
+IMPORTANT: When you create or update the timeline.json file, use your TodoWrite tool to report this task as "Creating timeline" or "Updating timeline" so it appears naturally in the user's progress tracking.
+
 CRITICAL: Ensure Timeline Event Listener Exists
 If this prototype has timeline functionality, make sure the main component includes this event listener:
 
 \\\`\\\`\\\`typescript
 useEffect(() => {
   const handleTimelineStateChange = (event: CustomEvent) => {
-    const { momentId, state } = event.detail;
+    const { momentId, state, mergeStrategy } = event.detail;
     console.log('Timeline navigating to moment:', momentId, state);
     
-    // Update component state to match the timeline moment
-    // Use your actual state setters based on the timeline.json states
+    // DEFENSIVE STATE UPDATES - Use these patterns to prevent runtime errors:
+    // For primitive values: Use nullish coalescing to keep current if undefined
     if (state.name !== undefined) setName(state.name);
     if (state.language !== undefined) setLanguage(state.language);
     if (state.showWelcome !== undefined) setShowWelcome(state.showWelcome);
-    // Add other state updates as needed
+    
+    // For arrays: Always ensure arrays exist to prevent ".map is not a function"
+    if (state.items !== undefined) setItems(state.items);
+    else if (mergeStrategy === 'defensive') {
+      // Keep current items array if timeline doesn't specify - prevents crashes
+    }
+    
+    // For objects: Merge safely with existing state
+    if (state.formData !== undefined) {
+      setFormData(prev => ({
+        ...prev,                    // Preserve existing fields
+        ...state.formData,         // Apply timeline updates
+        errors: state.formData?.errors ?? prev?.errors ?? {}  // Always have errors object
+      }));
+    }
+    
+    // Always provide complete fallback structures for complex state
+    if (state.cart !== undefined) {
+      setCart(prev => ({
+        items: state.cart?.items ?? prev?.items ?? [],
+        total: state.cart?.total ?? prev?.total ?? 0,
+        shipping: {
+          ...prev?.shipping,
+          ...state.cart?.shipping
+        }
+      }));
+    }
   };
 
   window.addEventListener('timeline-state-change', handleTimelineStateChange as EventListener);

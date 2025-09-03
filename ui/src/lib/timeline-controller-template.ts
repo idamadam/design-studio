@@ -103,9 +103,13 @@ export function createTimelineControllerScript(timelineData: TimelineData | null
       const moment = this.findMoment(momentId);
       if (!moment) return;
 
-      // Apply state changes via custom event
+      // Apply state changes via custom event with defensive merging
       const event = new CustomEvent('timeline-state-change', {
-        detail: { momentId, state: moment.state || {} }
+        detail: { 
+          momentId, 
+          state: moment.state || {},
+          mergeStrategy: 'defensive' // Signal to component to merge safely
+        }
       });
       window.dispatchEvent(event);
 
