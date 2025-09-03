@@ -21,28 +21,22 @@ const isPublicRoute = createRouteMatcher([
 ])
 
 export default clerkMiddleware(async (auth, req) => {
-  try {
-    // Skip authentication for public routes
-    if (isPublicRoute(req)) {
-      // Check if authenticated user is on homepage
-      const { userId } = await auth()
-      if (userId && req.nextUrl.pathname === '/') {
-        return NextResponse.redirect(new URL('/studio', req.url))
-      }
-      return NextResponse.next()
+  // Skip authentication for public routes
+  if (isPublicRoute(req)) {
+    // Check if authenticated user is on homepage
+    const { userId } = await auth()
+    if (userId && req.nextUrl.pathname === '/') {
+      return NextResponse.redirect(new URL('/studio', req.url))
     }
-    
-    // Protect routes that require authentication
-    if (isProtectedRoute(req)) {
-      await auth.protect()
-    }
-    
-    return NextResponse.next()
-  } catch (error) {
-    console.error('Middleware error:', error)
-    // Return a proper response on error instead of throwing
     return NextResponse.next()
   }
+  
+  // Protect routes that require authentication
+  if (isProtectedRoute(req)) {
+    await auth.protect()
+  }
+  
+  return NextResponse.next()
 })
 
 export const config = {

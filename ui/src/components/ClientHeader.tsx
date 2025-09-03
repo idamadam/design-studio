@@ -2,9 +2,11 @@
 
 import { useAuth, SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
 import MasqueradeDropdown from "./MasqueradeDropdown";
+import { useUserUsage } from "../hooks/useUserUsage";
 
 export default function ClientHeader() {
   const { userId } = useAuth();
+  const { usage } = useUserUsage();
   
   return (
     <header className="border-b border-gray-200 bg-white">
@@ -18,6 +20,11 @@ export default function ClientHeader() {
           <div className="flex items-center space-x-4">
             {userId ? (
               <>
+                {usage && (
+                  <div className="text-sm text-gray-600">
+                    Today: ${usage.totalSpentToday.toFixed(2)} | Month: ${usage.totalSpentMonth.toFixed(2)}
+                  </div>
+                )}
                 <MasqueradeDropdown />
                 <UserButton />
               </>
