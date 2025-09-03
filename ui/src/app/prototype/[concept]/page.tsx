@@ -529,8 +529,8 @@ function AuthenticatedPrototypePage() {
         <div className={`flex-1 flex flex-col relative transition-all duration-300 ease-out ${
           isPanelOpen ? '' : 'ml-0'
         }`}>
-          <div className="flex-1 overflow-auto">
-            <div className="h-full min-h-[600px] flex items-center justify-center p-4">
+          <div className="flex-1 flex flex-col min-h-0">
+            <div className="h-full flex items-center justify-center p-4">
               {isCreating ? (
                 <CreatingPlaceholder creationIdea={creationIdea} />
               ) : runtimeError ? (
