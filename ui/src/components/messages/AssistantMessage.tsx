@@ -14,6 +14,7 @@ interface AssistantMessageProps {
   maxWidth?: 'default' | 'wide';
   enableMarkdown?: boolean;
   versionInfo?: VersionInfo;
+  cost?: number;
 }
 
 export default function AssistantMessage({ 
@@ -21,7 +22,8 @@ export default function AssistantMessage({
   className = '', 
   maxWidth = 'wide',
   enableMarkdown = true,
-  versionInfo
+  versionInfo,
+  cost
 }: AssistantMessageProps) {
   const maxWidthClass = maxWidth === 'wide' ? 'max-w-4xl' : 'max-w-3xl';
   
@@ -69,6 +71,15 @@ export default function AssistantMessage({
       <div className={maxWidthClass}>
         <div className={`bg-white border border-neutral-200 rounded-2xl px-5 py-4 shadow-sm ${className}`}>
           {renderContent()}
+          
+          {/* Cost display */}
+          {cost && (
+            <div className="mt-3 flex">
+              <div className="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded-full">
+                ${cost.toFixed(4)}
+              </div>
+            </div>
+          )}
           
           {/* Version Button - only show for non-current versions */}
           {versionInfo && !versionInfo.isCurrent && (

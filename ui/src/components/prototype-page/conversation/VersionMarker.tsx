@@ -8,6 +8,7 @@ interface VersionMarkerProps {
   isCurrent: boolean;
   onViewVersion: () => void;
   hasFallback?: boolean;
+  cost?: number;
 }
 
 export default function VersionMarker({
@@ -16,7 +17,8 @@ export default function VersionMarker({
   finalResponse,
   isCurrent,
   onViewVersion,
-  hasFallback = false
+  hasFallback = false,
+  cost
 }: VersionMarkerProps) {
   const getResponseContent = () => {
     if (finalResponse) {
@@ -37,13 +39,14 @@ export default function VersionMarker({
         {prompt}
       </UserMessage>
 
-      {/* AI Response - Left Aligned with integrated version info */}
+      {/* AI Response - Left Aligned with integrated version info and cost */}
       <AssistantMessage
         versionInfo={{
           versionNumber,
           isCurrent,
           onViewVersion
         }}
+        cost={cost}
       >
         {getResponseContent()}
       </AssistantMessage>

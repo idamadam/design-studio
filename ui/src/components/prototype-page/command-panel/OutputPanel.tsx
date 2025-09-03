@@ -244,6 +244,7 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
                         isCurrent={version.is_current}
                         hasFallback={!version.final_response}
                         onViewVersion={() => handleVersionSwitch(version.id)}
+                        cost={version.cost}
                       />
                     </div>
                   </div>
