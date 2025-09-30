@@ -1,14 +1,40 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import DemoCreationFlow from '@/components/DemoCreationFlow';
+import { MeshGradient } from '@paper-design/shaders-react';
 
 export default function HomePage() {
   const [showWaitlist, setShowWaitlist] = useState(false);
+  const [dimensions, setDimensions] = useState({ width: 1920, height: 1080 });
+
+  useEffect(() => {
+    const updateDimensions = () => {
+      setDimensions({ width: window.innerWidth, height: window.innerHeight });
+    };
+
+    updateDimensions();
+    window.addEventListener('resize', updateDimensions);
+    return () => window.removeEventListener('resize', updateDimensions);
+  }, []);
 
   return (
     <div className="min-h-screen bg-white relative overflow-hidden">
+      <div className="absolute inset-0 w-full h-full">
+        <MeshGradient
+          width={dimensions.width}
+          height={dimensions.height}
+          colors={["#e8eeff", "#f5f0ff", "#ffffff"]}
+          distortion={1.2}
+          swirl={0.3}
+          grainMixer={0}
+          grainOverlay={0}
+          speed={0.4}
+          rotation={45}
+        />
+      </div>
+
       {/* Subtle background pattern - ready for shader integration */}
       <div className="absolute inset-0 bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] [background-size:32px_32px] opacity-30" />
 
