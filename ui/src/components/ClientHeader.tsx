@@ -1,6 +1,6 @@
 "use client";
 
-import { useAuth, SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
+import { useAuth, SignInButton, UserButton } from "@clerk/nextjs";
 import MasqueradeDropdown from "./MasqueradeDropdown";
 import { useUserUsage } from "../hooks/useUserUsage";
 
@@ -29,18 +29,11 @@ export default function ClientHeader() {
                 <UserButton />
               </>
             ) : (
-              <>
-                <SignInButton mode="modal">
-                  <button className="px-4 py-2 text-sm font-medium text-neutral-700 hover:text-neutral-900 transition-colors">
-                    Sign In
-                  </button>
-                </SignInButton>
-                <SignUpButton mode="modal">
-                  <button className="px-5 py-2 text-sm font-medium rounded-full bg-neutral-900 text-white hover:bg-neutral-800 transition-all hover:scale-105">
-                    Sign Up
-                  </button>
-                </SignUpButton>
-              </>
+              <SignInButton mode="modal">
+                <button className="px-4 py-2 text-sm font-medium text-neutral-700 hover:text-neutral-900 transition-colors">
+                  Sign In
+                </button>
+              </SignInButton>
             )}
           </div>
         </div>

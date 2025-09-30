@@ -4,8 +4,10 @@ import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import DemoCreationFlow from '@/components/DemoCreationFlow';
 import { MeshGradient } from '@paper-design/shaders-react';
+import { useClerk } from '@clerk/nextjs';
 
 export default function HomePage() {
+  const clerk = useClerk();
   const [showWaitlist, setShowWaitlist] = useState(false);
   const [dimensions, setDimensions] = useState({ width: 1920, height: 1080 });
 
@@ -62,7 +64,10 @@ export default function HomePage() {
             }`}
           >
             {showWaitlist && (
-              <Button className="bg-neutral-900 hover:bg-neutral-800 text-white px-20 py-6 text-xl font-medium rounded-full shadow-sm hover:shadow-md hover:scale-105 transition-all duration-200">
+              <Button
+                onClick={() => clerk.openWaitlist()}
+                className="bg-neutral-900 hover:bg-neutral-800 text-white px-20 py-6 text-xl font-medium rounded-full shadow-sm hover:shadow-md hover:scale-105 transition-all duration-200"
+              >
                 Join Waitlist
               </Button>
             )}
