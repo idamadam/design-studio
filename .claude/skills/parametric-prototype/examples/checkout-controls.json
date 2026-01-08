@@ -1,0 +1,142 @@
+{
+  "name": "Checkout Flow",
+  "description": "E-commerce checkout experience with adjustable flow, trust signals, and styling",
+  "version": "1.0.0",
+  "controls": [
+    {
+      "id": "flow_type",
+      "name": "Flow Type",
+      "description": "Overall checkout structure and progression",
+      "type": "enum",
+      "options": [
+        {
+          "value": "single_page",
+          "label": "Single Page",
+          "description": "All fields on one scrollable page"
+        },
+        {
+          "value": "two_step",
+          "label": "Two Step",
+          "description": "Shipping info, then payment"
+        },
+        {
+          "value": "wizard",
+          "label": "Multi-Step Wizard",
+          "description": "Guided step-by-step with progress indicator"
+        }
+      ],
+      "default": "single_page",
+      "affects": {
+        "routes": ["/checkout", "/checkout/shipping", "/checkout/payment", "/checkout/review"],
+        "components": ["CheckoutFlow", "ProgressIndicator", "StepNavigation"]
+      }
+    },
+    {
+      "id": "trust_signals",
+      "name": "Trust Signals",
+      "description": "Security indicators and social proof",
+      "type": "range",
+      "min": 0,
+      "max": 3,
+      "step": 1,
+      "labels": ["None", "Minimal", "Standard", "Maximum"],
+      "default": 2,
+      "affects": {
+        "components": ["TrustBadges", "SecurityCopy", "GuaranteeSection", "PaymentLogos"]
+      }
+    },
+    {
+      "id": "field_density",
+      "name": "Field Density",
+      "description": "Spacing and visual weight of form fields",
+      "type": "enum",
+      "options": [
+        { "value": "comfortable", "label": "Comfortable", "description": "Generous spacing, clear separation" },
+        { "value": "compact", "label": "Compact", "description": "Tighter layout, more above the fold" }
+      ],
+      "default": "comfortable",
+      "affects": {
+        "components": ["FormField", "AddressForm", "PaymentForm"]
+      }
+    },
+    {
+      "id": "upsell_intensity",
+      "name": "Upsell Intensity",
+      "description": "Prominence of cross-sell and upsell offers",
+      "type": "range",
+      "min": 0,
+      "max": 2,
+      "step": 1,
+      "labels": ["None", "Subtle", "Prominent"],
+      "default": 1,
+      "affects": {
+        "components": ["UpsellBanner", "CrossSellSection", "AddOnSelector"]
+      }
+    },
+    {
+      "id": "express_checkout",
+      "name": "Express Checkout",
+      "description": "Show Apple Pay, Google Pay, PayPal buttons",
+      "type": "boolean",
+      "default": true,
+      "labelTrue": "Show express options",
+      "labelFalse": "Hide express options",
+      "affects": {
+        "components": ["ExpressCheckout", "PaymentMethodSelector"]
+      }
+    },
+    {
+      "id": "color_scheme",
+      "name": "Color Scheme",
+      "description": "Overall color treatment",
+      "type": "enum",
+      "options": [
+        { "value": "light", "label": "Light" },
+        { "value": "dark", "label": "Dark" },
+        { "value": "brand", "label": "Brand Colors" }
+      ],
+      "default": "light",
+      "affects": {
+        "global": true
+      }
+    }
+  ],
+  "presets": [
+    {
+      "name": "High Trust",
+      "description": "Maximum trust signals, guided flow - ideal for high-ticket items",
+      "values": {
+        "flow_type": "wizard",
+        "trust_signals": 3,
+        "field_density": "comfortable",
+        "upsell_intensity": 0,
+        "express_checkout": true,
+        "color_scheme": "light"
+      }
+    },
+    {
+      "name": "Streamlined",
+      "description": "Fast, minimal friction - ideal for repeat customers",
+      "values": {
+        "flow_type": "single_page",
+        "trust_signals": 1,
+        "field_density": "compact",
+        "upsell_intensity": 0,
+        "express_checkout": true,
+        "color_scheme": "light"
+      }
+    },
+    {
+      "name": "Revenue Optimized",
+      "description": "Balanced with upsell opportunities",
+      "values": {
+        "flow_type": "two_step",
+        "trust_signals": 2,
+        "field_density": "comfortable",
+        "upsell_intensity": 2,
+        "express_checkout": true,
+        "color_scheme": "brand"
+      }
+    }
+  ]
+}
