@@ -1,0 +1,12 @@
+{
+  "name": "parametric-prototype",
+  "version": "1.0.0",
+  "description": "Create interactive prototypes with parametric controls. Enables design exploration through parameter sliders rather than re-prompting.",
+  "author": "Design Studio",
+  "skills": [
+    {
+      "name": "parametric-prototype",
+      "file": "SKILL.md"
+    }
+  ]
+}

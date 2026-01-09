@@ -1,6 +1,7 @@
 ---
 name: parametric-prototype
-description: Creates interactive prototypes with built-in control parameters. Use when the user wants to create a new prototype that can be adjusted via control bars - enabling design exploration through parameter sliders rather than re-prompting.
+description: Creates interactive prototypes with built-in control parameters. Use when user wants a prototype with adjustable controls, says /prototype, or asks to "create a prototype". Enables design exploration through parameter sliders rather than re-prompting.
+user-invocable: true
 ---
 
 # Parametric Prototype Skill
@@ -8,6 +9,70 @@ description: Creates interactive prototypes with built-in control parameters. Us
 ## Overview
 
 This skill teaches you to create prototypes with **built-in control surfaces** - parameters that map to states, routes, or component variations. Instead of generating a single fixed prototype, you generate a **design space** that users can explore by adjusting controls.
+
+## Local Development Setup
+
+When creating a new prototype, scaffold a complete Vite + React + Tailwind project.
+
+### Project Structure
+
+Use the templates from this skill's `templates/` directory:
+
+```
+{prototype-name}/
+├── package.json              # Vite + React + TypeScript + Tailwind
+├── vite.config.ts
+├── tsconfig.json
+├── tsconfig.node.json
+├── tailwind.config.js
+├── postcss.config.js
+├── index.html
+├── .gitignore
+├── README.md                 # Document the prototype's purpose
+├── controls.json             # Control schema
+└── src/
+    ├── main.tsx
+    ├── App.tsx               # Wraps prototype in ControlsProvider
+    ├── index.css             # Tailwind imports
+    ├── components/
+    │   ├── ControlPanel.tsx  # Renders controls as interactive UI
+    │   └── [prototype components]
+    ├── context/
+    │   └── ControlsContext.tsx
+    ├── hooks/
+    │   └── useControls.ts
+    └── types/
+        └── controls.ts
+```
+
+### Scaffolding Workflow
+
+1. **Create directory** with prototype name (kebab-case)
+2. **Copy template files** from `templates/` directory
+3. **Generate controls.json** based on suggested controls
+4. **Generate prototype components** that consume controls via `useControls()` hook
+5. **Tell user to start dev server**:
+
+```
+Your prototype is ready!
+
+cd {prototype-name}
+npm install
+npm run dev
+
+Open http://localhost:5173 to preview with the control panel.
+```
+
+### The Control Panel
+
+The included `ControlPanel.tsx` component:
+
+1. Reads `controls.json` at startup
+2. Renders appropriate input for each control type
+3. Updates React context when controls change
+4. **Triggers instant re-render** - no Claude call needed
+
+Users can explore design variations by adjusting sliders and toggles directly.
 
 ## When This Skill Applies
 
