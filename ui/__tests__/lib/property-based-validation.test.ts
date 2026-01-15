@@ -165,27 +165,24 @@ describe('Property-Based Data Validation Tests', () => {
       ), { numRuns: 10 })
     })
 
-    it('should handle token provider edge cases', () => {
-      fc.assert(fc.asyncProperty(
-        fc.constantFrom(null, undefined, '', 0, false),
-        async (invalidToken) => {
-          const tokenProvider = jest.fn().mockResolvedValue(invalidToken)
-          apiClient.setTokenProvider(tokenProvider)
-          
-          mockFetch.mockResolvedValueOnce({
-            ok: true,
-            json: () => Promise.resolve([])
-          })
+    it.each([null, undefined, '', 0, false])('should handle falsy token: %p', async (invalidToken) => {
+      mockFetch.mockClear()
 
-          await apiClient.getAllPrototypes()
-          
-          // Should make request without auth header when token is falsy
-          const lastCall = mockFetch.mock.calls[mockFetch.mock.calls.length - 1]
-          const headers = lastCall[1]?.headers || {}
-          
-          expect(headers.Authorization).toBeUndefined()
-        }
-      ), { numRuns: 10 })
+      const tokenProvider = jest.fn().mockResolvedValue(invalidToken)
+      apiClient.setTokenProvider(tokenProvider)
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve([])
+      })
+
+      await apiClient.getAllPrototypes()
+
+      // Should make request without auth header when token is falsy
+      const lastCall = mockFetch.mock.calls[mockFetch.mock.calls.length - 1]
+      const headers = lastCall[1]?.headers || {}
+
+      expect(headers.Authorization).toBeUndefined()
     })
   })
 })

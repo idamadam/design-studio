@@ -129,7 +129,10 @@ describe('Auth Middleware', () => {
         expect(req.auth).toEqual({
           userId: 'user_123',
           sessionId: 'session_456',
-          orgId: 'org_789'
+          orgId: 'org_789',
+          effectiveUserId: 'user_123',
+          isAdmin: false,
+          isMasquerading: false
         })
         expect(mockNext).toHaveBeenCalled()
         expect(res.status).not.toHaveBeenCalled()

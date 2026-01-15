@@ -11,11 +11,11 @@ import { SimpleDatabase } from './simple-database';
  */
 export async function compileModulesForVersion(req: Request, res: Response): Promise<void> {
   try {
-    const versionId = req.params.id;
+    const versionId = req.params.id as string;
     const db = new SimpleDatabase(); // Will use DB_PATH env var if set
-    
+
     console.log(`[CompileAPI] Retrieving pre-compiled assets for version ${versionId}`);
-    
+
     // Get version data with compiled assets
     const version = await db.getPrototypeFiles(versionId);
     
@@ -66,11 +66,11 @@ export async function compileModulesForVersion(req: Request, res: Response): Pro
 
 export async function compileModules(req: Request, res: Response): Promise<void> {
   try {
-    const prototypeId = req.params.id;
+    const prototypeId = req.params.id as string;
     const db = new SimpleDatabase(); // Will use DB_PATH env var if set
-    
+
     console.log(`[CompileAPI] Retrieving pre-compiled assets for ${prototypeId}`);
-    
+
     // Get prototype data with compiled assets
     const prototype = await db.getPrototype(prototypeId);
     
