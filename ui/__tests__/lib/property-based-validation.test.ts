@@ -13,7 +13,7 @@ describe('Property-Based Data Validation Tests', () => {
     consoleSpy = jest.spyOn(console, 'log').mockImplementation()
     consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation()
     
-    mockFetch = jest.spyOn(global, 'fetch').mockImplementation()
+    mockFetch = jest.spyOn(globalThis, 'fetch').mockImplementation()
     apiClient = new SimpleApiClient()
     apiClient.setTokenProvider(jest.fn().mockResolvedValue('test-token'))
   })
