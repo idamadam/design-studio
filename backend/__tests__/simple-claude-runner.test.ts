@@ -7,7 +7,7 @@ jest.mock('esbuild')
 jest.mock('postcss')
 jest.mock('tailwindcss')
 jest.mock('autoprefixer', () => jest.fn())
-jest.mock('@anthropic-ai/claude-code')
+jest.mock('@anthropic-ai/claude-agent-sdk')
 jest.mock('../simple-database')
 jest.mock('fs/promises')
 

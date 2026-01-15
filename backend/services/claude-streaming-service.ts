@@ -17,7 +17,7 @@ export class ClaudeStreamingService {
 
   private async getClaudeQuery() {
     // Use Function constructor to prevent TypeScript from transforming the import
-    const importClaudeCode = new Function('return import("@anthropic-ai/claude-code")');
+    const importClaudeCode = new Function('return import("@anthropic-ai/claude-agent-sdk")');
     const { query } = await importClaudeCode();
     return query;
   }

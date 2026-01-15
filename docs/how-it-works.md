@@ -208,7 +208,7 @@ CREATE TABLE prototype_versions (
 - **Authentication**: Clerk backend SDK
 
 ### AI Integration
-- **Claude CLI**: @anthropic-ai/claude-code via dynamic imports
+- **Claude Agent SDK**: @anthropic-ai/claude-agent-sdk via dynamic imports
 - **Execution**: Direct CLI spawning with streaming output
 - **Context**: Full project files provided to Claude
 

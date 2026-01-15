@@ -1,10 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Ensure middleware runs in production
+  // Ensure proxy/middleware runs in production
   experimental: {
-    // Force middleware to run on all routes
-    middlewarePrefetch: 'strict',
+    // Force proxy/middleware to run on all routes
+    proxyPrefetch: 'strict',
   },
   
   async headers() {

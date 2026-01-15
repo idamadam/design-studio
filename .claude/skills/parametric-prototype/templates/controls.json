@@ -1,0 +1,71 @@
+{
+  "name": "Sample Prototype",
+  "description": "A sample parametric prototype to demonstrate control types",
+  "controls": [
+    {
+      "id": "theme",
+      "name": "Theme",
+      "type": "enum",
+      "options": [
+        { "value": "light", "label": "Light" },
+        { "value": "dark", "label": "Dark" }
+      ],
+      "default": "light",
+      "affects": {
+        "global": true
+      }
+    },
+    {
+      "id": "density",
+      "name": "Content Density",
+      "type": "range",
+      "min": 0,
+      "max": 2,
+      "step": 1,
+      "labels": ["Sparse", "Comfortable", "Dense"],
+      "default": 1,
+      "affects": {
+        "components": ["Layout", "Card"]
+      }
+    },
+    {
+      "id": "show_sidebar",
+      "name": "Show Sidebar",
+      "type": "boolean",
+      "default": true,
+      "affects": {
+        "components": ["Sidebar", "Layout"]
+      }
+    },
+    {
+      "id": "accent_color",
+      "name": "Accent Color",
+      "type": "color",
+      "default": "#3b82f6",
+      "presets": ["#3b82f6", "#10b981", "#f59e0b", "#ef4444"],
+      "affects": {
+        "global": true
+      }
+    }
+  ],
+  "presets": [
+    {
+      "name": "Default",
+      "values": {
+        "theme": "light",
+        "density": 1,
+        "show_sidebar": true,
+        "accent_color": "#3b82f6"
+      }
+    },
+    {
+      "name": "Minimal Dark",
+      "values": {
+        "theme": "dark",
+        "density": 0,
+        "show_sidebar": false,
+        "accent_color": "#10b981"
+      }
+    }
+  ]
+}

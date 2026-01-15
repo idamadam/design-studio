@@ -69,7 +69,8 @@ app.get('/api/prototypes', requireAuth, async (req, res) => {
 // Get single prototype (PROTECTED)
 app.get('/api/prototypes/:id', requireAuth, async (req, res) => {
   try {
-    const prototype = await db.getPrototype(req.params.id, req.auth?.effectiveUserId);
+    const id = req.params.id as string;
+    const prototype = await db.getPrototype(id, req.auth?.effectiveUserId);
     
     if (!prototype) {
       return res.status(404).json({ error: 'Prototype not found' });
@@ -85,7 +86,8 @@ app.get('/api/prototypes/:id', requireAuth, async (req, res) => {
 // Get prototype history (PROTECTED)
 app.get('/api/prototypes/:id/history', requireAuth, async (req, res) => {
   try {
-    const history = await db.getPrototypeHistory(req.params.id);
+    const id = req.params.id as string;
+    const history = await db.getPrototypeHistory(id);
     return res.json(history);
   } catch (error) {
     console.error('Failed to get prototype history:', error);
@@ -96,7 +98,8 @@ app.get('/api/prototypes/:id/history', requireAuth, async (req, res) => {
 // Get prototype history metadata (PROTECTED) - for version dropdown
 app.get('/api/prototypes/:id/history/metadata', requireAuth, async (req, res) => {
   try {
-    const metadata = await db.getPrototypeHistoryMetadata(req.params.id);
+    const id = req.params.id as string;
+    const metadata = await db.getPrototypeHistoryMetadata(id);
     return res.json(metadata);
   } catch (error) {
     console.error('Failed to get prototype history metadata:', error);
@@ -110,7 +113,8 @@ app.get('/api/prototypes/:id/history/metadata', requireAuth, async (req, res) =>
 // Get conversation history for Phase 3 (PROTECTED) - for conversation UI
 app.get('/api/prototypes/:id/conversation-history', requireAuth, async (req, res) => {
   try {
-    const conversationHistory = await db.getConversationHistory(req.params.id);
+    const id = req.params.id as string;
+    const conversationHistory = await db.getConversationHistory(id);
     return res.json(conversationHistory);
   } catch (error) {
     console.error('Failed to get conversation history:', error);
@@ -142,7 +146,8 @@ app.get('/api/user/usage', requireAuth, async (req, res) => {
 // Get specific prototype version files (PROTECTED) - for version switching
 app.get('/api/prototype-files/:versionId', requireAuth, async (req, res) => {
   try {
-    const versionData = await db.getPrototypeFiles(req.params.versionId);
+    const versionId = req.params.versionId as string;
+    const versionData = await db.getPrototypeFiles(versionId);
     
     if (!versionData) {
       return res.status(404).json({ error: 'Prototype files not found' });

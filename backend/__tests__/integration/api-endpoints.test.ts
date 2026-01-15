@@ -359,7 +359,8 @@ function setupRoutes(app: express.Application, db: SimpleDatabase) {
 
   app.get('/api/prototypes/:id', requireAuth, async (req, res) => {
     try {
-      const prototype = await db.getPrototype(req.params.id)
+      const id = req.params.id as string
+      const prototype = await db.getPrototype(id)
       
       if (!prototype) {
         return res.status(404).json({ error: 'Prototype not found' })
@@ -374,7 +375,8 @@ function setupRoutes(app: express.Application, db: SimpleDatabase) {
 
   app.get('/api/prototypes/:id/history', requireAuth, async (req, res) => {
     try {
-      const history = await db.getPrototypeHistory(req.params.id)
+      const id = req.params.id as string
+      const history = await db.getPrototypeHistory(id)
       return res.json(history)
     } catch (error) {
       console.error('Failed to get prototype history:', error)
@@ -384,7 +386,8 @@ function setupRoutes(app: express.Application, db: SimpleDatabase) {
 
   app.get('/api/prototypes/:id/history/metadata', requireAuth, async (req, res) => {
     try {
-      const metadata = await db.getPrototypeHistoryMetadata(req.params.id)
+      const id = req.params.id as string
+      const metadata = await db.getPrototypeHistoryMetadata(id)
       return res.json(metadata)
     } catch (error) {
       if (error instanceof Error && error.message === 'Prototype not found') {
@@ -397,7 +400,8 @@ function setupRoutes(app: express.Application, db: SimpleDatabase) {
 
   app.get('/api/prototype-files/:versionId', requireAuth, async (req, res) => {
     try {
-      const versionData = await db.getPrototypeFiles(req.params.versionId)
+      const versionId = req.params.versionId as string
+      const versionData = await db.getPrototypeFiles(versionId)
       
       if (!versionData) {
         return res.status(404).json({ error: 'Prototype files not found' })

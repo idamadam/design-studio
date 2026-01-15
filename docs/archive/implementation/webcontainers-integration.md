@@ -422,7 +422,7 @@ export class ClaudeWebContainerIntegration {
   async installClaude() {
     // Install Claude CLI in the WebContainer
     const installProcess = await this.container.spawn('npm', [
-      'install', '@anthropic-ai/claude-code', '--global'
+      'install', '@anthropic-ai/claude-agent-sdk', '--global'
     ]);
     
     const exitCode = await installProcess.exit;

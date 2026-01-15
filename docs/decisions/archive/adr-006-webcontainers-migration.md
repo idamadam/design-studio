@@ -25,7 +25,7 @@ Our current prototype rendering system using Sandpack (`ui/src/components/Databa
 3. **Import Path Hacking**: Lines 288-290 require regex-based import path modifications
 4. **Limited Runtime**: Restricted to React sandbox with no server-side capabilities
 5. **No Native Package Management**: Cannot use real npm/pnpm for dependencies
-6. **Claude CLI Incompatibility**: Cannot run `@anthropic-ai/claude-code` directly
+6. **Claude CLI Incompatibility**: Cannot run `@anthropic-ai/claude-agent-sdk` directly
 
 ### WebContainers Opportunity
 
@@ -34,7 +34,7 @@ WebContainers, developed by StackBlitz, provide:
 - **Real File System**: Proper multi-file project structure with filesystem APIs
 - **Native Package Managers**: npm, pnpm, yarn running natively in browser
 - **Server Capabilities**: Can run backend processes alongside frontend
-- **Claude CLI Support**: Direct execution of `@anthropic-ai/claude-code`
+- **Claude CLI Support**: Direct execution of `@anthropic-ai/claude-agent-sdk`
 - **Performance Benefits**: Up to 20% faster builds, 5x faster package installs
 
 ## Decision
