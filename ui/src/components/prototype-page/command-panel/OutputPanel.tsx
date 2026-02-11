@@ -233,7 +233,7 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
                   >
                     {/* Elegant left border indicator for currently viewing */}
                     {isCurrentlyViewing && (
-                      <div className="absolute left-0 top-0 bottom-0 w-1 bg-blue-500 rounded-full"></div>
+                      <div className="absolute left-0 top-0 bottom-0 w-1 bg-neutral-900 rounded-full"></div>
                     )}
                     
                     <div className={isCurrentlyViewing ? "pl-4" : ""}>
@@ -276,9 +276,9 @@ const OutputPanelContent = forwardRef<OutputPanelRef, OutputPanelProps>(({
           
           {/* Loading indicator for current operations */}
           {(modifying || creating) && (
-            <div className="flex items-center gap-3 p-4 bg-white border border-neutral-200 rounded-lg shadow-sm">
+            <div className="flex items-center gap-3 py-3 px-1">
               <Spinner size="sm" />
-              <span className="text-neutral-700 text-sm font-medium">
+              <span className="text-neutral-600 text-sm">
                 {creating ? 'Building prototype...' : 'Applying modifications...'}
               </span>
             </div>

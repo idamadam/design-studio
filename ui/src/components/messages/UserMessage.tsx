@@ -14,7 +14,7 @@ export default function UserMessage({
   return (
     <div className="flex justify-end">
       <div className={maxWidth}>
-        <div className={`bg-neutral-900 text-white rounded-2xl px-4 py-3 shadow-sm ${className}`}>
+        <div className={`bg-neutral-100 text-neutral-900 rounded-2xl px-4 py-3 ${className}`}>
           <div className="text-sm leading-relaxed">
             {children}
           </div>

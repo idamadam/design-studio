@@ -33,7 +33,7 @@ export default function VersionMarker({
   };
 
   return (
-    <div className="space-y-4 mb-6">
+    <div className="space-y-3 mb-5">
       {/* User Message - Right Aligned */}
       <UserMessage>
         {prompt}

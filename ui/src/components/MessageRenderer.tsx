@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo } from 'react';
 import { useTodoContext } from '@/contexts/TodoContext';
 import SystemMessage from './SystemMessage';
-import { getToolLabelWithFile, getToolIcon } from '@/lib/tool-labels';
+import ToolCallGroup from './messages/ToolCallGroup';
 import UserMessage from './messages/UserMessage';
 import AssistantMessage from './messages/AssistantMessage';
 
@@ -141,30 +141,18 @@ export default function MessageRenderer({ rawMessage, isLastMessage = false, isL
         <div className="mb-4 animate-in fade-in-0 duration-300">
           <div className="space-y-3">
             {textContent && (
-              <AssistantMessage className="border-neutral-100">
+              <AssistantMessage>
                 {textContent}
               </AssistantMessage>
             )}
-            
-            {/* Show simplified tool usage with file-aware labels */}
+
+            {/* Grouped tool calls */}
             {toolUses.length > 0 && (
-              <div className="space-y-3">
-                {toolUses.map((tool, index) => {
-                  const toolName = tool.name || 'Unknown';
-                  const Icon = getToolIcon(toolName);
-                  
-                  return (
-                    <SystemMessage 
-                      key={index}
-                      message={getToolLabelWithFile(toolName, tool.input)}
-                      isLastMessage={isLastMessage}
-                      isLastToolCall={isLastToolCall}
-                      icon={Icon || undefined}
-                      iconClassName="text-gray-500"
-                    />
-                  );
-                })}
-              </div>
+              <ToolCallGroup
+                toolCalls={toolUses.map(t => ({ name: t.name || 'Unknown', input: t.input }))}
+                isStreaming={isLastToolCall}
+                isLastToolCall={isLastToolCall}
+              />
             )}
           </div>
         </div>

@@ -69,7 +69,7 @@ export default function AssistantMessage({
   return (
     <div className="flex justify-start">
       <div className={maxWidthClass}>
-        <div className={`bg-white border border-neutral-200 rounded-2xl px-5 py-4 shadow-sm ${className}`}>
+        <div className={`px-1 py-3 ${className}`}>
           {renderContent()}
           
           {/* Cost display */}
@@ -83,7 +83,7 @@ export default function AssistantMessage({
           
           {/* Version Button - only show for non-current versions */}
           {versionInfo && !versionInfo.isCurrent && (
-            <div className="mt-4 pt-3 border-t border-neutral-100">
+            <div className="mt-4 pt-3">
               <Button
                 variant="outline"
                 size="lg"

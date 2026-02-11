@@ -41,7 +41,7 @@ export default function TodoList({ todos, className = '' }: TodoListProps) {
         return <Spinner size="sm" />;
       case 'pending':
         return (
-          <div className="w-4 h-4 border-2 border-neutral-300 rounded-full transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] hover:border-blue-400 hover:bg-blue-50 cursor-pointer" />
+          <div className="w-4 h-4 border-2 border-neutral-300 rounded-full transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] hover:border-neutral-400 hover:bg-neutral-50 cursor-pointer" />
         );
     }
   };
@@ -93,7 +93,7 @@ export default function TodoList({ todos, className = '' }: TodoListProps) {
             <ChevronRight className="h-4 w-4 text-neutral-500 flex-shrink-0 transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]" />
           )}
           <div className="flex items-center gap-2 min-w-0 flex-1">
-            <ListTodo className="h-4 w-4 text-blue-600 flex-shrink-0" />
+            <ListTodo className="h-4 w-4 text-neutral-600 flex-shrink-0" />
             <span className="text-sm font-medium text-neutral-900">
               Tasks
             </span>
@@ -115,7 +115,7 @@ export default function TodoList({ todos, className = '' }: TodoListProps) {
             className={`h-full rounded-full transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] ${
               progressPercentage === 100 
                 ? 'bg-gradient-to-r from-green-500 to-green-600' 
-                : 'bg-blue-600'
+                : 'bg-neutral-900'
             }`}
             style={{ 
               width: `${Math.max(progressPercentage, progressPercentage > 0 ? 2 : 0)}%`,

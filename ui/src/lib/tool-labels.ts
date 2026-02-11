@@ -51,7 +51,7 @@ export function getToolIcon(toolName: string): LucideIcon | null {
 
 // Get semantic color class for TodoWrite states
 export function getTodoWriteColorClass(input?: Record<string, unknown>): string {
-  if (!input?.todos) return 'text-blue-500'; // Default state
+  if (!input?.todos) return 'text-neutral-500'; // Default state
   
   const todos = input.todos as Array<{
     status: 'pending' | 'in_progress' | 'completed';
@@ -65,7 +65,7 @@ export function getTodoWriteColorClass(input?: Record<string, unknown>): string 
   if (completed === total) return 'text-green-600'; // All complete
   if (inProgress > 0) return 'text-amber-500'; // Working
   if (completed > 0) return 'text-green-400'; // Progress
-  return 'text-blue-500'; // Created
+  return 'text-neutral-500'; // Created
 }
 
 function simplifyTaskName(task: string): string {

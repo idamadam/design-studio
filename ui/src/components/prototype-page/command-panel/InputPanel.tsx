@@ -152,7 +152,7 @@ export default function InputPanel({
                     }
                   }}
                   onKeyDown={handleKeyDown}
-                  placeholder={hasImages ? "Add a message for your images..." : "Type your message..."}
+                  placeholder={hasImages ? "Describe what to do with these images..." : "Describe your changes..."}
                   className="w-full min-h-[44px] max-h-[120px] p-3 pr-20 text-sm border border-neutral-200 bg-white rounded-xl focus:outline-none focus:border-neutral-300 focus:ring-2 focus:ring-neutral-900/10 focus:bg-white resize-none leading-relaxed transition-colors duration-200 overflow-hidden"
                   disabled={modifying}
                   rows={1}
