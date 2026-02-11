@@ -9,11 +9,13 @@ import { toast } from 'sonner';
 interface SharePopoverProps {
   prototypeId: string;
   size?: 'sm' | 'md';
+  variant?: 'default' | 'outline' | 'ghost' | 'secondary';
 }
 
-export default function SharePopover({ 
-  prototypeId, 
-  size = 'md'
+export default function SharePopover({
+  prototypeId,
+  size = 'md',
+  variant = 'default'
 }: SharePopoverProps) {
   const [copied, setCopied] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
@@ -66,7 +68,7 @@ export default function SharePopover({
     <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger asChild>
         <Button
-          variant="default"
+          variant={variant}
           size={buttonSize}
           aria-label="Share prototype link"
         >

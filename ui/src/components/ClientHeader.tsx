@@ -1,12 +1,18 @@
 "use client";
 
 import { useAuth, SignInButton, UserButton } from "@clerk/nextjs";
+import { usePathname } from "next/navigation";
 import MasqueradeDropdown from "./MasqueradeDropdown";
 import { useUserUsage } from "../hooks/useUserUsage";
 
 export default function ClientHeader() {
   const { userId } = useAuth();
   const { usage } = useUserUsage();
+  const pathname = usePathname();
+
+  if (pathname?.startsWith('/prototype/')) {
+    return null;
+  }
 
   return (
     <header className="border-b border-neutral-100 bg-white/80 backdrop-blur-sm sticky top-0 z-50">

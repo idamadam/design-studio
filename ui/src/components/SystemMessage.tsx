@@ -16,7 +16,7 @@ export default function SystemMessage({
   isLastMessage: _isLastMessage = false, 
   isLastToolCall = false,
   icon: Icon,
-  iconClassName = 'text-gray-500'
+  iconClassName = 'text-neutral-500'
 }: SystemMessageProps) {
   // Apply shimmer if this is the last tool call (SystemMessage = tool calls, compilation, etc.)
   const shouldShimmer = isLastToolCall;

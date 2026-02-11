@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import Spinner from '@/components/ui/spinner';
 import { ViewportSize, viewportSizes } from '@/components/ViewportControls';
 import { createModuleSystem, generateIframeHTML, cleanupModuleSystem, ModuleSystem, ESM_DEPENDENCIES } from '@/lib/esm-transform';
 import { apiClient } from '@/lib/simple-api-client';
@@ -338,7 +339,7 @@ export default function PrototypeIframe({
           }}
         >
           <div className="flex flex-col items-center space-y-3">
-            <div className="w-6 h-6 border-2 border-neutral-300 border-t-neutral-600 rounded-full animate-spin"></div>
+            <Spinner size="md" />
             <p className="text-sm text-neutral-500">Loading prototype...</p>
           </div>
         </div>
@@ -355,9 +356,9 @@ export default function PrototypeIframe({
         <div className="w-full max-w-2xl space-y-6">
           <div className="flex justify-center">
             <div className={`h-16 w-16 rounded-2xl flex items-center justify-center backdrop-blur-sm border shadow-sm ${
-              isRuntimeError ? 'bg-orange-100/80 border-orange-200/50' : 'bg-red-100/80 border-red-200/50'
+              isRuntimeError ? 'bg-amber-100/80 border-amber-200/50' : 'bg-red-100/80 border-red-200/50'
             }`}>
-              <svg className={`h-8 w-8 ${isRuntimeError ? 'text-orange-600' : 'text-red-600'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <svg className={`h-8 w-8 ${isRuntimeError ? 'text-amber-600' : 'text-red-600'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.732-.833-2.464 0L4.35 16.5c-.77.833.192 2.5 1.732 2.5z" />
               </svg>
             </div>
@@ -389,14 +390,14 @@ export default function PrototypeIframe({
             {isRuntimeError && (
               <button
                 onClick={() => setError(null)}
-                className="px-6 py-3 bg-blue-600 text-white text-sm rounded-full hover:bg-blue-700 transition-all duration-200 hover:scale-105 font-medium shadow-sm hover:shadow-md"
+                className="px-6 py-3 bg-blue-600 text-white text-sm rounded-md hover:bg-blue-700 transition-all duration-200 hover:scale-105 font-medium shadow-sm hover:shadow-md"
               >
                 Continue Anyway
               </button>
             )}
             <button
               onClick={() => window.location.reload()}
-              className="px-6 py-3 bg-neutral-900 text-white text-sm rounded-full hover:bg-neutral-800 transition-all duration-200 hover:scale-105 font-medium shadow-sm hover:shadow-md"
+              className="px-6 py-3 bg-neutral-900 text-white text-sm rounded-md hover:bg-neutral-800 transition-all duration-200 hover:scale-105 font-medium shadow-sm hover:shadow-md"
             >
               Try Again
             </button>

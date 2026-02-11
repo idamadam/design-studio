@@ -50,9 +50,10 @@ export default function PrototypeHeaderControls({
 
       {/* Primary Action / Status */}
       {!isCreating && prototypeId && (
-        <SharePopover 
+        <SharePopover
           prototypeId={prototypeId}
-          size="md"
+          size="sm"
+          variant="outline"
         />
       )}
       

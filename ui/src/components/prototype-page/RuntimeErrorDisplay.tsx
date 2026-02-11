@@ -43,7 +43,7 @@ export default function RuntimeErrorDisplay({
           <button
             onClick={onFixRequest}
             disabled={modifying}
-            className="px-6 py-3 bg-orange-600 text-white text-sm rounded-full hover:bg-orange-700 transition-all duration-200 hover:scale-105 font-medium shadow-sm hover:shadow-md disabled:opacity-50"
+            className="px-6 py-3 bg-neutral-900 text-white text-sm rounded-md hover:bg-neutral-800 transition-all duration-200 hover:scale-105 font-medium shadow-sm hover:shadow-md disabled:opacity-50"
           >
             {modifying ? (
               <span className="flex items-center space-x-2">
@@ -61,7 +61,7 @@ export default function RuntimeErrorDisplay({
         <div className="flex justify-center mt-6">
           <button
             onClick={onDismiss}
-            className="px-6 py-3 bg-neutral-900 text-white text-sm rounded-full hover:bg-neutral-800 transition-all duration-200 hover:scale-105 font-medium shadow-sm hover:shadow-md"
+            className="px-6 py-3 bg-neutral-900 text-white text-sm rounded-md hover:bg-neutral-800 transition-all duration-200 hover:scale-105 font-medium shadow-sm hover:shadow-md"
           >
             Got it
           </button>

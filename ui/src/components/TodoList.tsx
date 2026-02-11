@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { CheckCircle, ChevronDown, ChevronRight, ListTodo } from 'lucide-react';
+import Spinner from '@/components/ui/spinner';
 
 interface Todo {
   id: string;
@@ -37,7 +38,7 @@ export default function TodoList({ todos, className = '' }: TodoListProps) {
           </div>
         );
       case 'in_progress':
-        return <div className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />;
+        return <Spinner size="sm" />;
       case 'pending':
         return (
           <div className="w-4 h-4 border-2 border-neutral-300 rounded-full transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] hover:border-blue-400 hover:bg-blue-50 cursor-pointer" />

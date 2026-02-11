@@ -46,7 +46,7 @@ export default function PrototypeErrorDisplay({
           {isNetworkError && (
             <Button 
               onClick={() => window.location.reload()}
-              className="flex items-center justify-center space-x-2 bg-neutral-900 hover:bg-neutral-800 px-6 py-3 rounded-full hover:scale-105 transition-all duration-200 shadow-sm hover:shadow-lg hover:shadow-neutral-900/20"
+              className="flex items-center justify-center space-x-2 bg-neutral-900 hover:bg-neutral-800 px-6 py-3 rounded-md hover:scale-105 transition-all duration-200 shadow-sm hover:shadow-lg hover:shadow-neutral-900/20"
             >
               <span>Try Again</span>
             </Button>
@@ -54,7 +54,7 @@ export default function PrototypeErrorDisplay({
           <Button 
             variant={isNetworkError ? "outline" : "default"}
             onClick={() => router.push('/studio')}
-            className="flex items-center justify-center space-x-2 px-6 py-3 rounded-full hover:scale-105 transition-all duration-200"
+            className="flex items-center justify-center space-x-2 px-6 py-3 rounded-md hover:scale-105 transition-all duration-200"
           >
             <ArrowLeft className="h-5 w-5" />
             <span>Back to Gallery</span>

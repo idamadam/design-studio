@@ -466,7 +466,7 @@ function AuthenticatedPrototypePage() {
   }
 
   return (
-    <div className="bg-white flex flex-col overflow-hidden" style={{ height: 'calc(100vh - 4rem)' }}>
+    <div className="bg-white flex flex-col overflow-hidden" style={{ height: '100vh' }}>
       
       {/* Header - Seamless chrome style */}
       <PrototypeHeader
@@ -485,50 +485,41 @@ function AuthenticatedPrototypePage() {
 
       {/* Main Content - Seamless chrome layout */}
       <div className="flex-1 flex bg-neutral-50/50 min-h-0 overflow-hidden relative">
-        {/* Chat Panel - conditionally visible with transition */}
-        <div 
-          className={`flex flex-col h-full transition-transform duration-300 ease-out ${
-            isPanelOpen ? 'translate-x-0' : '-translate-x-full'
-          }`}
-          style={{ 
-            width: isPanelOpen ? '384px' : '0px',
-            minWidth: isPanelOpen ? '384px' : '0px'
-          }}
+        {/* Chat Panel - animated width transition */}
+        <div
+          className="flex flex-col h-full overflow-hidden transition-[width] duration-300 ease-out"
+          style={{ width: isPanelOpen ? '384px' : '0px' }}
         >
-          {isPanelOpen && (
-            <CommandPanel
-              ref={outputPanelRef}
-              messages={messages}
-              modifying={modifying}
-              creating={creating}
-              isCreating={isCreating}
-              command={command}
-              setCommand={setCommand}
-              handleModify={handleModify}
-              handleCloseOutput={handleCloseOutput}
-              handleFixRequest={handleFixRequest}
-              lastError={lastError}
-              lastErrorType={lastErrorType}
-              textareaRef={textareaRef}
-              messagesEndRef={messagesEndRef}
-              prototypeId={effectivePrototypeId || null}
-              onVersionSwitch={(versionId: string) => {
-                if (effectivePrototypeId) {
-                  switchToVersion(effectivePrototypeId, versionId, prototype);
-                }
-              }}
-              isInHistoryMode={isInHistoryMode}
-              viewingVersionData={viewingVersionData}
-              onReturnToCurrent={handleReturnToCurrent}
-            />
-          )}
+          <CommandPanel
+            ref={outputPanelRef}
+            messages={messages}
+            modifying={modifying}
+            creating={creating}
+            isCreating={isCreating}
+            command={command}
+            setCommand={setCommand}
+            handleModify={handleModify}
+            handleCloseOutput={handleCloseOutput}
+            handleFixRequest={handleFixRequest}
+            lastError={lastError}
+            lastErrorType={lastErrorType}
+            textareaRef={textareaRef}
+            messagesEndRef={messagesEndRef}
+            prototypeId={effectivePrototypeId || null}
+            onVersionSwitch={(versionId: string) => {
+              if (effectivePrototypeId) {
+                switchToVersion(effectivePrototypeId, versionId, prototype);
+              }
+            }}
+            isInHistoryMode={isInHistoryMode}
+            viewingVersionData={viewingVersionData}
+            onReturnToCurrent={handleReturnToCurrent}
+          />
         </div>
 
 
-        {/* Prototype Preview - Natural integration */}
-        <div className={`flex-1 flex flex-col relative transition-all duration-300 ease-out ${
-          isPanelOpen ? '' : 'ml-0'
-        }`}>
+        {/* Prototype Preview */}
+        <div className="flex-1 flex flex-col relative min-w-0">
           <div className="flex-1 flex flex-col min-h-0">
             <div className="h-full flex items-center justify-center p-4">
               {isCreating ? (

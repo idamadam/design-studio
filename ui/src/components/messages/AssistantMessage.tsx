@@ -75,7 +75,7 @@ export default function AssistantMessage({
           {/* Cost display */}
           {cost && (
             <div className="mt-3 flex">
-              <div className="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded-full">
+              <div className="text-xs text-neutral-500 bg-neutral-100 px-2 py-1 rounded-full">
                 ${cost.toFixed(4)}
               </div>
             </div>

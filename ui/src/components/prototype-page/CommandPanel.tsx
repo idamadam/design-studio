@@ -54,10 +54,10 @@ const CommandPanel = forwardRef<OutputPanelRef, CommandPanelProps>(({
   const hasTodos = todos.length > 0 && !isInHistoryMode; // Hide todos in history mode
 
   return (
-    <div className="w-96 h-full flex flex-col bg-white border-l border-gray-200 shadow-md overflow-hidden">
+    <div className="w-96 h-full flex flex-col bg-white border-r border-neutral-200 overflow-hidden">
       
       {/* Main content area - flex-1 with proper height constraints */}
-      <div className="flex-1 flex flex-col min-h-0 p-6">
+      <div className="flex-1 flex flex-col min-h-0 px-4 pt-4">
         {/* Output panel - scrollable area that takes remaining space */}
         <div className="flex-1 min-h-0">
           <OutputPanel
