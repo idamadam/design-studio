@@ -1,5 +1,5 @@
 import { SimpleClaudeRunner } from '../simple-claude-runner'
-import { CompilationService, ClaudeStreamingService, WorkspaceService, PrototypeStorageService, ContextManager } from '../services'
+import { CompilationService, ClaudeStreamingService, WorkspaceService, ContextManager } from '../services'
 import { WebSocket } from 'ws'
 
 // Mock external dependencies
@@ -8,8 +8,23 @@ jest.mock('postcss')
 jest.mock('tailwindcss')
 jest.mock('autoprefixer', () => jest.fn())
 jest.mock('@anthropic-ai/claude-agent-sdk')
-jest.mock('../simple-database')
 jest.mock('fs/promises')
+
+// Mock getDatabase singleton
+const mockGetDatabase = {
+  savePrototype: jest.fn().mockResolvedValue('test-version-id'),
+  getPrototype: jest.fn().mockResolvedValue(null),
+  addPrototypeVersion: jest.fn().mockResolvedValue('test-version-id'),
+  saveRunData: jest.fn().mockResolvedValue(undefined),
+  getMainComponent: jest.fn().mockReturnValue(''),
+  getUserMonthlyCost: jest.fn().mockResolvedValue(0),
+  saveImageReference: jest.fn().mockResolvedValue(undefined),
+}
+jest.mock('../simple-database', () => ({
+  SimpleDatabase: jest.fn(),
+  getDatabase: jest.fn(() => mockGetDatabase),
+  resetDatabase: jest.fn(),
+}))
 
 import { build } from 'esbuild'
 import postcss from 'postcss'
@@ -29,7 +44,6 @@ describe('SimpleClaudeRunner', () => {
   let mockCompilationService: jest.Mocked<CompilationService>
   let mockClaudeStreamingService: jest.Mocked<ClaudeStreamingService>
   let mockWorkspaceService: jest.Mocked<WorkspaceService>
-  let mockStorageService: jest.Mocked<PrototypeStorageService>
   let mockContextManager: jest.Mocked<ContextManager>
 
   beforeEach(() => {
@@ -71,19 +85,20 @@ describe('SimpleClaudeRunner', () => {
       getMainComponent: jest.fn().mockReturnValue('')
     } as any
 
-    mockStorageService = {
-      savePrototype: jest.fn().mockResolvedValue('test-version-id'),
-      getPrototype: jest.fn().mockResolvedValue(null),
-      addPrototypeVersion: jest.fn().mockResolvedValue('test-version-id'),
-      logRunData: jest.fn().mockResolvedValue(undefined),
-      getMainComponent: jest.fn().mockReturnValue('')
-    } as any
-
     mockContextManager = {
       getContextData: jest.fn().mockResolvedValue(null)
     } as any
-    
-    runner = new SimpleClaudeRunner(mockCompilationService, mockClaudeStreamingService, mockWorkspaceService, mockStorageService, mockContextManager)
+
+    // Reset mock database methods
+    mockGetDatabase.savePrototype.mockReset().mockResolvedValue('test-version-id')
+    mockGetDatabase.getPrototype.mockReset().mockResolvedValue(null)
+    mockGetDatabase.addPrototypeVersion.mockReset().mockResolvedValue('test-version-id')
+    mockGetDatabase.saveRunData.mockReset().mockResolvedValue(undefined)
+    mockGetDatabase.getMainComponent.mockReset().mockReturnValue('')
+    mockGetDatabase.getUserMonthlyCost.mockReset().mockResolvedValue(0)
+    mockGetDatabase.saveImageReference.mockReset().mockResolvedValue(undefined)
+
+    runner = new SimpleClaudeRunner(mockCompilationService, mockClaudeStreamingService, mockWorkspaceService, mockContextManager)
     
     // Mock WebSocket
     mockWs = {
@@ -239,11 +254,11 @@ describe('SimpleClaudeRunner', () => {
         'App.tsx': 'test component'
       })
       mockWorkspaceService.getMainComponent.mockReturnValue('test component')
-      mockStorageService.savePrototype.mockResolvedValue('test-version-id')
-      mockStorageService.logRunData.mockResolvedValue(undefined)
+      mockGetDatabase.savePrototype.mockResolvedValue('test-version-id')
+      mockGetDatabase.saveRunData.mockResolvedValue(undefined)
       mockWorkspaceService.createWorkspace.mockResolvedValue('/tmp/test-workspace')
 
-      const result = await runner.runCreateWS('test idea', mockWs)
+      const result = await runner.runOperation({ operation: 'create', prompt: 'test idea', ws: mockWs })
 
       expect(result).toBeDefined()
       expect(mockClaudeStreamingService.executeClaudeWithStreaming).toHaveBeenCalled()
@@ -266,10 +281,10 @@ describe('SimpleClaudeRunner', () => {
         errorType: 'api_error'
       })
 
-      mockStorageService.logRunData.mockResolvedValue(undefined)
+      mockGetDatabase.saveRunData.mockResolvedValue(undefined)
       mockWorkspaceService.createWorkspace.mockResolvedValue('/tmp/test-workspace')
 
-      await expect(runner.runCreateWS('test idea', mockWs)).rejects.toThrow('Test error')
+      await expect(runner.runOperation({ operation: 'create', prompt: 'test idea', ws: mockWs })).rejects.toThrow('Test error')
 
       expect(mockClaudeStreamingService.executeClaudeWithStreaming).toHaveBeenCalled()
       expect(mockWorkspaceService.cleanupWorkspace).toHaveBeenCalledWith('/tmp/test-workspace')
@@ -283,10 +298,10 @@ describe('SimpleClaudeRunner', () => {
         'App.tsx': 'test component'
       })
       mockWorkspaceService.getMainComponent.mockReturnValue('test component')
-      mockStorageService.logRunData.mockResolvedValue(undefined)
+      mockGetDatabase.saveRunData.mockResolvedValue(undefined)
       mockWorkspaceService.createWorkspace.mockResolvedValue('/tmp/test-workspace')
 
-      await expect(runner.runCreateWS('test idea', mockWs)).rejects.toThrow()
+      await expect(runner.runOperation({ operation: 'create', prompt: 'test idea', ws: mockWs })).rejects.toThrow()
 
       expect(mockWorkspaceService.cleanupWorkspace).toHaveBeenCalledWith('/tmp/test-workspace')
     })
@@ -301,11 +316,11 @@ describe('SimpleClaudeRunner', () => {
         'App.tsx': 'test component'
       })
       mockWorkspaceService.getMainComponent.mockReturnValue('test component')
-      mockStorageService.savePrototype.mockResolvedValue('test-version-id')
-      mockStorageService.logRunData.mockResolvedValue(undefined)
+      mockGetDatabase.savePrototype.mockResolvedValue('test-version-id')
+      mockGetDatabase.saveRunData.mockResolvedValue(undefined)
       mockWorkspaceService.createWorkspace.mockResolvedValue('/tmp/test-workspace')
 
-      await runner.runCreateWS('test idea', mockWs)
+      await runner.runOperation({ operation: 'create', prompt: 'test idea', ws: mockWs })
 
       // Should have been called once with auto-recovery
       expect(mockCompilationService.compileWithAutoRecovery).toHaveBeenCalledTimes(1)
@@ -323,16 +338,17 @@ describe('SimpleClaudeRunner', () => {
         }
       }
 
-      jest.spyOn(runner, 'runModifyWS').mockResolvedValue()
+      jest.spyOn(runner, 'runOperation').mockResolvedValue()
 
       await runner.runRetryWithError('test-prototype-id', errorContext, mockWs)
 
-      expect(runner.runModifyWS).toHaveBeenCalledWith(
-        'test-prototype-id',
-        expect.stringContaining('Test error'),
-        mockWs,
-        undefined,
-        undefined
+      expect(runner.runOperation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          operation: 'modify',
+          prompt: expect.stringContaining('Test error'),
+          prototypeId: 'test-prototype-id',
+          ws: mockWs,
+        })
       )
     })
   })

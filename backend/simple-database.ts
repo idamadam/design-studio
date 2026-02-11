@@ -779,3 +779,27 @@ export class SimpleDatabase {
     this.db.close();
   }
 }
+
+// Singleton database instance
+let _instance: SimpleDatabase | null = null;
+
+/**
+ * Get the shared database instance. Creates one on first call.
+ * Use this instead of `new SimpleDatabase()` in application code.
+ */
+export function getDatabase(): SimpleDatabase {
+  if (!_instance) {
+    _instance = new SimpleDatabase();
+  }
+  return _instance;
+}
+
+/**
+ * Reset the singleton (for tests). Closes existing connection if open.
+ */
+export function resetDatabase(): void {
+  if (_instance) {
+    _instance.close();
+    _instance = null;
+  }
+}

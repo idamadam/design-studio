@@ -6,7 +6,7 @@
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { timelineMessageBridge } from '@/lib/services/TimelineMessageBridge';
+import { timelineMessageBridge } from '@/lib/timeline-bridge';
 import type { TimelineMoment, TimelineMessagePayload } from '@/types/timeline';
 
 export interface UsePrototypeTimelineOptions {

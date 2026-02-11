@@ -7,7 +7,9 @@ import { apiClient, PrototypeData, VersionMetadata } from '@/lib/simple-api-clie
 import { useAuthReady } from '@/components/AuthenticatedApiProvider';
 import PrototypeIframe from '@/components/PrototypeIframe';
 import { ViewportSize } from '@/components/ViewportControls';
-import { usePrototypeModification, useErrorRecovery, usePrototypeCreation, useVersionHistory } from '@/hooks';
+import { usePrototype } from '@/hooks/usePrototype';
+import { useVersionHistory } from '@/hooks/useVersionHistory';
+import type { StreamResult } from '@/lib/stream-handler';
 
 import UnauthenticatedPrototypePage from '@/components/prototype-page/UnauthenticatedPrototypePage';
 import PrototypeErrorDisplay from '@/components/prototype-page/PrototypeErrorDisplay';
@@ -35,32 +37,20 @@ function AuthenticatedPrototypePage() {
   const outputPanelRef = useRef<OutputPanelRef>(null);
   const { clearTodos } = useTodoContext();
   
-  // Use the new modification hook for prototype modifications
+  // Unified prototype operations hook
   const {
     modify,
-    isModifying: hookModifying,
-    messages: hookMessages,
+    create,
+    fixError,
+    isModifying,
+    isCreating: hookCreating,
+    messages,
     command,
     setCommand,
     clearMessages,
     textareaRef,
     messagesEndRef
-  } = usePrototypeModification();
-  
-  // Use the error recovery hook
-  const {
-    attemptFix,
-    isRecovering,
-    recoveryMessages
-  } = useErrorRecovery();
-  
-  // Use the new creation hook
-  const {
-    isCreating: hookCreating,
-    messages: creationMessages,
-    createPrototype,
-    clearMessages: clearCreationMessages
-  } = usePrototypeCreation();
+  } = usePrototype();
   
   // Use the version history hook
   const {
@@ -116,11 +106,7 @@ function AuthenticatedPrototypePage() {
     });
   }, [textareaRef]);
   
-  // Unified state getters that combine hook states
-  const messages = hookMessages.length > 0 ? hookMessages : 
-                   recoveryMessages.length > 0 ? recoveryMessages : 
-                   creationMessages;
-  const modifying = hookModifying || isRecovering;
+  const modifying = isModifying;
   
   // Creation mode state
   const isCreating = prototypeId === 'creating' && !actualPrototypeId;
@@ -188,26 +174,26 @@ function AuthenticatedPrototypePage() {
       console.warn('Failed to parse creation images from sessionStorage:', e);
     }
 
-    await createPrototype(creationIdea, creationTheme, async (result) => {
+    await create(creationIdea, creationTheme, async (result: StreamResult) => {
       if (result.success && result.prototypeId) {
         // 1. Clear errors immediately
         setLastError(null);
         setLastErrorType(null);
-        
+
         // 2. Update URL and prototype state immediately
         window.history.replaceState(null, '', `/prototype/${result.prototypeId}`);
         setActualPrototypeId(result.prototypeId);
-        
+
         // 3. Load the new prototype data and refresh iframe
         try {
           const newPrototype = await apiClient.getPrototype(result.prototypeId);
           setPrototype(newPrototype);
-          
+
           // 4. Exit history mode if we're somehow in it (unlikely during creation but for consistency)
           if (isInHistoryMode) {
             await returnToCurrent(newPrototype);
           }
-          
+
           // Trigger iframe refresh to load the new prototype
           setIframeRefreshKey(prev => prev + 1);
         } catch (error) {
@@ -215,14 +201,14 @@ function AuthenticatedPrototypePage() {
           // Fallback to navigation if smooth transition fails
           router.replace(`/prototype/${result.prototypeId}`);
         }
-        
+
         // 4. Start smooth transition: staged message clearing and history refresh
         if (outputPanelRef.current) {
           // Start the staged transition with cleanup callback and new prototype ID
           await outputPanelRef.current.startTransition(() => {
-            clearCreationMessages(); // Clear creation messages
-            clearTodos(); // Clear todo list
-            
+            clearMessages();
+            clearTodos();
+
             // Focus command input for next interaction
             if (textareaRef.current) {
               textareaRef.current.focus();
@@ -230,21 +216,21 @@ function AuthenticatedPrototypePage() {
           }, result.prototypeId);
         } else {
           // Fallback: clear immediately if ref is not available
-          clearCreationMessages();
+          clearMessages();
           clearTodos();
-          
+
           if (textareaRef.current) {
             textareaRef.current.focus();
           }
         }
-        
+
       } else if (result.error && result.error.type === 'compilation') {
         // Handle compilation errors during creation - store for potential fixing
         setLastError(result.error.technicalDetails || null);
         setLastErrorType('compilation');
       }
     }, images);
-  }, [creationIdea, creationTheme, router, createPrototype, clearCreationMessages, clearTodos, textareaRef, isInHistoryMode, returnToCurrent]);
+  }, [creationIdea, creationTheme, router, create, clearMessages, clearTodos, textareaRef, isInHistoryMode, returnToCurrent]);
 
   useEffect(() => {
     // Wait for authentication to be ready before making API calls
@@ -310,7 +296,7 @@ function AuthenticatedPrototypePage() {
       preview: img.preview || '' // Ensure preview is always a string
     }));
     
-    await modify(effectivePrototypeId, command, async (result) => {
+    await modify(effectivePrototypeId, command, async (result: StreamResult) => {
       if (result.success) {
         // Backend has already compiled and saved to database
         // Handle all UI updates with smooth transition
@@ -399,26 +385,26 @@ function AuthenticatedPrototypePage() {
       setRuntimeError({ fixing: true });
     }
     
-    await attemptFix(effectivePrototypeId, lastError, lastErrorType, async (result) => {
+    await fixError(effectivePrototypeId, lastError, lastErrorType, async (result: StreamResult) => {
       if (result.success) {
         // Backend has already compiled and saved to database
         // Handle all UI updates immediately
-        
+
         // 1. Clear all error states
         setRuntimeError(null);
         setLastError(null);
         setLastErrorType(null);
-        
+
         // 2. Fetch fresh prototype data and update version dropdown
         try {
           const updatedPrototype = await apiClient.getPrototype(effectivePrototypeId);
           setPrototype(updatedPrototype);
-          
+
           // 3. Exit history mode if we're viewing an older version
           if (isInHistoryMode) {
             await returnToCurrent(updatedPrototype);
           }
-          
+
           // 4. Trigger smooth iframe refresh (compilation is already complete)
           setIframeRefreshKey(prev => prev + 1);
           console.log('Prototype iframe refreshed smoothly after fix');
@@ -429,12 +415,12 @@ function AuthenticatedPrototypePage() {
             await reloadPrototype();
           }
         }
-        
+
       } else if (result.error && lastErrorType === 'runtime') {
         // For runtime errors, also show in overlay for immediate visual feedback
-        setRuntimeError({ 
-          error: true, 
-          message: result.error.message.replace('❌ ', '') 
+        setRuntimeError({
+          error: true,
+          message: result.error.message,
         });
       }
     });

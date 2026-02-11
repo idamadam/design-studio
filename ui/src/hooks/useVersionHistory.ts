@@ -1,16 +1,8 @@
+'use client';
+
 import { useState, useCallback, useRef } from 'react';
-import { VersionHistoryService } from '@/lib/services/VersionHistoryService';
-import { VersionMetadata, HistoryMetadata, PrototypeData } from '@/lib/simple-api-client';
-
-const versionHistoryService = new VersionHistoryService();
-
-export interface VersionHistoryState {
-  isInHistoryMode: boolean;
-  viewingVersionId: string | null;
-  viewingVersionData: VersionMetadata | null;
-  isLoading: boolean;
-  historyMetadata: HistoryMetadata | null;
-}
+import { apiClient, VersionMetadata, HistoryMetadata, PrototypeData } from '@/lib/simple-api-client';
+import { toast } from 'sonner';
 
 export function useVersionHistory() {
   const [isInHistoryMode, setIsInHistoryMode] = useState(false);
@@ -18,11 +10,9 @@ export function useVersionHistory() {
   const [viewingVersionData, setViewingVersionData] = useState<VersionMetadata | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [historyMetadata, setHistoryMetadata] = useState<HistoryMetadata | null>(null);
-
-  // Debouncing for version switching
-  const lastSwitchTime = useRef(0);
-  // Track live message for accessibility
   const [liveMessage, setLiveMessage] = useState('');
+
+  const lastSwitchTime = useRef(0);
 
   const switchToVersion = useCallback(async (
     prototypeId: string,
@@ -30,52 +20,52 @@ export function useVersionHistory() {
     prototype: PrototypeData | null,
     versionMetadata?: VersionMetadata
   ) => {
-    // Debounce rapid clicking (500ms minimum between switches)
+    // Debounce rapid clicks
     const now = Date.now();
-    if (now - lastSwitchTime.current < 500) {
-      return;
-    }
+    if (now - lastSwitchTime.current < 500) return;
     lastSwitchTime.current = now;
 
+    // If switching to current version, exit history mode
+    if (prototype && versionId === prototype.current_version_id) {
+      await returnToCurrent(prototype);
+      return;
+    }
+
     setIsLoading(true);
-    
     try {
-      // Check if switching to current version should exit history mode
-      if (versionHistoryService.shouldReturnToCurrent(prototype, versionId)) {
-        await returnToCurrent(prototype);
-        return;
+      // Validate version exists
+      await apiClient.getPrototypeFiles(versionId);
+
+      const metadata = versionMetadata || {
+        id: versionId,
+        version_number: 0,
+        prompt: 'Loading...',
+        created_at: new Date().toISOString(),
+        is_current: false,
+      };
+
+      setIsInHistoryMode(true);
+      setViewingVersionId(versionId);
+      setViewingVersionData(metadata);
+
+      // Load history metadata if not cached
+      if (!historyMetadata) {
+        try {
+          const meta = await apiClient.getPrototypeHistoryMetadata(prototypeId);
+          setHistoryMetadata(meta);
+        } catch { /* non-critical */ }
       }
 
-      // Attempt to switch to the specified version
-      const result = await versionHistoryService.switchToVersion(prototypeId, versionId, versionMetadata);
-
-      if (result.success && result.versionMetadata) {
-        // Set history mode state
-        setIsInHistoryMode(true);
-        setViewingVersionId(versionId);
-        setViewingVersionData(result.versionMetadata);
-
-        // Load history metadata if not already loaded
-        if (!historyMetadata) {
-          const metadata = await versionHistoryService.loadHistoryMetadata(prototypeId);
-          setHistoryMetadata(metadata);
-        }
-
-        // Show success feedback and announce to screen readers
-        const message = versionHistoryService.showVersionFeedback('switch', result.versionMetadata.version_number);
-        setLiveMessage(message);
-        setTimeout(() => setLiveMessage(''), 3000);
-
-      } else if (result.error) {
-        // Show error feedback
-        versionHistoryService.showErrorFeedback(result.error);
-      }
+      toast.success(`Switched to version ${metadata.version_number || 'historical'}`);
+      const msg = `Switched to version ${metadata.version_number || 'historical'}. Now viewing historical version.`;
+      setLiveMessage(msg);
+      setTimeout(() => setLiveMessage(''), 3000);
     } catch (error) {
-      console.error('Version switch hook error:', error);
-      versionHistoryService.showErrorFeedback({
-        type: 'unknown',
-        message: 'An unexpected error occurred. Please try again.'
-      });
+      console.error('Failed to switch version:', error);
+      const message = error instanceof Error && error.message.includes('not found')
+        ? 'This version is no longer available.'
+        : 'Failed to load version. Please try again.';
+      toast.error(message);
     } finally {
       setIsLoading(false);
     }
@@ -83,64 +73,23 @@ export function useVersionHistory() {
   }, [historyMetadata]);
 
   const returnToCurrent = useCallback(async (prototype: PrototypeData | null) => {
-    setIsLoading(true);
-
-    try {
-      const result = await versionHistoryService.returnToCurrent(prototype);
-
-      if (result.success) {
-        // Exit history mode
-        setIsInHistoryMode(false);
-        setViewingVersionId(null);
-        setViewingVersionData(null);
-
-        // Show success feedback and announce to screen readers
-        const message = versionHistoryService.showVersionFeedback('return');
-        setLiveMessage(message);
-        setTimeout(() => setLiveMessage(''), 3000);
-
-      } else if (result.error) {
-        versionHistoryService.showErrorFeedback(result.error);
-      }
-    } catch (error) {
-      console.error('Return to current hook error:', error);
-      versionHistoryService.showErrorFeedback({
-        type: 'unknown',
-        message: 'Failed to return to current version. Please refresh the page.'
-      });
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  const loadHistoryMetadataIfNeeded = useCallback(async (prototypeId: string) => {
-    if (!historyMetadata) {
-      const metadata = await versionHistoryService.loadHistoryMetadata(prototypeId);
-      setHistoryMetadata(metadata);
-    }
-  }, [historyMetadata]);
-
-  const clearHistoryState = useCallback(() => {
+    if (!prototype) return;
     setIsInHistoryMode(false);
     setViewingVersionId(null);
     setViewingVersionData(null);
-    setHistoryMetadata(null);
-    setLiveMessage('');
+    toast.success('Returned to current version');
+    setLiveMessage('Returned to current version. Now viewing the latest version.');
+    setTimeout(() => setLiveMessage(''), 3000);
   }, []);
 
   return {
-    // State
     isInHistoryMode,
     viewingVersionId,
     viewingVersionData,
     isLoading,
     historyMetadata,
     liveMessage,
-    
-    // Actions
     switchToVersion,
     returnToCurrent,
-    loadHistoryMetadataIfNeeded,
-    clearHistoryState
   };
 }

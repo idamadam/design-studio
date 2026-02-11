@@ -273,45 +273,14 @@ export class SimpleApiClient {
             onUpdate({ type: 'error', message: parsed.message || parsed.error || 'Unknown error' });
             ws.close();
             reject(new Error(parsed.message || parsed.error || 'Unknown error'));
-          } else if (parsed.type === 'compilation_error') {
-            // Pass compilation errors through to the UI
-            onUpdate({ 
-              type: 'compilation_error', 
-              userMessage: parsed.userMessage,
-              technicalDetails: parsed.technicalDetails 
-            });
-            // Don't close WebSocket - user can retry
-          } else if (parsed.type === 'compilation_working') {
-            // Pass compilation working messages through with full structure
+          } else if (parsed.type.startsWith('compilation_')) {
+            // All compilation events pass through with their full structure
+            // Don't close WebSocket - compilation_error allows user retry
             onUpdate({
-              type: 'compilation_working',
+              type: parsed.type,
               message: parsed.message,
               userMessage: parsed.userMessage,
-              technicalDetails: parsed.technicalDetails
-            });
-          } else if (parsed.type === 'compilation_fixing') {
-            // Pass compilation fixing messages through with full structure
-            onUpdate({
-              type: 'compilation_fixing',
-              message: parsed.message,
-              userMessage: parsed.userMessage,
-              technicalDetails: parsed.technicalDetails
-            });
-          } else if (parsed.type === 'compilation_retry') {
-            // Pass compilation retry messages through with full structure
-            onUpdate({
-              type: 'compilation_retry',
-              message: parsed.message,
-              userMessage: parsed.userMessage,
-              technicalDetails: parsed.technicalDetails
-            });
-          } else if (parsed.type === 'compilation_success') {
-            // Pass compilation success messages through with full structure
-            onUpdate({
-              type: 'compilation_success',
-              message: parsed.message,
-              userMessage: parsed.userMessage,
-              technicalDetails: parsed.technicalDetails
+              technicalDetails: parsed.technicalDetails,
             });
           } else if (parsed.type === 'connected') {
             // Connection established - log but don't show to user

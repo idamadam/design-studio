@@ -4,15 +4,13 @@ import { ContextManager } from '../../services/context-manager';
 const mockGetVersionCount = jest.fn();
 const mockGetFirstRun = jest.fn();
 const mockGetRecentRunsForContext = jest.fn();
-const mockClose = jest.fn();
 
-// Mock the SimpleDatabase module with the specific methods
+// Mock the getDatabase singleton
 jest.mock('../../simple-database', () => ({
-  SimpleDatabase: jest.fn().mockImplementation(() => ({
+  getDatabase: jest.fn(() => ({
     getVersionCount: mockGetVersionCount,
     getFirstRun: mockGetFirstRun,
     getRecentRunsForContext: mockGetRecentRunsForContext,
-    close: mockClose
   }))
 }));
 
@@ -51,14 +49,13 @@ describe('ContextManager', () => {
     it('should return null when context window size is 0', async () => {
       process.env.CONTEXT_WINDOW_SIZE = '0';
       contextManager = new ContextManager(); // Recreate with new env
-      
+
       mockGetVersionCount.mockResolvedValue(5);
 
       const result = await contextManager.getContextData(prototypeId);
 
       expect(result).toBeNull();
       expect(mockGetVersionCount).toHaveBeenCalledWith(prototypeId);
-      expect(mockClose).toHaveBeenCalled();
     });
 
     it('should fetch and return context data successfully', async () => {
@@ -100,7 +97,6 @@ describe('ContextManager', () => {
       expect(mockGetVersionCount).toHaveBeenCalledWith(prototypeId);
       expect(mockGetFirstRun).toHaveBeenCalledWith(prototypeId);
       expect(mockGetRecentRunsForContext).toHaveBeenCalledWith(prototypeId, 15); // default window size
-      expect(mockClose).toHaveBeenCalled();
     });
 
     it('should use custom context window size from environment', async () => {

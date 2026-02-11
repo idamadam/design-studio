@@ -11,8 +11,8 @@ import { SimpleDatabase } from '../../backend/simple-database'
 
 // Mock the Claude runner for contract testing
 const mockClaudeRunner = {
-  runCreateWS: jest.fn(),
-  runModifyWS: jest.fn()
+  runOperation: jest.fn(),
+  runRetryWithError: jest.fn()
 }
 
 jest.mock('../../backend/simple-claude-runner', () => ({

@@ -4,7 +4,7 @@ import dotenv from 'dotenv';
 import { WebSocketServer } from 'ws';
 import { createServer } from 'http';
 import { SimpleClaudeRunner } from './simple-claude-runner';
-import { SimpleDatabase } from './simple-database';
+import { getDatabase, resetDatabase } from './simple-database';
 import { requireAuth, logAuthAttempts } from './auth-middleware';
 
 // Load environment variables
@@ -12,7 +12,7 @@ dotenv.config();
 
 const app = express();
 const claude = new SimpleClaudeRunner();
-const db = new SimpleDatabase(); // Will use DB_PATH env var if set
+const db = getDatabase();
 
 // Configure CORS with environment-based origins
 const allowedOrigins = process.env.ALLOWED_ORIGINS ? 
@@ -265,16 +265,29 @@ wss.on('connection', (ws, req) => {
       }
       
       if (message.type === 'create_prototype') {
-        // For creation, use the authenticated user ID (not masquerading allowed for creation)
         const theme = message.theme || 'default';
-        const images = message.images || []; // Optional images array
-        await claude.runCreateWS(message.idea, ws, userId, sessionId, theme, images);
+        const images = message.images || [];
+        await claude.runOperation({
+          operation: 'create',
+          prompt: message.idea,
+          ws,
+          userId,
+          sessionId,
+          theme,
+          images
+        });
       } else if (message.type === 'modify_prototype') {
-        // For modification, use the authenticated user ID (not masquerading allowed for modification)
-        const images = message.images || []; // Optional images array
-        await claude.runModifyWS(message.prototypeId, message.prompt, ws, userId, sessionId, images);
+        const images = message.images || [];
+        await claude.runOperation({
+          operation: 'modify',
+          prompt: message.prompt,
+          prototypeId: message.prototypeId,
+          ws,
+          userId,
+          sessionId,
+          images
+        });
       } else if (message.type === 'retry_with_error') {
-        // Handle retry with error context for intelligent fixes
         await claude.runRetryWithError(message.prototypeId, message.errorContext, ws, userId, sessionId);
       }
     } catch (error) {
@@ -307,12 +320,12 @@ server.listen(PORT, '0.0.0.0', () => {
 // Graceful shutdown
 process.on('SIGINT', () => {
   console.log('Shutting down gracefully...');
-  db.close();
+  resetDatabase();
   process.exit(0);
 });
 
 process.on('SIGTERM', () => {
   console.log('Shutting down gracefully...');
-  db.close();
+  resetDatabase();
   process.exit(0);
 });

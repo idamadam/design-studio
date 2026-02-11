@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { SimpleDatabase } from './simple-database';
+import { getDatabase } from './simple-database';
 
 /**
  * Return pre-compiled assets for a prototype
@@ -12,7 +12,7 @@ import { SimpleDatabase } from './simple-database';
 export async function compileModulesForVersion(req: Request, res: Response): Promise<void> {
   try {
     const versionId = req.params.id as string;
-    const db = new SimpleDatabase(); // Will use DB_PATH env var if set
+    const db = getDatabase();
 
     console.log(`[CompileAPI] Retrieving pre-compiled assets for version ${versionId}`);
 
@@ -67,7 +67,7 @@ export async function compileModulesForVersion(req: Request, res: Response): Pro
 export async function compileModules(req: Request, res: Response): Promise<void> {
   try {
     const prototypeId = req.params.id as string;
-    const db = new SimpleDatabase(); // Will use DB_PATH env var if set
+    const db = getDatabase();
 
     console.log(`[CompileAPI] Retrieving pre-compiled assets for ${prototypeId}`);
 

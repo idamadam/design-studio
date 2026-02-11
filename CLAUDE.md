@@ -44,8 +44,13 @@ design-studio/
 │   │   ├── Toolbar.tsx             # Top navigation
 │   │   ├── AuthenticatedApiProvider.tsx  # Auth-aware API client setup
 │   │   └── ui/                     # shadcn components
+│   ├── src/hooks/
+│   │   ├── usePrototype.ts          # Unified create/modify/fix hook
+│   │   └── useVersionHistory.ts     # Version navigation hook
 │   ├── src/lib/
 │   │   ├── simple-api-client.ts    # WebSocket and HTTP API client
+│   │   ├── stream-handler.ts       # WebSocket event filtering
+│   │   ├── timeline-bridge.ts      # iframe postMessage bridge
 │   │   └── esm-transform.ts        # CDN dependency management
 │   ├── src/middleware.ts           # Clerk authentication middleware
 │   ├── jest.config.js              # Jest configuration
@@ -196,27 +201,20 @@ The consistent folder structure and naming conventions make it easy for LLMs to 
 - `.gitignore` - Root-level dependency and build artifact exclusions
 
 **Backend (where the magic happens):**
-- `backend/simple-claude-runner.ts` - Claude SDK execution, workspace isolation, auto-versioning
+- `backend/simple-claude-runner.ts` - Claude SDK execution with pipeline architecture (setup → execute → compile → save → cleanup)
 - `backend/services/context-manager.ts` - Context window management for prototype continuity (ADR-011)
 - `backend/simple-server.ts` - Express + WebSocket streaming with enhanced auth
-- `backend/simple-database.ts` - SQLite with compiled assets storage + context methods
-- `backend/prompts/claude-prompts.ts` - Centralized Claude prompts with context formatting
+- `backend/simple-database.ts` - SQLite singleton (`getDatabase()`) with compiled assets storage + context methods
+- `backend/prompts/claude-prompts.ts` - Composable Claude prompts with shared sections
 - `backend/auth-middleware.ts` - Clerk JWT authentication with robust error handling
-- `backend/eslint.config.mjs` - Enhanced ESLint with proper unused variable handling
 
-**Frontend (Domain Services Architecture):**
-- `ui/src/lib/services/` - 🎯 **DOMAIN SERVICES** - Business logic layer (463 lines)
-  - `PrototypeService.ts` - Prototype modification operations with streaming
-  - `CreationService.ts` - New prototype creation workflows  
-  - `ErrorRecoveryService.ts` - Automated error recovery
-  - `VersionHistoryService.ts` - Version navigation and metadata
-- `ui/src/hooks/` - React hooks bridging services to UI state (456 lines)
-  - `usePrototypeModification.ts` - Modification state management
-  - `usePrototypeCreation.ts` - Creation workflow state
-  - `useErrorRecovery.ts` - Error recovery state and feedback
-  - `useVersionHistory.ts` - Version navigation state
-- `ui/src/app/prototype/[concept]/page.tsx` - Main component (409 lines, 22% reduced)
+**Frontend (Hooks + API Client):**
+- `ui/src/hooks/usePrototype.ts` - Unified hook for create/modify/fix operations with single `messages` array
+- `ui/src/hooks/useVersionHistory.ts` - Version navigation and history mode state
 - `ui/src/lib/simple-api-client.ts` - WebSocket and HTTP API client with authentication
+- `ui/src/lib/stream-handler.ts` - Shared stream event filtering for WebSocket callbacks
+- `ui/src/lib/timeline-bridge.ts` - Timeline iframe postMessage bridge
+- `ui/src/app/prototype/[concept]/page.tsx` - Main prototype viewer component
 - `ui/src/components/AuthenticatedApiProvider.tsx` - Auth-aware API setup and token management
 - `ui/src/components/PrototypeIframe.tsx` - ESM prototype rendering
 - `ui/src/components/MasqueradeDropdown.tsx` - Admin user switching interface
@@ -262,37 +260,29 @@ The consistent folder structure and naming conventions make it easy for LLMs to 
 - Automatic versioning with compiled assets
 - Workspace isolation per request
 
-## 🏗️ Domain Services Architecture
+## 🏗️ Frontend Architecture
 
-The frontend uses a clean **Domain Services + Focused Components** architecture for optimal maintainability and developer experience:
+The frontend uses a **two-layer** architecture: hooks call the API client directly, components consume hooks.
 
-### Service Layer (463 lines)
-- **PrototypeService** (114 lines) - Prototype modification operations with streaming
-- **CreationService** (109 lines) - New prototype creation with real-time progress
-- **ErrorRecoveryService** (95 lines) - Automated compilation/runtime error fixing  
-- **VersionHistoryService** (140 lines) - Version navigation and metadata management
+### Hooks Layer
+- **usePrototype** - Unified hook for create, modify, and error-fix operations. Single `status` state (`idle | creating | modifying | fixing`), single `messages` array. Exposes `create()`, `modify()`, `fixError()`, `clearMessages()`.
+- **useVersionHistory** - Version navigation, history metadata, and restore operations.
 
-### React Hooks Layer (456 lines)
-- **usePrototypeModification** (105 lines) - Modification state + streaming integration
-- **usePrototypeCreation** (107 lines) - Creation workflow state management
-- **useErrorRecovery** (99 lines) - Error recovery state and user feedback
-- **useVersionHistory** (145 lines) - Version navigation and history mode state
+### Utilities
+- **stream-handler.ts** - Shared event filtering for WebSocket streams (deduplication, compilation flow tracking).
+- **timeline-bridge.ts** - iframe postMessage bridge for timeline events.
 
-### Component Layer
-- **Focused Components** - Small, single-purpose React components using hooks directly
-- **Minimal Props** - Eliminated prop drilling through direct hook usage
-- **Clean Separation** - UI logic separate from business logic
+### Backend Runner Pipeline
+`SimpleClaudeRunner.runOperation()` follows a clear pipeline:
+1. `setupWorkspace()` — create temp dir, process images, build system prompt, restore files
+2. `executeClaude()` — stream Claude SDK with timeout
+3. `compileAndSave()` — collect files, compile with auto-recovery, save to DB
+4. `logRun()` — record run data
+5. `cleanup()` — remove workspace, clear message state
 
-**Benefits:**
-- **Maintainability**: Clear separation of concerns, easier to understand and modify
-- **Testability**: Domain services can be unit tested independently of React
-- **Reusability**: Services and hooks can be used across multiple components
-- **Developer Experience**: Smaller focused components, faster development cycles
-
-**Architecture Achievement:**
-- **Main Component**: Reduced from 522 to 409 lines (22% reduction)
-- **Total Architecture**: 1,328 lines properly organized across clean layers
-- **Zero Coupling**: Business logic completely separated from UI concerns
+### Database
+- **Singleton pattern**: `getDatabase()` returns a shared instance. No more per-request connections.
+- **`resetDatabase()`** for test teardown.
 
 ## 🧪 Testing Principles
 
